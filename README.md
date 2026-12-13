@@ -5,7 +5,7 @@
 Nel 2003 Francesco Cossu, ancora alle superiori, scrisse un motore 3D in QBasic.
 In `Engine61.bas` c’erano le tabelle dei seni e dei coseni, la proiezione
 prospettica, il calcolo delle facce visibili e persino un algoritmo di
-illuminazione soprannominato *Cossu Shading*. Per riempire i triangoli sullo
+illuminazione soprannominato _Cossu Shading_. Per riempire i triangoli sullo
 schermo il programma chiamava una libreria esterna, `Future.Bi`.
 
 Nel 2026, riaprendo i sorgenti, mancava proprio quella libreria.

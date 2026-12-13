@@ -1,7 +1,8 @@
-// '╔════════════════════════════════╗
-// '║░░G R A P H I C   E N G I N E░░║
-// '╚════════════════════════════════╝
-// Engine61.bas · Francesco Cossu · 2003
+// '╔═════════════════════════════════╗
+// '║░░ G R A P H I C   E N G I N E ░░║
+// '╚═════════════════════════════════╝
+// Engine61.bas · Francesco Cossu · 2003 - 2026
+
 export const Depth = 60;
 const ZMax = 320 - Depth;
 export function roundEven(v) {
