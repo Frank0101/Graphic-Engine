@@ -1,0 +1,445 @@
+// '╔════════════════════════════════╗
+// '║░░G R A P H I C   E N G I N E░░║
+// '╚════════════════════════════════╝
+// Engine61.bas · Francesco Cossu · 2003
+export const Depth = 60;
+const ZMax = 320 - Depth;
+export function roundEven(v) {
+  if (typeof v === "boolean") return v ? -1 : 0;
+  const n = Math.floor(v);
+  return v - n === 0.5 ? n + (n & 1) : Math.round(v);
+}
+function integer(v) {
+  const n = roundEven(v);
+  if (!Number.isFinite(n) || n < -32768 || n > 32767)
+    throw Error("Overflow INTEGER");
+  return n;
+}
+
+export function Engine(input, Future, walk) {
+  let Punti,
+    Poligoni,
+    NPunti,
+    NPoligoni,
+    NPoliBuff = 0,
+    DimViewX,
+    DimViewY,
+    CentroX = 0,
+    CentroY = 0,
+    Zoom,
+    ResVideo,
+    VMode,
+    cursor = 0;
+  const TrsX = 0,
+    TrsY = 0,
+    TrsZ = Math.fround(0.05);
+  // 'Caricamento del modello e inizializzazione
+  function Caricamento() {
+    let N = 0;
+    ResVideo = integer(input[cursor++]);
+    DimViewX = integer(input[cursor++]);
+    DimViewY = integer(input[cursor++]);
+    Zoom = integer(input[cursor++]);
+    VMode = integer(input[cursor++]);
+    NPunti = integer(input[cursor++]);
+    NPoligoni = integer(input[cursor++]);
+    Punti = Array.from({ length: NPunti + 1 }, () => ({
+      X3D: 0,
+      Y3D: 0,
+      Z3D: 0,
+      X2D: 0,
+      Y2D: 0,
+      OutRng: 0,
+    }));
+    Poligoni = Array.from({ length: NPoligoni + 1 }, () => ({
+      Punto1: 0,
+      Punto2: 0,
+      Punto3: 0,
+      ColorR: 0,
+      ColorG: 0,
+      ColorB: 0,
+      ColRGB: 0,
+      Culled: 0,
+      OutRng: 0,
+    }));
+
+    if (ResVideo !== 3 || VMode !== 2 || DimViewX !== 1024 || DimViewY !== 768)
+      throw Error("Formato video non supportato");
+    for (N = 0; N <= NPunti - 1; N++) {
+      Punti[N].X3D = Math.fround(input[cursor++]);
+      Punti[N].Y3D = Math.fround(input[cursor++]);
+      Punti[N].Z3D = Math.fround(input[cursor++]);
+    }
+    for (N = 0; N <= NPoligoni - 1; N++) {
+      Poligoni[N].Punto1 = integer(input[cursor++]);
+      Poligoni[N].Punto2 = integer(input[cursor++]);
+      Poligoni[N].Punto3 = integer(input[cursor++]);
+      Poligoni[N].ColorR = integer(input[cursor++]);
+      Poligoni[N].ColorG = integer(input[cursor++]);
+      Poligoni[N].ColorB = integer(input[cursor++]);
+      Poligoni[N].Culled = integer(input[cursor++]);
+    }
+    // As in the BAS, the viewport centre is set later by SetVideoMode.
+    Conversione();
+    PoliCull(1);
+    CheckRange();
+  }
+  // 'Segna i punti e i pol. fuori campo visivo
+  function CheckRange() {
+    let OutRng = 0,
+      Flag = 0,
+      N = 0;
+    for (N = 0; N <= NPunti - 1; N++) {
+      if (Punti[N].Z3D + Depth < 1 || Punti[N].Z3D > ZMax) {
+        if (Punti[N].OutRng === 0) {
+          Punti[N].OutRng = integer(1);
+          Flag = integer(1);
+        }
+      } else {
+        if (Punti[N].OutRng === 1) {
+          Punti[N].OutRng = integer(0);
+          Flag = integer(1);
+        }
+      }
+    }
+    if (Flag === 0) {
+      return;
+    }
+    for (N = 0; N <= NPoligoni - 1; N++) {
+      OutRng = integer(0);
+      if (
+        Punti[Poligoni[N].Punto1].OutRng === 1 ||
+        Punti[Poligoni[N].Punto2].OutRng === 1 ||
+        Punti[Poligoni[N].Punto3].OutRng === 1
+      ) {
+        OutRng = integer(1);
+      }
+      if (Poligoni[N].OutRng !== OutRng) {
+        Poligoni[N].OutRng = integer(OutRng);
+      }
+    }
+  }
+  // Retain round-to-even, but allow offscreen coordinates wider than 16 bits.
+  // 'Converte in 2D i punti nel campo visivo
+  function Conversione() {
+    let N = 0;
+    for (N = 0; N <= NPunti - 1; N++) {
+      if (Punti[N].OutRng === 0) {
+        Punti[N].X2D = roundEven(
+          Zoom * (Punti[N].X3D / (Punti[N].Z3D + Depth)) + CentroX,
+        );
+        Punti[N].Y2D = roundEven(
+          Zoom * (Punti[N].Y3D / (Punti[N].Z3D + Depth)) + CentroY,
+        );
+      }
+    }
+  }
+  // Camera coordinates. Keep the two clipping planes separate from the light reference.
+  function clipDepth(a, b, c) {
+    let poly = [a, b, c];
+    for (const limit of [1 - Depth, ZMax]) {
+      const keep = limit === ZMax ? -1 : 1;
+      let prev = poly[poly.length - 1],
+        d = (prev.Z3D - limit) * keep;
+      const out = [];
+      for (const p of poly) {
+        const e = (p.Z3D - limit) * keep;
+        if ((d < 0 && e > 0) || (d > 0 && e < 0)) {
+          const lo = prev.Z3D < p.Z3D ? prev : p,
+            hi = lo === p ? prev : p;
+          const r = (limit - lo.Z3D) / (hi.Z3D - lo.Z3D);
+          out.push({
+            X3D: lo.X3D + r * (hi.X3D - lo.X3D),
+            Y3D: lo.Y3D + r * (hi.Y3D - lo.Y3D),
+            Z3D: limit,
+          });
+        }
+        if (e >= 0) out.push(p);
+        prev = p;
+        d = e;
+      }
+      if (out.length < 3) return [];
+      poly = out;
+    }
+    return poly.map((p) => ({
+      ...p,
+      OutRng: 0,
+      X2D: roundEven(Zoom * (p.X3D / (p.Z3D + Depth)) + CentroX),
+      Y2D: roundEven(Zoom * (p.Y3D / (p.Z3D + Depth)) + CentroY),
+    }));
+  }
+  function area2(a, b, c) {
+    return (
+      (b.X2D - a.X2D) * (c.Y2D - a.Y2D) - (b.Y2D - a.Y2D) * (c.X2D - a.X2D)
+    );
+  }
+  function outside(a, b, c) {
+    return (
+      Math.max(a.Z3D, b.Z3D, c.Z3D) < 1 - Depth ||
+      Math.min(a.Z3D, b.Z3D, c.Z3D) > ZMax
+    );
+  }
+  let camera,
+    cutBatch = [];
+  function clipFragment(tree, i, f) {
+    const { tri } = tree;
+    const a = camera[tri[i + 1]],
+      b = camera[tri[i + 2]],
+      c = camera[tri[i + 3]];
+    if (outside(a, b, c)) return;
+    const all =
+      a.Z3D + Depth >= 1 &&
+      a.Z3D <= ZMax &&
+      b.Z3D + Depth >= 1 &&
+      b.Z3D <= ZMax &&
+      c.Z3D + Depth >= 1 &&
+      c.Z3D <= ZMax;
+    const poly = all ? [a, b, c] : clipDepth(a, b, c);
+    for (let k = 2; k < poly.length; k++) {
+      const p = poly[0],
+        q = poly[k - 1],
+        r = poly[k],
+        det = area2(p, q, r);
+      if (!det || (det > 0 && f.Culled !== 2)) continue;
+      if (
+        Math.max(p.X2D, q.X2D, r.X2D) < 0 ||
+        Math.max(p.Y2D, q.Y2D, r.Y2D) < 0 ||
+        Math.min(p.X2D, q.X2D, r.X2D) >= DimViewX ||
+        Math.min(p.Y2D, q.Y2D, r.Y2D) >= DimViewY
+      )
+        continue;
+      tree.order[NPoliBuff++] = -cutBatch.length - 1;
+      cutBatch.push(p.X2D, p.Y2D, q.X2D, q.Y2D, r.X2D, r.Y2D, f.ColRGB);
+    }
+  }
+
+  let orderedBSP = null;
+  function BSPBuffer() {
+    const tree = walk.tree;
+    const { planes, index, tri, xyz, order, xy } = tree;
+    cutBatch.length = 0;
+    if (!camera) {
+      camera = Punti.slice(0, NPunti);
+      while (camera.length < xyz.length / 3)
+        camera.push({ X3D: 0, Y3D: 0, Z3D: 0, X2D: 0, Y2D: 0 });
+    }
+    NPoliBuff = 0;
+    orderedBSP = tree;
+
+    const X = walk.x,
+      Y = walk.y,
+      Z = walk.z,
+      c = Math.cos(walk.yaw),
+      t = Math.sin(walk.yaw),
+      u = Math.cos(walk.pitch),
+      v = Math.sin(walk.pitch);
+    for (let i = 0; i < NPunti; i++) {
+      xy[2 * i] = Punti[i].X2D;
+      xy[2 * i + 1] = Punti[i].Y2D;
+    }
+    for (let j = NPunti * 3, k = NPunti * 2; j < xyz.length; j += 3, k += 2) {
+      const x = xyz[j] - X,
+        y = xyz[j + 1] - Y,
+        z = xyz[j + 2] - Z,
+        d = x * t + z * c,
+        depth = d * u - y * v;
+      const p = camera[k / 2];
+      p.X3D = x * c - z * t;
+      p.Y3D = y * u + d * v;
+      p.Z3D = depth - Depth;
+      if (depth < 1 || depth > ZMax + Depth) continue;
+      p.X2D = xy[k] = roundEven((Zoom * (x * c - z * t)) / depth + CentroX);
+      p.Y2D = xy[k + 1] = roundEven((Zoom * (y * u + d * v)) / depth + CentroY);
+    }
+
+    // Visit the far subtree first. The nearest fragment paints last.
+    function visit(k) {
+      if (k < 0) return;
+      const b =
+        planes[k] * X + planes[k + 1] * Y + planes[k + 2] * Z + planes[k + 3] >=
+        0
+          ? 1
+          : 0;
+      visit(index[k + b]);
+      for (let i = index[k + 2]; i < index[k + 3]; i += 4) {
+        const f = Poligoni[tri[i]];
+        if (f.OutRng) {
+          clipFragment(tree, i, f);
+          continue;
+        }
+        if (f.Culled === 1) continue;
+        const a = tri[i + 1] * 2,
+          h = tri[i + 2] * 2,
+          l = tri[i + 3] * 2;
+        const x = xy[a],
+          y = xy[a + 1],
+          r = xy[h],
+          s = xy[h + 1],
+          m = xy[l],
+          n = xy[l + 1];
+        if ((r - x) * (n - y) === (m - x) * (s - y)) continue;
+        if (
+          Math.max(x, r, m) < 0 ||
+          Math.max(y, s, n) < 0 ||
+          Math.min(x, r, m) >= DimViewX ||
+          Math.min(y, s, n) >= DimViewY
+        )
+          continue;
+        order[NPoliBuff++] = i;
+      }
+      visit(index[k + 1 - b]);
+    }
+    if (tree.nodes) visit(0);
+  }
+  function BSPSolid() {
+    const { xy, tri, order } = orderedBSP;
+    for (let j = 0; j < NPoliBuff; j++) {
+      const i = order[j];
+      if (i < 0) {
+        const k = -1 - i,
+          b = cutBatch;
+        Future.TRIFILL(
+          b[k],
+          b[k + 1],
+          b[k + 2],
+          b[k + 3],
+          b[k + 4],
+          b[k + 5],
+          b[k + 6],
+        );
+        continue;
+      }
+      const a = tri[i + 1] * 2,
+        b = tri[i + 2] * 2,
+        c = tri[i + 3] * 2;
+      Future.TRIFILL(
+        xy[a],
+        xy[a + 1],
+        xy[b],
+        xy[b + 1],
+        xy[c],
+        xy[c + 1],
+        Poligoni[tri[i]].ColRGB,
+      );
+    }
+  }
+
+  function PoliCull(Force) {
+    let Culled = 0,
+      X1 = 0,
+      Y1 = 0,
+      X2 = 0,
+      Y2 = 0,
+      X3 = 0,
+      Y3 = 0,
+      Fz = 0,
+      Pr = 0,
+      N = 0,
+      DX = 0,
+      DY = 0;
+    for (N = 0; N <= NPoligoni - 1; N++) {
+      if (Poligoni[N].OutRng === 0) {
+        if (Poligoni[N].Culled < 2) {
+          Culled = integer(0);
+          // 'Assegna i riferimenti
+          X1 = Punti[Poligoni[N].Punto1].X2D;
+          Y1 = Punti[Poligoni[N].Punto1].Y2D;
+          X2 = Punti[Poligoni[N].Punto2].X2D;
+          Y2 = Punti[Poligoni[N].Punto2].Y2D;
+          X3 = Punti[Poligoni[N].Punto3].X2D;
+          Y3 = Punti[Poligoni[N].Punto3].Y2D;
+          // 'Rileva la faccia mostrata
+          DX = Math.fround(X2 - X1);
+          DY = Math.fround(Y2 - Y1);
+          if (DX !== 0 || DY !== 0) {
+            if (Math.abs(DY) < Math.abs(DX)) {
+              Fz = Math.fround(DY / DX);
+              Pr = Math.fround(Y1 + Fz * (X3 - X1));
+              if (Pr > Y3) {
+                Culled = integer(1);
+              }
+              if (DX > 0) {
+                Culled = integer(1 - Culled);
+              }
+            } else {
+              Fz = Math.fround(DX / DY);
+              Pr = Math.fround(X1 + Fz * (Y3 - Y1));
+              if (Pr < X3) {
+                Culled = integer(1);
+              }
+              if (DY > 0) {
+                Culled = integer(1 - Culled);
+              }
+            }
+            // 'Aggiorna il poligono
+            if (Culled !== Poligoni[N].Culled) {
+              if (Force === 0) {
+                Poligoni[N].Culled = integer(Culled);
+              } else {
+                [Poligoni[N].Punto1, Poligoni[N].Punto2] = [
+                  Poligoni[N].Punto2,
+                  Poligoni[N].Punto1,
+                ];
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function SetVideoMode() {
+    Future.video(DimViewX, DimViewY);
+    CentroX = integer(DimViewX / 2);
+    CentroY = integer(DimViewY / 2);
+    Conversione();
+
+    // Reserve the first 16 entries and retain the six-bit VGA channels.
+    const palette = new Map();
+    for (let i = 0; i < NPoligoni; i++) {
+      const p = Poligoni[i],
+        { ColorR: r, ColorG: g, ColorB: b } = p;
+      const key = (r << 16) | (g << 8) | b;
+      if (!palette.has(key)) {
+        const index = 16 + palette.size;
+        palette.set(key, index);
+        Future.ChangePal(index, r >> 2, g >> 2, b >> 2);
+      }
+      p.ColRGB = palette.get(key);
+    }
+  }
+  // 'Esegue la traslazione dei punti del modello
+  function Traslazione() {
+    let N = 0;
+    for (N = 0; N <= NPunti - 1; N++) {
+      Punti[N].X3D = Math.fround(Punti[N].X3D + TrsX);
+      Punti[N].Y3D = Math.fround(Punti[N].Y3D + TrsY);
+      Punti[N].Z3D = Math.fround(Punti[N].Z3D + TrsZ);
+    }
+  }
+
+  function paint() {
+    Future.CLS();
+    BSPSolid();
+    Future.EMSPut();
+  }
+  Caricamento();
+  SetVideoMode();
+  return {
+    repaint() {
+      BSPBuffer();
+      paint();
+    },
+    frame() {
+      Traslazione();
+      CheckRange();
+      Conversione();
+      PoliCull(0);
+      BSPBuffer();
+      paint();
+    },
+    state() {
+      return { Punti, Poligoni, NPunti, NPoligoni, TrsZ, NPoliBuff };
+    },
+  };
+}

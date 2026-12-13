@@ -1,0 +1,206 @@
+// Future.Bi — only screen coordinates and palette colours cross this boundary.
+export function createFuture(cv, surface, statusGL, repaint) {
+  const ctx = cv.getContext("2d");
+  const vertexSource = `attribute vec2 pos;
+attribute vec3 rgb;
+uniform vec2 size;
+varying mediump vec3 colour;
+void main(){
+ vec2 p=(pos+vec2(0.5))/size;
+ gl_Position=vec4(2.0*p.x-1.0,1.0-2.0*p.y,0.0,1.0);
+ colour=rgb;
+}`;
+  const fragmentSource = `precision mediump float;
+varying mediump vec3 colour;
+void main(){gl_FragColor=vec4(colour,1.0);}`;
+  let device = null,
+    useGL = true;
+  function initGL() {
+    const gl = surface.getContext("webgl", {
+      alpha: false,
+      depth: false,
+      stencil: false,
+      antialias: false,
+      preserveDrawingBuffer: false,
+    });
+    if (!gl) throw Error("WebGL non disponibile");
+    function shader(type, src) {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS))
+        throw Error(gl.getShaderInfoLog(sh));
+      return sh;
+    }
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.bindAttribLocation(program, 0, "pos");
+    gl.bindAttribLocation(program, 1, "rgb");
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const size = gl.getUniformLocation(program, "size");
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DITHER);
+    gl.clearColor(0, 0, 0, 1);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    let bytes = new ArrayBuffer(32767 * 3 * 12),
+      coords = new Float32Array(bytes),
+      rgba = new Uint8Array(bytes);
+    gl.bufferData(gl.ARRAY_BUFFER, bytes.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
+    gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 12, 8);
+    let n = 0;
+    function point(x, y, c) {
+      if (n >= coords.length) {
+        const old = rgba;
+        bytes = new ArrayBuffer(bytes.byteLength * 2);
+        rgba = new Uint8Array(bytes);
+        rgba.set(old);
+        coords = new Float32Array(bytes);
+        gl.bufferData(gl.ARRAY_BUFFER, bytes.byteLength, gl.DYNAMIC_DRAW);
+      }
+      coords[n] = x;
+      coords[n + 1] = y;
+      const k = 4 * n + 8;
+      rgba[k] = c >>> 16;
+      rgba[k + 1] = c >>> 8;
+      rgba[k + 2] = c;
+      n += 3;
+    }
+    return {
+      begin() {
+        n = 0;
+      },
+      point,
+      flush(x, y, w, h) {
+        if (surface.width !== cv.width) surface.width = cv.width;
+        if (surface.height !== cv.height) surface.height = cv.height;
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.viewport(x, cv.height - y - h, w, h);
+        gl.uniform2f(size, w, h);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, rgba.subarray(0, n * 4));
+        gl.drawArrays(gl.TRIANGLES, 0, n / 3);
+      },
+    };
+  }
+
+  function bootGL() {
+    try {
+      device = initGL();
+      useGL = true;
+      statusGL.textContent = "";
+    } catch (e) {
+      device = null;
+      useGL = false;
+      statusGL.textContent = "WebGL non disponibile · rendering software";
+    }
+  }
+  bootGL();
+  surface.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    device = null;
+    useGL = false;
+    surface.hidden = true;
+    statusGL.textContent = "WebGL sospeso · rendering software";
+    repaint();
+  });
+  surface.addEventListener("webglcontextrestored", () => {
+    bootGL();
+    repaint();
+  });
+
+  let gpu = false,
+    w,
+    h,
+    img,
+    words;
+  const pal = [];
+  function submit(x, y, u, v, a, b, index) {
+    const color = pal[index];
+    if (!gpu) return tri(x, y, u, v, a, b, color);
+    device.point(x, y, color);
+    device.point(u, v, color);
+    device.point(a, b, color);
+  }
+  const pack = (r, g, b) => (r << 16) | (g << 8) | b;
+  const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+  function tri(x, y, u, v, a, b, C) {
+    const bot = Math.min(h - 1, Math.max(y, v, b));
+    const det = (u - x) * (b - y) - (v - y) * (a - x);
+    if (!det) return;
+    // Inclusive integer spans, exact rational endpoints for the 6.1 pixel grid.
+    if (y > v) {
+      let t = x;
+      x = u;
+      u = t;
+      t = y;
+      y = v;
+      v = t;
+    }
+    if (v > b) {
+      let t = u;
+      u = a;
+      a = t;
+      t = v;
+      v = b;
+      b = t;
+    }
+    if (y > v) {
+      let t = x;
+      x = u;
+      u = t;
+      t = y;
+      y = v;
+      v = t;
+    }
+    const color = !little
+      ? ((C << 8) | 255) >>> 0
+      : (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0;
+    for (let j = Math.max(y, 0); j <= bot; j++) {
+      const p = (x * (b - j) + a * (j - y)) / (b - y);
+      const q =
+        j < v || v === b
+          ? (x * (v - j) + u * (j - y)) / (v - y)
+          : (u * (b - j) + a * (j - v)) / (b - v);
+      const left = Math.max(0, Math.ceil(Math.min(p, q))),
+        right = Math.min(w - 1, Math.floor(Math.max(p, q)));
+      if (right >= left) words.fill(color, j * w + left, j * w + right + 1);
+    }
+  }
+  return {
+    video(width, height) {
+      cv.width = w = width;
+      cv.height = h = height;
+      img = ctx.createImageData(w, h);
+      words = new Uint32Array(img.data.buffer);
+    },
+    ChangePal(i, r, g, b) {
+      pal[i] = pack(r * 4, g * 4, b * 4);
+    },
+
+    CLS() {
+      gpu = useGL && !!device;
+      if (gpu) device.begin();
+      else words.fill(little ? 0xff000000 : 255);
+    },
+    TRIFILL: submit,
+    EMSPut() {
+      surface.hidden = !gpu;
+      if (gpu) {
+        device.flush(0, 0, w, h);
+        ctx.clearRect(0, 0, w, h);
+      } else ctx.putImageData(img, 0, 0);
+      ctx.strokeStyle = "#ff4c4c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+    },
+  };
+}

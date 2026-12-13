@@ -1,0 +1,133 @@
+import { Engine, Depth } from "./engine.js";
+import { buildBSP } from "./bsp.js";
+import { createFuture } from "./future.js";
+const $ = (id) => document.getElementById(id),
+  cv = $("cv"),
+  surface = $("surface"),
+  statusGL = $("glstatus");
+let engine,
+  walk,
+  paused = false;
+const held = new Set();
+function updateWalk(now) {
+  const w = walk,
+    s = engine.state(),
+    dt = w.time ? Math.max(0, Math.min(0.06, (now - w.time) / 1000)) : 0;
+  w.time = now;
+  const axis = (a, b) => Number(held.has(a)) - Number(held.has(b));
+  w.yaw += axis("ArrowRight", "ArrowLeft") * dt * 1.55;
+  w.pitch = Math.max(
+    -1.45,
+    Math.min(1.45, w.pitch + axis("ArrowUp", "ArrowDown") * dt * 1.2),
+  );
+  const c = Math.cos(w.yaw),
+    t = Math.sin(w.yaw),
+    u = Math.cos(w.pitch),
+    v = Math.sin(w.pitch);
+  const f = axis("KeyW", "KeyS"),
+    r = axis("KeyD", "KeyA"),
+    step =
+      (dt * (held.has("ShiftLeft") || held.has("ShiftRight") ? 15 : 7)) /
+      Math.max(1, Math.hypot(f, r));
+  w.x += (c * r + t * f) * step;
+  w.z += (c * f - t * r) * step;
+  const offset = Depth + s.TrsZ;
+  for (let i = 0; i < s.NPunti; i++) {
+    const p = s.Punti[i],
+      a = w.world[i],
+      x = a[0] - w.x,
+      y = a[1] - w.y,
+      z = a[2] - w.z,
+      d = x * t + z * c;
+    p.X3D = Math.fround(x * c - z * t);
+    p.Y3D = Math.fround(y * u + d * v);
+    p.Z3D = Math.fround(d * u - y * v - offset);
+  }
+  engine.frame();
+}
+
+async function start() {
+  const response = await fetch(
+    new URL("../models/NERAVIA.TXT", import.meta.url),
+  );
+  if (!response.ok) throw Error("NERAVIA.TXT · HTTP " + response.status);
+  const city = await response.text();
+  walk = { x: 0, y: 0.4, z: 35, yaw: 0, pitch: 0.2, time: 0 };
+  const future = createFuture(cv, surface, statusGL, () => engine?.repaint());
+  engine = Engine(
+    city
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number),
+    future,
+    walk,
+  );
+  const s = engine.state(),
+    world = s.Punti.slice(0, s.NPunti).map((p) => [p.X3D, p.Y3D, p.Z3D]);
+
+  walk.world = world;
+  walk.tree = buildBSP(world, s);
+  updateWalk(performance.now());
+  requestAnimationFrame(frame);
+}
+window.onkeyup = (e) => held.delete(e.code);
+window.onblur = () => held.clear();
+
+let fpsStart = null,
+  frames = 0;
+function resetFPS() {
+  fpsStart = null;
+  frames = 0;
+  $("fps").textContent = paused ? "0 FPS" : "— FPS";
+}
+document.addEventListener("visibilitychange", resetFPS);
+function pause() {
+  paused = !paused;
+  resetFPS();
+  held.clear();
+  walk.time = 0;
+  $("pause").textContent = paused ? "In pausa · Esc per riprendere" : "";
+}
+
+window.onkeydown = (e) => {
+  if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.key === "Escape") {
+    if (!e.repeat) pause();
+    return;
+  }
+  if (
+    [
+      "KeyW",
+      "KeyA",
+      "KeyS",
+      "KeyD",
+      "ArrowUp",
+      "ArrowDown",
+      "ArrowLeft",
+      "ArrowRight",
+      "ShiftLeft",
+      "ShiftRight",
+    ].includes(e.code)
+  ) {
+    e.preventDefault();
+    if (!paused) held.add(e.code);
+  }
+};
+function frame(now) {
+  if (!paused) {
+    updateWalk(now);
+    if (fpsStart === null) fpsStart = now;
+    else frames++;
+    if (now - fpsStart >= 500) {
+      $("fps").textContent =
+        Math.round((1000 * frames) / (now - fpsStart)) + " FPS";
+      frames = 0;
+      fpsStart = now;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+start().catch((e) => {
+  statusGL.textContent = e.message;
+  console.error(e);
+});

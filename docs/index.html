@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Neravia · La città dell’eclissi</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>NERAVIA</h1>
+          <span>La città dell’eclissi</span>
+        </div>
+        <span role="status" id="pause"></span>
+      </header>
+
+      <output id="glstatus"></output>
+      <div id="stage">
+        <canvas id="surface" hidden></canvas>
+        <canvas id="cv" aria-label="Neravia in prima persona"></canvas>
+        <span id="fps">— FPS</span>
+      </div>
+      <footer>
+        <p>
+          <b>WASD</b>
+          Muoviti　
+          <b>Frecce</b>
+          Guarda　
+          <b>Shift</b>
+          Corri　
+          <b>Esc</b>
+          Pausa
+        </p>
+        <small>Graphic Engine 6.4 · F.C.</small>
+      </footer>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
