@@ -493,7 +493,7 @@ function tower({ x, z, r0, top, n, raised, door }) {
 // The main tower, with walls 8 m thick around a chamber roofed by a tholos:
 // a false dome of courses each standing out over the one below, closing at
 // the top. The fire on the floor lights the lowest courses.
-const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 10, dome: 24 },
+const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 12, dome: 24 },
   entrance = { a: 270, half: 2.5 };
 entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 2.3)[1];
 // Seen from the passage and above the curtain walls, the stones stand out.
