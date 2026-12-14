@@ -25,7 +25,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 ## Demo · Neravia
 
-[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **26.343 vertici e 25.951 triangoli**. La suddivisione BSP genera 45.486 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.479 vertici e 24.295 triangoli**. La suddivisione BSP genera 43.740 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 

@@ -54,7 +54,7 @@ test("Neravia builds its BSP and projects integer screen coordinates", () => {
       .split(/[\s,]+/)
       .map(Number),
   );
-  assert.equal(tree.total, 45486);
+  assert.equal(tree.total, 43740);
   assert.ok(triangles.length > 0);
   assert.ok(
     triangles.every((t) => t.length === 7 && t.every(Number.isInteger)),
