@@ -69,30 +69,23 @@ function pyramid(base, apex, material) {
   );
   if (base[0][1] > -6) poly(toneOf(material, 0, n), ...base.toReversed());
 }
-// Upright rectangle facing -Z, without thickness: drawn on both sides.
+// Upright rectangle facing -Z.
 const flatZ = (col, x0, x1, y0, y1, z) =>
-  doubleSided(() =>
-    poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]),
-  );
-// Flat disk facing -Z, drawn on both sides.
-const round = (...args) => doubleSided(() => disk(...args));
+  poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
 // Horizontal rectangle facing up, on the ground unless y says otherwise.
 const flat = (col, x0, x1, z0, z1, y = -6) =>
   poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
-// Flat pointed arch facing -Z, height h, drawn on both sides. The sides
-// rise to 72% of it.
+// Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
 function lancet(x, y, z, w, h, col) {
   const s = y + h * 0.72;
-  doubleSided(() => {
-    poly(
-      col,
-      [x - w / 2, y, z],
-      [x + w / 2, y, z],
-      [x + w / 2, s, z],
-      [x - w / 2, s, z],
-    );
-    poly(col, [x - w / 2, s, z], [x + w / 2, s, z], [x, y + h, z]);
-  });
+  poly(
+    col,
+    [x - w / 2, y, z],
+    [x + w / 2, y, z],
+    [x + w / 2, s, z],
+    [x - w / 2, s, z],
+  );
+  poly(col, [x - w / 2, s, z], [x + w / 2, s, z], [x, y + h, z]);
 }
 
 // ── Sky ─────────────────────────────────────────────────────────────
@@ -125,8 +118,8 @@ for (let i = 0; i + 1 < skyBands.length; i++) {
 poly(0x0d1223, [W, 137, S], [W, 137, N], [E, 137, N], [E, 137, S]);
 
 // The setting sun behind the tree.
-round(-37, 85, 76, 19, 0xefa257, 36);
-round(-37, 84.4, 75, 17.6, 0xffcf76, 36);
+disk(-37, 85, 76, 19, 0xefa257, 36);
+disk(-37, 84.4, 75, 17.6, 0xffcf76, 36);
 
 // ── Hills ───────────────────────────────────────────────────────────
 // Two-faced ridges in two rows, cut by the sky box. The base bends 0.3 m
@@ -320,10 +313,8 @@ function house(x0, z0, h, side, details) {
       b = [wall, 1, z0 + 5.5 + u + 0.54],
       c = [wall, 4, z0 + 5.5 + u + 0.54],
       d = [wall, 4, z0 + 5.5 + u - 0.54];
-    doubleSided(() => {
-      if (side < 0) poly(gold, a, b, c, d);
-      else poly(gold, a, d, c, b);
-    });
+    if (side < 0) poly(gold, a, b, c, d);
+    else poly(gold, a, d, c, b);
   }
   if (!details) return;
   const z = z0 - 0.3;
@@ -331,7 +322,7 @@ function house(x0, z0, h, side, details) {
     flatZ(dark, x + u - 0.068, x + u + 0.068, h - 5, h - 1.8, z);
   for (const u of [-1.28, 1.28])
     flatZ(trim, x + u - 0.086, x + u + 0.086, -6, -2, z);
-  round(x, h + 1.5, z, 0.61, 0xab4f2b, 8);
+  disk(x, h + 1.5, z, 0.61, 0xab4f2b, 8);
 }
 for (const [x0, z0, h, side, details] of [
   [-22, -38.5, 12, -1, true],
@@ -563,11 +554,11 @@ lancet(0, -6, 26, 12, 21, dark);
 lancet(0, -6, 25.8, 9.6, 18, 0x753d36);
 lancet(0, -6, 25.6, 8.6, 17, dark);
 // Rose window with eight small stars.
-round(0, 17, 25, 3, gold, 12);
-round(0, 17, 24.8, 2.4, 0x9f3d32, 12);
+disk(0, 17, 25, 3, gold, 12);
+disk(0, 17, 24.8, 2.4, 0x9f3d32, 12);
 for (let k = 0; k < 8; k++) {
   const a = (90 - 45 * k) * deg;
-  round(1.6 * Math.cos(a), 17 + 1.6 * Math.sin(a), 24.5, 0.53, 0xffeb98, 5);
+  disk(1.6 * Math.cos(a), 17 + 1.6 * Math.sin(a), 24.5, 0.53, 0xffeb98, 5);
 }
 
 console.log(

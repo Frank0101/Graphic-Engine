@@ -82,23 +82,32 @@ export function createModel({ decimals = 4 } = {}) {
     return faces.filter((f) => !gone.has(f));
   }
   // A solid lying all inside another, closed one is never seen: left out.
+  // A flat piece is drawn on both sides, unless it is laid on something
+  // that hides it from behind, as a window on a wall.
   function unseen(faces) {
     const P = vertices.map((key) => {
         const [x, y, z] = key.split(",").map(Number);
         return [x, -y, z];
       }),
       F = faces.filter((f) => f[6] !== 2),
-      { root, hidden } = solids(P, F),
+      D = faces
+        .filter((f) => f[6] === 2)
+        .map((f) => f.slice(0, 3).map((i) => P[i])),
+      { root, hidden, members, loose, laid } = solids(P, F, D),
       seen = new Set();
     F.forEach((f, i) => {
       if (!hidden(i)) seen.add(root(i));
     });
+    for (const [s, list] of members)
+      if (seen.has(s) && loose(s) && !laid(s))
+        for (const i of list) F[i][6] = 2;
     const gone = new Set(F.filter((f, i) => !seen.has(root(i))));
     return faces.filter((f) => !gone.has(f));
   }
   // Faces drawn inside are visible from both sides (flag 2): surfaces without
-  // thickness, such as banners, roofs, windows or the sky. Every one-sided
-  // face belongs to a closed solid.
+  // thickness made of pieces on different planes, such as banners, roofs or
+  // hills. Every one-sided face belongs to a closed solid, or to a flat
+  // piece, which save() leaves one-sided only when it is laid on something.
   function doubleSided(draw) {
     const prev = culling;
     culling = 2;

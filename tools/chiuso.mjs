@@ -5,6 +5,8 @@
 // closes them. Reports, for the edges inside the box if given (metres, seen
 // from above):
 //  - open edges, walked once: cracks and holes;
+//  - open edges of flat pieces laid on something, as windows on a wall:
+//    never seen from behind, they are fine;
 //  - edges walked twice the same way: a triangle turned the wrong way;
 //  - edges shared by more than two triangles;
 //  - faces inside another solid, closed all round or on the ground only:
@@ -20,10 +22,10 @@ const P = lines.slice(2, 2 + nv).map((l) => {
   const [x, y, z] = l.split(",").map(Number);
   return [x, -y || 0, z];
 });
-const F = lines
-  .slice(2 + nv)
-  .map((l) => l.split(",").map(Number))
-  .filter((f) => f[6] !== 2);
+const all = lines.slice(2 + nv).map((l) => l.split(",").map(Number)),
+  F = all.filter((f) => f[6] !== 2),
+  D = all.filter((f) => f[6] === 2).map((f) => f.slice(0, 3).map((i) => P[i]));
+const { root, hidden, laid } = solids(P, F, D);
 const [x0, x1, z0, z1] = box.length ? box.map(Number) : [-1e9, 1e9, -1e9, 1e9];
 const inBox = (i) =>
   P[i][0] >= x0 && P[i][0] <= x1 && P[i][2] >= z0 && P[i][2] <= z1;
@@ -31,25 +33,35 @@ const ground = (i) => low(P[i]);
 
 // Every edge, as walked by each triangle.
 const edges = new Map();
-for (const f of F)
+F.forEach((f, i) => {
   for (let k = 0; k < 3; k++) {
     const a = f[k],
       b = f[(k + 1) % 3],
       key = a < b ? `${a} ${b}` : `${b} ${a}`;
-    if (!edges.has(key)) edges.set(key, []);
-    edges.get(key).push(a < b ? 1 : -1);
+    if (!edges.has(key)) edges.set(key, { ways: [], face: i });
+    edges.get(key).ways.push(a < b ? 1 : -1);
   }
-const found = { aperti: [], invertiti: [], condivisi: [], dentro: [] };
-for (const [key, ways] of edges) {
+});
+const found = {
+  aperti: [],
+  appoggiati: [],
+  invertiti: [],
+  condivisi: [],
+  dentro: [],
+};
+const pieces = new Map();
+for (const [key, { ways, face }] of edges) {
   const [a, b] = key.split(" ").map(Number);
   if (!inBox(a) || !inBox(b) || (ground(a) && ground(b))) continue;
   const where = [a, b].map((i) => P[i].map((v) => v.toFixed(2)).join(" "));
-  if (ways.length === 1) found.aperti.push(where);
+  const s = root(face);
+  if (!pieces.has(s)) pieces.set(s, laid(s));
+  if (ways.length === 1)
+    found[pieces.get(s) ? "appoggiati" : "aperti"].push(where);
   else if (ways.length > 2) found.condivisi.push(where);
   else if (ways[0] === ways[1]) found.invertiti.push(where);
 }
 
-const { hidden } = solids(P, F);
 F.forEach((f, i) => {
   if (!f.slice(0, 3).every(inBox) || !hidden(i)) return;
   found.dentro.push(
