@@ -3,6 +3,7 @@
 // '╚═════════════════════════════════╝
 // Engine61.bas · Francesco Cossu · 2003 - 2026
 
+import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
 export const Depth = 60;
 const ZMax = 320 - Depth;
 export function roundEven(v) {
@@ -210,7 +211,7 @@ export function Engine(input, Future, walk) {
       )
         continue;
       tree.order[NPoliBuff++] = -cutBatch.length - 1;
-      cutBatch.push(p.X2D, p.Y2D, q.X2D, q.Y2D, r.X2D, r.Y2D, f.ColRGB);
+      cutBatch.push(f, p, q, r);
     }
   }
 
@@ -292,39 +293,67 @@ export function Engine(input, Future, walk) {
     }
     if (tree.nodes) visit(0);
   }
-  function BSPSolid() {
-    const { xy, tri, order } = orderedBSP;
-    for (let j = 0; j < NPoliBuff; j++) {
-      const i = order[j];
-      if (i < 0) {
-        const k = -1 - i,
-          b = cutBatch;
-        Future.TRIFILL(
-          b[k],
-          b[k + 1],
-          b[k + 2],
-          b[k + 3],
-          b[k + 4],
-          b[k + 5],
-          b[k + 6],
-        );
-        continue;
-      }
-      const a = tri[i + 1] * 2,
-        b = tri[i + 2] * 2,
-        c = tri[i + 3] * 2;
-      Future.TRIFILL(
-        xy[a],
-        xy[a + 1],
-        xy[b],
-        xy[b + 1],
-        xy[c],
-        xy[c + 1],
-        Poligoni[tri[i]].ColRGB,
+
+  const light = createLight();
+  let paintId = 0;
+  function draw(face, a, b, c) {
+    if (light.mode === "VSolid") {
+      Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, face.ColRGB);
+      return;
+    }
+    // One camera-space normal per source face, shared by every BSP and clipping fragment.
+    if (face.paintId !== paintId) {
+      PoliNorm(face, Punti);
+      face.variation = variation(face, light);
+      face.paintId = paintId;
+    }
+    const delta = face.variation;
+    if (light.mode === "VLight") {
+      const color = VLight(face, delta);
+      Future.TRIGOUR(
+        a.X2D,
+        a.Y2D,
+        b.X2D,
+        b.Y2D,
+        c.X2D,
+        c.Y2D,
+        color,
+        color,
+        color,
+      );
+    } else {
+      Future.TRIGOUR(
+        a.X2D,
+        a.Y2D,
+        b.X2D,
+        b.Y2D,
+        c.X2D,
+        c.Y2D,
+        VShade(face, delta, a, light),
+        VShade(face, delta, b, light),
+        VShade(face, delta, c, light),
       );
     }
   }
 
+  function BSPSolid() {
+    paintId++;
+    const { tri, order } = orderedBSP;
+    for (let j = 0; j < NPoliBuff; j++) {
+      const i = order[j];
+      if (i < 0) {
+        const k = -1 - i;
+        draw(cutBatch[k], cutBatch[k + 1], cutBatch[k + 2], cutBatch[k + 3]);
+      } else {
+        draw(
+          Poligoni[tri[i]],
+          camera[tri[i + 1]],
+          camera[tri[i + 2]],
+          camera[tri[i + 3]],
+        );
+      }
+    }
+  }
   function PoliCull(Force) {
     let Culled = 0,
       X1 = 0,
@@ -427,6 +456,7 @@ export function Engine(input, Future, walk) {
   Caricamento();
   SetVideoMode();
   return {
+    light,
     repaint() {
       BSPBuffer();
       paint();

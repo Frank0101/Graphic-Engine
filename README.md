@@ -19,7 +19,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato                             |
 | Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 320 unità dalla telecamera                                             |
 | Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                |
-| Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Colori piatti con palette a 8 bit                                             |
+| Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Colori piatti, illuminazione per faccia e sfumature per vertice               |
 | Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas |
 | Z-buffer            | Assente                                                                  | Assente                                                                       |
 
@@ -28,6 +28,18 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 [NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **26.343 vertici e 25.951 triangoli**. La suddivisione BSP genera 45.486 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
+
+### Illuminazione
+
+| Tasto                     | Funzione                                                                            |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| **C**                     | `VSolid` · colori piatti con palette a 8 bit                                        |
+| **V**                     | `VLight` · illuminazione per faccia, attiva all’avvio                               |
+| **N**                     | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
+| **I/K**, **J/L**, **U/O** | Ruota la luce sugli assi X, Y e Z                                                   |
+| **F/R**                   | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
+
+Le [routine di illuminazione](docs/src/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
 ## Comandi
 

@@ -1,4 +1,4 @@
-// Future.Bi — only screen coordinates and palette colours cross this boundary.
+// Future.Bi — only screen coordinates and colours cross this boundary.
 export function createFuture(cv, surface, statusGL, repaint) {
   const ctx = cv.getContext("2d");
   const vertexSource = `attribute vec2 pos;
@@ -123,12 +123,41 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     img,
     words;
   const pal = [];
-  function submit(x, y, u, v, a, b, index) {
-    const color = pal[index];
-    if (!gpu) return tri(x, y, u, v, a, b, color);
-    device.point(x, y, color);
-    device.point(u, v, color);
-    device.point(a, b, color);
+
+  function TRIGOUR(x, y, u, v, a, b, A, B, C) {
+    if (gpu) {
+      device.point(x, y, A);
+      device.point(u, v, B);
+      device.point(a, b, C);
+    } else if (A === B && B === C) tri(x, y, u, v, a, b, A);
+    else gradient(x, y, u, v, a, b, A, B, C);
+  }
+
+  // Software equivalent of the shader's linear RGB interpolation in screen space.
+  function gradient(x, y, u, v, a, b, A, B, C) {
+    const area = (u - x) * (b - y) - (v - y) * (a - x);
+    if (!area) return;
+    const left = Math.max(0, Math.min(x, u, a)),
+      right = Math.min(w - 1, Math.max(x, u, a));
+    const top = Math.max(0, Math.min(y, v, b)),
+      bottom = Math.min(h - 1, Math.max(y, v, b));
+    const pixels = img.data;
+    for (let j = top; j <= bottom; j++) {
+      for (let i = left; i <= right; i++) {
+        const beta = ((i - x) * (b - y) - (j - y) * (a - x)) / area;
+        const gamma = ((u - x) * (j - y) - (v - y) * (i - x)) / area;
+        const alpha = 1 - beta - gamma;
+        if (Math.min(alpha, beta, gamma) < -1e-9) continue;
+        const k = 4 * (j * w + i);
+        pixels[k] = alpha * (A >> 16) + beta * (B >> 16) + gamma * (C >> 16);
+        pixels[k + 1] =
+          alpha * ((A >> 8) & 255) +
+          beta * ((B >> 8) & 255) +
+          gamma * ((C >> 8) & 255);
+        pixels[k + 2] =
+          alpha * (A & 255) + beta * (B & 255) + gamma * (C & 255);
+      }
+    }
   }
   const pack = (r, g, b) => (r << 16) | (g << 8) | b;
   const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
@@ -191,7 +220,11 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       if (gpu) device.begin();
       else words.fill(little ? 0xff000000 : 255);
     },
-    TRIFILL: submit,
+    TRIGOUR,
+    TRIFILL(x, y, u, v, a, b, index) {
+      const color = pal[index];
+      TRIGOUR(x, y, u, v, a, b, color, color, color);
+    },
     EMSPut() {
       surface.hidden = !gpu;
       if (gpu) {

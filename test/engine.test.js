@@ -11,13 +11,16 @@ test("QBasic rounds halfway values to the nearest even integer", () => {
   );
 });
 
-function scene(input) {
+function scene(input, mode = "VSolid") {
   const triangles = [];
   const Future = {
     video() {},
     ChangePal() {},
     CLS() {
       triangles.length = 0;
+    },
+    TRIGOUR(...args) {
+      triangles.push(args);
     },
     TRIFILL(...args) {
       triangles.push(args);
@@ -26,6 +29,7 @@ function scene(input) {
   };
   const walk = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const engine = Engine(input, Future, walk);
+  engine.light.mode = mode;
   const state = engine.state();
   const world = state.Punti.slice(0, state.NPunti).map((p) => [
     p.X3D,
@@ -66,4 +70,19 @@ test("A triangle crossing a depth plane is trimmed and triangulated", () => {
   assert.equal(draw(2), 1);
   assert.equal(draw(0), 2);
   assert.equal(draw(400), 2);
+});
+
+test("VLight keeps the source normal on both halves of a clipped face", () => {
+  const header = [3, 1024, 768, 520, 2, 3, 1];
+  const points = [-12, 0, 2, 12, 0, 2, 0, 1, 0];
+  const face = [0, 1, 2, 150, 0, 0, 2];
+  const input = [...header, ...points, ...face];
+  const { triangles } = scene(input, "VLight");
+  assert.equal(triangles.length, 2);
+  const delta = Math.floor(50 / Math.sqrt(5)) + 50;
+  for (const t of triangles)
+    assert.deepEqual(t.slice(6), Array(3).fill((150 - delta) << 16));
+  const shaded = scene(input, "VShade").triangles;
+  assert.equal(shaded.length, 2);
+  assert.ok(new Set(shaded.flatMap((t) => t.slice(6))).size > 1);
 });

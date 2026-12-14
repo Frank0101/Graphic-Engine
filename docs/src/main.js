@@ -1,3 +1,4 @@
+import { RotateLight } from "./light.js";
 import { Engine, Depth } from "./engine.js";
 import { buildBSP } from "./bsp.js";
 import { createFuture } from "./future.js";
@@ -43,6 +44,13 @@ function updateWalk(now) {
     p.Y3D = Math.fround(y * u + d * v);
     p.Z3D = Math.fround(d * u - y * v - offset);
   }
+  const rx = axis("KeyI", "KeyK"),
+    ry = axis("KeyJ", "KeyL"),
+    rz = axis("KeyU", "KeyO");
+  if (engine.light.mode !== "VSolid" && (rx || ry || rz)) {
+    const angle = Math.min(45, Math.round(dt * 200));
+    RotateLight(engine.light, angle * rx, angle * ry, angle * rz);
+  }
   engine.frame();
 }
 
@@ -67,6 +75,8 @@ async function start() {
 
   walk.world = world;
   walk.tree = buildBSP(world, s);
+  engine.light.mode = "VLight";
+  showLight();
   updateWalk(performance.now());
   requestAnimationFrame(frame);
 }
@@ -89,14 +99,40 @@ function pause() {
   $("pause").textContent = paused ? "In pausa · Esc per riprendere" : "";
 }
 
+const modes = { KeyC: "VSolid", KeyV: "VLight", KeyN: "VShade" };
+function showLight() {
+  const { mode, LPow } = engine.light;
+  $("light").textContent = mode === "VSolid" ? mode : mode + " · LPow " + LPow;
+}
 window.onkeydown = (e) => {
   if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (
+    !paused &&
+    engine &&
+    (modes[e.code] || e.code === "KeyR" || e.code === "KeyF")
+  ) {
+    const light = engine.light;
+    if (modes[e.code]) light.mode = modes[e.code];
+    else if (light.mode !== "VSolid")
+      light.LPow = Math.max(
+        0,
+        Math.min(200, light.LPow + (e.code === "KeyR" ? 5 : -5)),
+      );
+    showLight();
+    return;
+  }
   if (e.key === "Escape") {
     if (!e.repeat) pause();
     return;
   }
   if (
     [
+      "KeyI",
+      "KeyK",
+      "KeyJ",
+      "KeyL",
+      "KeyU",
+      "KeyO",
       "KeyW",
       "KeyA",
       "KeyS",

@@ -1,0 +1,42 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createLight,
+  RotateLight,
+  VLight,
+  VShade,
+  variation,
+} from "../docs/src/light.js";
+
+const face = {
+  ColorR: 200,
+  ColorG: 100,
+  ColorB: 30,
+  VNormX: 0,
+  VNormY: 0,
+  VNormZ: -1,
+};
+
+test("VLight uses QBasic INT for negative angles and clamps RGB", () => {
+  const light = createLight();
+  assert.equal(variation(face, light), 0);
+  assert.equal(variation({ ...face, VNormZ: -0.125 }, light), 43);
+  assert.equal(VLight(face, 43), 0x9d3900);
+  assert.equal(VLight(face, 400), 0);
+});
+
+test("VShade keeps ZMin at -50 even with a nearer clipping plane", () => {
+  const light = createLight();
+  const point = (Z3D) => ({ X3D: 0, Y3D: 0, Z3D });
+  assert.equal(VShade(face, 0, point(-50), light), 0xffc882);
+  assert.equal(VShade(face, 0, point(0), light), 0xc8641e);
+  assert.equal(VShade(face, 0, point(10), light), 0xb4500a);
+  assert.equal(VShade(face, 0, point(100), light), 0);
+});
+
+test("RotateLight uses the original signed 0.005 radian steps", () => {
+  const light = createLight();
+  RotateLight(light, 0, -20, 0);
+  assert.equal(light.x, Math.fround(Math.sin(0.1)));
+  assert.equal(light.z, Math.fround(Math.cos(0.1)));
+});
