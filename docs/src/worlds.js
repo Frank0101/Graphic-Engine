@@ -23,9 +23,9 @@ export const worlds = [
   },
   {
     id: "notredame",
-    name: "Notre-Dame de Paris",
+    name: "Auréval",
     subtitle: "La cattedrale del sole",
-    file: "NOTREDAME.TXT?v=2",
+    file: "NOTREDAME.TXT?v=3",
     spawn: { x: 0, y: -2, z: -68, yaw: 0, pitch: 0.37 },
   },
 ];

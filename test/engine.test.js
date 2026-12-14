@@ -68,6 +68,7 @@ test("Notre-Dame loads and renders with counts and indices beyond signed 16 bits
     .trim()
     .split(/[\s,]+/)
     .map(Number);
+  assert.ok(input.every(Number.isFinite), "Non-finite model data");
   const { engine, tree, triangles } = scene(input);
   const { NPunti, NPoligoni, Poligoni } = engine.state();
   assert.ok(NPunti > 32767 && NPoligoni > 32767);

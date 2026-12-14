@@ -25,6 +25,7 @@ function local(x, z, a, draw) {
 }
 function vertex(p) {
   const q = [...transform(p)];
+  if (!q.every(Number.isFinite)) throw Error("Vertice non valido: " + q);
   q[1] *= -1;
   const key = q.map((n) => +n.toFixed(4)).join(",");
   if (!ids.has(key)) {
@@ -344,14 +345,17 @@ function roof(x, y, z, w, h, d) {
   box(x, y + h, z + d / 2, 0.42, 0.44, d, gold);
 }
 for (const s of [-1, 1]) {
-  box(s * 7.8, 20, 56, 0.4, 14, 92, stone, shade, white, true);
-  box(s * 12.8, 14, 56, 0.4, 6, 92, stone, shade, white, true);
+  local(0, 56, (s * Math.PI) / 2, () => {
+    panel(0, 20, -8, 92, 14, shade);
+    panel(0, 14, -13, 92, 6, shade);
+    // Keep the crossing open in both directions.
+    for (const u of [-27, 27]) panel(u, 0, -18, 38, 14, shade);
+  });
 }
 roof(0, 34, 11, 17, 11, 91);
-box(0, 0, 56, 36, 14, 92, stone, shade, white, true);
 for (const s of [-1, 1]) {
-  box(s * 10.25, 19.6, 56, 5.5, 0.4, 92);
-  box(s * 15.5, 13.7, 56, 5, 0.3, 92);
+  paving(s * 10.5, 56, 5, 92, 20, white);
+  paving(s * 15.5, 56, 5, 92, 14, white);
 }
 function flying(x, y, z) {
   // Two curved stone ribs bridging the aisle.
@@ -369,8 +373,8 @@ function flying(x, y, z) {
       const shift = (q) => [q[0] + 1.12, q[1], q[2]];
       poly(ivory, a, b, c, d);
       poly(shade, shift(d), shift(c), shift(b), shift(a));
-      poly(white, c, d, shift(d), shift(c));
-      poly(recess, a, b, shift(b), shift(a));
+      poly(white, d, c, shift(c), shift(d));
+      poly(recess, b, a, shift(a), shift(b));
     }
   }
 }
@@ -491,14 +495,15 @@ function stained(x, y, z, w, h) {
   disk(x, y + h - w * 0.46, z - 0.13, w * 0.105, gold, 8);
 }
 // A rib with a moulded underside and matching faces on both sides.
+// Factored so the springing points at t = ±1 are exactly zero.
+function vaultProfile(t) {
+  const u = Math.abs(t);
+  return Math.sqrt((1 - u) * (1 + 0.45 * u));
+}
 function rib(width, base, rise, depth) {
   const p = (i, y, z) => {
     const t = i / 6 - 1;
-    return [
-      (t * width) / 2,
-      base + y + rise * Math.sqrt(1 - 0.55 * Math.abs(t) - 0.45 * t * t),
-      z,
-    ];
+    return [(t * width) / 2, base + y + rise * vaultProfile(t), z];
   };
   for (let i = 0; i < 12; i++) {
     const a = p(i, 0, -depth),
@@ -541,15 +546,13 @@ paving(0, 109, 26, 14, 0.42, 0x817078);
 paving(0, 49, 3.9, 98, 0.445, 0x812f41);
 for (const s of [-1, 1]) {
   paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
-  box(s * 11.9, 13.1, 51, 11.8, 0.47, 102, ash, dusk);
-  box(s * 6.65, 14.33, 51, 1.2, 8.45, 102, ash, dusk);
-  for (const y of [14.1, 19.7, 22.3])
-    box(s * 6.65, y, 51, 1.7, 0.36, 102, sand, ash);
-  for (const [start, end] of [
-    [1, 48],
-    [64, 102],
-  ])
-    box(s * 17.83, 0, (start + end) / 2, 0.3, 13.5, end - start, ash, dusk);
+  local(0, 51, (-s * Math.PI) / 2, () => {
+    poly(dusk, [-51, 13.1, 6], [-51, 13.1, 18], [51, 13.1, 18], [51, 13.1, 6]);
+    panel(0, 13.1, 6.05, 102, 9.68, dusk);
+    for (const y of [14.1, 19.7, 22.3]) panel(0, y, 5.8, 102, 0.36, ash);
+    panel(s * 26.5, 0, 17.68, 47, 13.5, dusk);
+    panel(-s * 32, 0, 17.68, 38, 13.5, dusk);
+  });
   local(s * 23.6, 56, (-s * Math.PI) / 2, () => {
     panel(0, 0, 0, 16, 32, dusk);
     rose(0, 9, -0.15, 3.8);
@@ -587,11 +590,7 @@ for (let z = 2; z <= 102; z += 10) {
   for (let i = 0; i < 12; i++) {
     const p = (k, v) => {
       const t = k / 6 - 1;
-      return [
-        t * 6.8,
-        23.2 + 8.95 * Math.sqrt(1 - 0.55 * Math.abs(t) - 0.45 * t * t),
-        v,
-      ];
+      return [t * 6.8, 23.2 + 8.95 * vaultProfile(t), v];
     };
     poly(
       i % 2 ? 0x635165 : 0x715e69,
