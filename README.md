@@ -33,13 +33,17 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 | Tasto                     | Funzione                                                                            |
 | ------------------------- | ----------------------------------------------------------------------------------- |
-| **C**                     | `VSolid` · colori piatti con palette a 8 bit                                        |
-| **V**                     | `VLight` · illuminazione per faccia, attiva all’avvio                               |
+| **C**                     | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **V**                     | `VLight` · illuminazione per faccia                                                 |
 | **N**                     | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
 | **I/K**, **J/L**, **U/O** | Ruota la luce sugli assi X, Y e Z                                                   |
 | **F/R**                   | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
+La demo parte in **colori piatti**. Con **V** o **N** la luce è fissa nel mondo. Girando intorno a una torre, il lato illuminato resta lo stesso. I comandi di rotazione e intensità agiscono in entrambe le modalità illuminate.
+
 Le [routine di illuminazione](docs/src/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
+
+Il motore calcola le normali al caricamento. Riutilizza i colori per faccia finché direzione e intensità restano invariate. Per `VShade` memorizza anche le distanze dei vertici dalla luce e le aggiorna quando la luce ruota. I nuovi vertici generati dal clipping ricevono la loro posizione nel mondo per interpolazione lungo lo spigolo.
 
 ## Comandi
 

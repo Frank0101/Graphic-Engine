@@ -154,6 +154,15 @@ export function Engine(input, Future, walk) {
             X3D: lo.X3D + r * (hi.X3D - lo.X3D),
             Y3D: lo.Y3D + r * (hi.Y3D - lo.Y3D),
             Z3D: limit,
+            // The same edge parameter applies before the camera transform.
+            source:
+              light.mode === "VShade"
+                ? {
+                    X3D: lo.source.X3D + r * (hi.source.X3D - lo.source.X3D),
+                    Y3D: lo.source.Y3D + r * (hi.source.Y3D - lo.source.Y3D),
+                    Z3D: lo.source.Z3D + r * (hi.source.Z3D - lo.source.Z3D),
+                  }
+                : null,
           });
         }
         if (e >= 0) out.push(p);
@@ -222,8 +231,17 @@ export function Engine(input, Future, walk) {
     cutBatch.length = 0;
     if (!camera) {
       camera = Punti.slice(0, NPunti);
-      while (camera.length < xyz.length / 3)
-        camera.push({ X3D: 0, Y3D: 0, Z3D: 0, X2D: 0, Y2D: 0 });
+      while (camera.length < xyz.length / 3) {
+        const j = camera.length * 3;
+        camera.push({
+          X3D: 0,
+          Y3D: 0,
+          Z3D: 0,
+          X2D: 0,
+          Y2D: 0,
+          source: lightPoint(xyz[j], xyz[j + 1], xyz[j + 2]),
+        });
+      }
     }
     NPoliBuff = 0;
     orderedBSP = tree;
@@ -295,21 +313,40 @@ export function Engine(input, Future, walk) {
   }
 
   const light = createLight();
-  let paintId = 0;
+  // Freeze the BASIC coordinate origin at spawn, with axes aligned to the world.
+  // The perspective offset belongs to the old ZMin distance formula.
+  const origin = { x: walk.x, y: walk.y, z: walk.z + Depth };
+  function lightPoint(x, y, z) {
+    return { X3D: x - origin.x, Y3D: y - origin.y, Z3D: z - origin.z };
+  }
+
+  let directionId = 0,
+    lightingId = 0;
+  const previous = {};
+  function updateLighting() {
+    if (light.mode === "VSolid") return;
+    const moved =
+      light.x !== previous.x ||
+      light.y !== previous.y ||
+      light.z !== previous.z;
+    if (moved) directionId++;
+    if (moved || light.LPow !== previous.LPow) {
+      lightingId++;
+      Object.assign(previous, light);
+    }
+  }
   function draw(face, a, b, c) {
     if (light.mode === "VSolid") {
       Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, face.ColRGB);
       return;
     }
-    // One camera-space normal per source face, shared by every BSP and clipping fragment.
-    if (face.paintId !== paintId) {
-      PoliNorm(face, Punti);
+    if (face.lightingId !== lightingId) {
       face.variation = variation(face, light);
-      face.paintId = paintId;
+      face.color = VLight(face, face.variation);
+      face.lightingId = lightingId;
     }
-    const delta = face.variation;
     if (light.mode === "VLight") {
-      const color = VLight(face, delta);
+      const color = face.color;
       Future.TRIGOUR(
         a.X2D,
         a.Y2D,
@@ -329,15 +366,15 @@ export function Engine(input, Future, walk) {
         b.Y2D,
         c.X2D,
         c.Y2D,
-        VShade(face, delta, a, light),
-        VShade(face, delta, b, light),
-        VShade(face, delta, c, light),
+        VShade(face, face.variation, a.source, light, directionId),
+        VShade(face, face.variation, b.source, light, directionId),
+        VShade(face, face.variation, c.source, light, directionId),
       );
     }
   }
 
   function BSPSolid() {
-    paintId++;
+    updateLighting();
     const { tri, order } = orderedBSP;
     for (let j = 0; j < NPoliBuff; j++) {
       const i = order[j];
@@ -455,6 +492,12 @@ export function Engine(input, Future, walk) {
   }
   Caricamento();
   SetVideoMode();
+  // PoliCull has fixed the winding. Camera motion will overwrite Punti each frame.
+  for (let i = 0; i < NPoligoni; i++) PoliNorm(Poligoni[i], Punti);
+  for (let i = 0; i < NPunti; i++) {
+    const p = Punti[i];
+    p.source = lightPoint(p.X3D, p.Y3D, p.Z3D);
+  }
   return {
     light,
     repaint() {

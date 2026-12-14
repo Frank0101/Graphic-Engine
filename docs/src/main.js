@@ -75,7 +75,6 @@ async function start() {
 
   walk.world = world;
   walk.tree = buildBSP(world, s);
-  engine.light.mode = "VLight";
   showLight();
   updateWalk(performance.now());
   requestAnimationFrame(frame);

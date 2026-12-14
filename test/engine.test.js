@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Engine, roundEven, Depth } from "../docs/src/engine.js";
+import { RotateLight } from "../docs/src/light.js";
 import { buildBSP } from "../docs/src/bsp.js";
 
 test("QBasic rounds halfway values to the nearest even integer", () => {
@@ -40,7 +41,7 @@ function scene(input, mode = "VSolid") {
   for (const point of state.Punti.slice(0, state.NPunti))
     point.Z3D = Math.fround(point.Z3D - Depth - state.TrsZ);
   engine.frame();
-  return { tree: walk.tree, triangles };
+  return { tree: walk.tree, triangles, engine, walk, world };
 }
 test("Neravia builds its BSP and projects integer screen coordinates", () => {
   const model = readFileSync(
@@ -86,3 +87,45 @@ test("VLight keeps the source normal on both halves of a clipped face", () => {
   assert.equal(shaded.length, 2);
   assert.ok(new Set(shaded.flatMap((t) => t.slice(6))).size > 1);
 });
+
+for (const mode of ["VLight", "VShade"]) {
+  test(mode + " stays fixed in the world until the light changes", () => {
+    const header = [3, 1024, 768, 520, 2, 3, 1];
+    const points = [-5, -5, 50, 0, 5, 50, 5, -5, 50];
+    const face = [0, 1, 2, 160, 120, 80, 2];
+    const { engine, triangles, walk, world } = scene(
+      [...header, ...points, ...face],
+      mode,
+    );
+    const { Punti, TrsZ } = engine.state();
+    function render() {
+      const c = Math.cos(walk.yaw),
+        s = Math.sin(walk.yaw);
+      world.forEach(([x, y, z], i) => {
+        x -= walk.x;
+        z -= walk.z;
+        Punti[i].X3D = x * c - z * s;
+        Punti[i].Y3D = y;
+        Punti[i].Z3D = x * s + z * c - Depth - TrsZ;
+      });
+      engine.frame();
+      assert.equal(triangles.length, 1);
+      return triangles[0].slice(6);
+    }
+    const base = render();
+    walk.z = 5;
+    walk.x = 2;
+    walk.yaw = 0.35;
+    assert.deepEqual(render(), base);
+    RotateLight(engine.light, 0, 45, 0);
+    const rotated = render();
+    assert.notDeepEqual(rotated, base);
+    engine.light.LPow = 150;
+    assert.notDeepEqual(render(), rotated);
+    walk.z = 0;
+    walk.x = 0;
+    walk.yaw = 0;
+    engine.light.LPow = 50;
+    assert.deepEqual(render(), rotated);
+  });
+}

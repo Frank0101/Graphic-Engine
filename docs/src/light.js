@@ -67,11 +67,23 @@ export function VLight(face, Variazione) {
   );
 }
 
-export function VShade(face, Variazione, p, light) {
+function distanceTerm(p, light) {
   // 'Distanze dei punti dalla luce
   const x = p.X3D - light.x * ZMin,
     y = p.Y3D - light.y * ZMin,
     z = p.Z3D - light.z * ZMin;
   const Dist = single(Math.sqrt(x * x + y * y + z * z) + ZMin);
-  return VLight(face, Variazione + Dist * 2);
+  return Dist * 2;
+}
+
+// Shared world vertices keep their distance across frames. A new clipping
+// intersection gets a fresh point, even when the light has not moved.
+export function VShade(face, Variazione, p, light, directionId) {
+  if (directionId === undefined)
+    return VLight(face, Variazione + distanceTerm(p, light));
+  if (p.directionId !== directionId) {
+    p.distance = distanceTerm(p, light);
+    p.directionId = directionId;
+  }
+  return VLight(face, Variazione + p.distance);
 }
