@@ -546,12 +546,15 @@ function rubble({
   }
 }
 
-// The curtain walls, as slabs seen from above: [x0, x1, z0, z1, top].
+// The bastion round a courtyard: corner towers at x = ±27, z = 89 and 137,
+// the curtain walls between them as slabs seen from above:
+// [x0, x1, z0, z1, top].
+const corners = [89, 137].flatMap((z) => [-27, 27].map((x) => [x, z]));
 const curtains = [
-  [-21, 21, 85, 92.6, 11.464],
-  [-21, 21, 126, 136, 10.8],
-  [-28, -18, 89, 125, 10.8],
-  [18, 28, 89, 125, 10.8],
+  [-27, 27, 85, 92.6, 11.464],
+  [-27, 27, 138, 148, 10.8],
+  [-34, -24, 89, 137, 10.8],
+  [24, 34, 89, 137, 10.8],
 ];
 const inCurtain = (x, y, z) =>
   curtains.some(
@@ -681,15 +684,13 @@ function tower({ x, z, r0, top, n, door }) {
 // closing at the top. The fire on the floor lights the lowest courses.
 // The corner towers stand well apart from it and from each other, and a
 // courtyard runs between them and the curtain walls.
-const keep = { x: 0, z: 110, r0: 13, top: 34, inner: 9.4, dome: 24 },
+const keep = { x: 0, z: 114, r0: 13, top: 34, inner: 9.4, dome: 24 },
   entrance = { a: 270, half: 3, top: 1.938 };
 // Below the top of the door, safe from rounding.
 const underDoor = (y) => y < entrance.top - 1e-6;
 tower({ ...keep, n: 20, door: entrance });
-for (const s of [-1, 1]) {
-  tower({ x: s * 21, z: 89, r0: 9.5, top: 22, n: 16 });
-  tower({ x: s * 21, z: 125, r0: 9.5, top: 24, n: 16 });
-}
+for (const [x, z] of corners)
+  tower({ x, z, r0: 9.5, top: z < 100 ? 22 : 24, n: 16 });
 {
   const { x, z, inner, dome } = keep,
     centre = [x, -2, z],
@@ -799,67 +800,68 @@ for (const s of [-1, 1]) {
     ),
   );
 }
-// From the gate to the chamber a single tunnel of slabs, as wide and high
-// as the gate: it runs through the curtain, the courtyard and the wall of
-// the main tower, and where it meets them they hide each other.
-{
-  const { x, z } = keep,
-    r = (y) =>
-      keep.inner * Math.max(0, 1 - ((y + 6) / (keep.dome + 6)) ** 2.3) ** 0.5,
-    w = entrance.half,
+// Two tunnels of slabs, as wide and high as the gate: one through the front
+// wall into the courtyard, one through the wall of the main tower into the
+// chamber. Each runs a little into the stones round it, and where they meet
+// they hide each other.
+function tunnel(z0, z1) {
+  const w = entrance.half,
     y1 = entrance.top,
-    z0 = 84.9,
-    // Under the inner lintel, whose straight edge leaves the round ledges.
-    z1 = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3,
-    steps = 8,
-    slab = (z1 - z0) / steps,
-    inside = (zm) => [x, -2, zm],
-    outside = (zm, s) => [x + s * 10, -2, zm];
-  chance("tunnel");
+    steps = Math.ceil((z1 - z0) / 1.6),
+    slab = (z1 - z0) / steps;
   for (let k = 0; k < steps; k++) {
     const za = z0 + slab * k,
       zb = za + slab,
       zm = (za + zb) / 2;
-    for (const s of [-1, 1]) {
-      const side = (u) => [
-        [s * u, -6, za],
-        [s * u, -6, zb],
-        [s * u, y1, zb],
-        [s * u, y1, za],
-      ];
-      poly(roll(0x2c3433, 18), ...toward(inside(zm), side(w)));
-      poly(roll(0x34403f, 18), ...toward(outside(zm, s), side(w + 0.5)));
-    }
+    for (const s of [-1, 1])
+      poly(
+        roll(0x2c3433, 18),
+        ...toward(
+          [0, -2, zm],
+          [
+            [s * w, -6, za],
+            [s * w, -6, zb],
+            [s * w, y1, zb],
+            [s * w, y1, za],
+          ],
+        ),
+      );
     poly(
       roll(0x222a2a, 14),
-      ...toward(inside(zm), [
-        [-w, y1, za],
-        [w, y1, za],
-        [w, y1, zb],
-        [-w, y1, zb],
-      ]),
-    );
-    poly(
-      roll(0x3a4645, 16),
       ...toward(
-        [x, 30, zm],
+        [0, -2, zm],
         [
-          [-w - 0.5, y1 + 0.5, za],
-          [w + 0.5, y1 + 0.5, za],
-          [w + 0.5, y1 + 0.5, zb],
-          [-w - 0.5, y1 + 0.5, zb],
+          [-w, y1, za],
+          [w, y1, za],
+          [w, y1, zb],
+          [-w, y1, zb],
         ],
       ),
     );
   }
+}
+chance("tunnels");
+tunnel(84.9, 92.8);
+{
+  const { z } = keep,
+    r = (y) =>
+      keep.inner * Math.max(0, 1 - ((y + 6) / (keep.dome + 6)) ** 2.3) ** 0.5,
+    w = entrance.half,
+    y1 = entrance.top,
+    // Under the inner lintel, whose straight edge leaves the round ledges.
+    z1 = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3;
+  tunnel(z - towerRadius(keep.r0, keep.top)(-6) - 0.3, z1);
   poly(
     roll(0x222a2a, 14),
-    ...toward(inside(z1), [
-      [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
-      [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
-      [w + 1.5, y1 - 0.01, z1],
-      [-w - 1.5, y1 - 0.01, z1],
-    ]),
+    ...toward(
+      [0, -2, z1],
+      [
+        [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
+        [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
+        [w + 1.5, y1 - 0.01, z1],
+        [-w - 1.5, y1 - 0.01, z1],
+      ],
+    ),
   );
 }
 
@@ -884,10 +886,7 @@ function wall({
   const inTower = ([px, py, pz]) =>
     [
       [keep.x, keep.z, keep.r0, keep.top],
-      ...[-1, 1].flatMap((s) => [
-        [s * 21, 89, 9.5, 22],
-        [s * 21, 125, 9.5, 24],
-      ]),
+      ...corners.map(([x, z]) => [x, z, 9.5, z < 100 ? 22 : 24]),
     ].some(
       ([tx, tz, r0, ttop]) =>
         py < ttop &&
@@ -914,8 +913,8 @@ wall({
   along: "x",
   fixed: 85,
   outward: -1,
-  u0: -21,
-  u1: 21,
+  u0: -27,
+  u1: 27,
   top: 11.464,
   holes: [
     gate,
@@ -932,18 +931,18 @@ wall({
   along: "x",
   fixed: 92.6,
   outward: 1,
-  u0: 21,
-  u1: -21,
+  u0: 27,
+  u1: -27,
   top: 11.464,
   holes: [gate],
   tone: 0x283838,
 });
 quad(
   0x47575a,
-  [-21, 11.464, 85],
-  [21, 11.464, 85],
-  [-21, 11.464, 92.6],
-  [21, 11.464, 92.6],
+  [-27, 11.464, 85],
+  [27, 11.464, 85],
+  [-27, 11.464, 92.6],
+  [27, 11.464, 92.6],
 );
 poly(
   0x29393c,
@@ -982,55 +981,55 @@ poly(
 for (const s of [-1, 1]) {
   wall({
     along: "z",
-    fixed: s * 28,
+    fixed: s * 34,
     outward: s,
     lean: 0.26,
     u0: 89,
-    u1: 125,
+    u1: 137,
     top: 10.8,
   });
   wall({
     along: "z",
-    fixed: s * 18,
+    fixed: s * 24,
     outward: -s,
     u0: 89,
-    u1: 125,
+    u1: 137,
     top: 10.8,
     tone: 0x283838,
   });
-  const o = s * (28 - 0.26 * 16.8),
+  const o = s * (34 - 0.26 * 16.8),
     top = [
       [o, 10.8, 89],
-      [s * 18, 10.8, 89],
-      [s * 18, 10.8, 125],
-      [o, 10.8, 125],
+      [s * 24, 10.8, 89],
+      [s * 24, 10.8, 137],
+      [o, 10.8, 137],
     ];
   poly(0x4f5f62, top[0], ...(s < 0 ? top.slice(1) : top.slice(1).reverse()));
 }
 wall({
   along: "x",
-  fixed: 136,
+  fixed: 148,
   outward: 1,
   lean: 0.26,
-  u0: -21,
-  u1: 21,
+  u0: -27,
+  u1: 27,
   top: 10.8,
 });
 wall({
   along: "x",
-  fixed: 126,
+  fixed: 138,
   outward: -1,
-  u0: -21,
-  u1: 21,
+  u0: -27,
+  u1: 27,
   top: 10.8,
   tone: 0x283838,
 });
 poly(
   0x4f5f62,
-  [-21, 10.8, 136 - 0.26 * 16.8],
-  [-21, 10.8, 126],
-  [21, 10.8, 126],
-  [21, 10.8, 136 - 0.26 * 16.8],
+  [-27, 10.8, 148 - 0.26 * 16.8],
+  [-27, 10.8, 138],
+  [27, 10.8, 138],
+  [27, 10.8, 148 - 0.26 * 16.8],
 );
 
 // ── Braziers along the path and at the gate ─────────────────────────
@@ -1042,7 +1041,7 @@ const brazier = (x, z, y, bend = (p) => p) =>
     0x352a33,
   );
 brazier(5.8, 83, -6);
-brazier(0, 111, -6);
+brazier(0, keep.z, -6);
 // The one left of the gate came out of the original bent and broken.
 for (const [a, b, c, col] of braciereRotto.facce)
   tri(
@@ -1051,8 +1050,11 @@ for (const [a, b, c, col] of braciereRotto.facce)
     braciereRotto.punti[b],
     braciereRotto.punti[c],
   );
-// Flames on the braziers, and sparks above them.
-for (const [x, z, base, tip, colour, lean, shift = 0] of fiamme) {
+// Flames on the braziers, and sparks above them; those of the brazier in
+// the main tower follow it.
+const moved = (x, z) => (Math.abs(x) < 3 && z > 105 ? z - 111 + keep.z : z);
+for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
+  const z = moved(x, z0);
   const square = around(x + shift, z, 0.5105, base, 4, 225).map(([u, y, v]) => [
     u + (v < z ? lean / 2 : -lean / 2),
     y,
@@ -1063,7 +1065,8 @@ for (const [x, z, base, tip, colour, lean, shift = 0] of fiamme) {
   );
 }
 doubleSided(() => {
-  for (const [x, y, z] of scintille)
+  for (const [x, y, z0] of scintille) {
+    const z = moved(x, z0);
     poly(
       0xffaf3d,
       [x, y, z],
@@ -1071,6 +1074,7 @@ doubleSided(() => {
       [x + 0.08, y + 0.17, z],
       [x, y + 0.17, z],
     );
+  }
 });
 // Pedestals in pairs beside the path, 12 m apart, bent with it: x moves by
 // slope and bend over the distance from the middle of each pedestal.
