@@ -101,7 +101,12 @@ function pause() {
 const modes = { KeyZ: "VSolid", KeyX: "VLight", KeyC: "VShade" };
 function showLight() {
   const { mode, LPow } = engine.light;
-  $("light").textContent = mode === "VSolid" ? mode : mode + " · LPow " + LPow;
+  for (const name of Object.values(modes)) {
+    const active = name === mode;
+    $(name).textContent = active ? "☑" : "☐";
+    $(name).setAttribute("aria-label", active ? "attiva" : "inattiva");
+  }
+  $("light").textContent = mode === "VSolid" ? "" : " · " + LPow;
 }
 window.onkeydown = (e) => {
   if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
