@@ -1,7 +1,7 @@
 // Run with node tools/mondi/vespro.js [output.TXT]. Coordinates in metres, Y up.
 // The ground lies at y = -6. Rebuilt from VESPRO.TXT: the original script is lost.
 import { createModel } from "../modello.js";
-import { createShapes, deg, ring, toneOf } from "./forme.js";
+import { createShapes, deg, ring } from "./forme.js";
 import {
   colline,
   selciato,
@@ -17,7 +17,7 @@ import {
 
 const model = createModel({ decimals: 3 });
 const { poly, disk, doubleSided, save } = model;
-const { solid, prism, box, pyramid, flatZ } = createShapes(model);
+const { prism, box, pyramid, flatZ } = createShapes(model);
 
 // ── Sky ─────────────────────────────────────────────────────────────
 // A closed box seen from inside, in horizontal bands up to the zenith.

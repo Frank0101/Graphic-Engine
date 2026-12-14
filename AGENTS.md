@@ -41,13 +41,14 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 - `npm test` deve passare.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
-  1. Prettier dell'estensione VS Code su tutti i file supportati:
+  1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I modelli generati devono restare identici (`npm test` lo verifica).
+  2. Prettier dell'estensione VS Code su tutti i file supportati:
      ```bash
      node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
      ```
-  2. `npm test`.
-  3. Commit su `master` e push.
-  4. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).
+  3. `npm test`.
+  4. Commit su `master` e push.
+  5. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).
 - Fai commit e push solo quando l'utente lo chiede.
 - Quando cambia un TXT già pubblicato, aumenta il suo `?v=` in `docs/src/worlds.js`. I moduli JavaScript sono versionati automaticamente dal deploy.
 - Tieni aggiornati i numeri del README (vertici, triangoli, test) quando cambiano.

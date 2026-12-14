@@ -15,7 +15,6 @@ const P = lines.slice(2, 2 + nv).map((l) => {
 const F = lines.slice(2 + nv).map((l) => l.split(",").map(Number));
 const colour = (f) => (f[3] << 16) | (f[4] << 8) | f[5];
 const hex = (c) => "0x" + c.toString(16).padStart(6, "0");
-const r3 = (n) => +n.toFixed(3) || 0;
 const r4 = (n) => +n.toFixed(4) || 0;
 
 // A triangle key in the spirit of confronta.mjs: cyclic order, millimetres.
