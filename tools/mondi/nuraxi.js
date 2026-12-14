@@ -73,9 +73,14 @@ const lit = (col, d) =>
 const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
 
 // ── Chance ──────────────────────────────────────────────────────────
-// The original drew the irregular details at random and its seed is lost.
-// They come from a seeded generator of our own: same look, other stones.
-let seed = 2003;
+// The irregular details come from a seeded generator. Every element draws
+// from a sequence of its own, named after it, so that changing one of them
+// leaves the stones of the others as they were.
+let seed = 0;
+function chance(name) {
+  seed = 2003;
+  for (const c of name) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+}
 function random() {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -253,7 +258,8 @@ function tower(x, z, r0, top, n, courses, raised) {
     y,
     z + (R(y) + out) * Math.sin(a * deg),
   ];
-  for (let c = 0; c < courses; c++)
+  for (let c = 0; c < courses; c++) {
+    chance(`tower ${x} ${z} course ${c}`);
     for (let k = 0; k < n; k++) {
       const a0 = (180 / n) * (2 * k + 1);
       course(
@@ -267,7 +273,9 @@ function tower(x, z, r0, top, n, courses, raised) {
         (0.405 * r0) / (top + 6),
       );
     }
+  }
   // Crown: corbels, a walkway 2 m wide and a parapet.
+  chance(`tower ${x} ${z} crown`);
   const rt = R(top);
   const rim = (a, y, r) => [
     x + r * Math.cos(a * deg),
@@ -363,6 +371,7 @@ function wall({
   const facing = (s, e) =>
     (along === "x" ? -1 : 1) * Math.sign(e - s) * outward > 0;
   for (let c = 0; c < courses; c++) {
+    chance(`wall ${along} ${fixed} course ${c}`);
     const yb = -6 + c * h,
       ym = yb + 0.075 * h,
       yt = yb + h;
@@ -462,6 +471,7 @@ for (const [x0, x1, y0, y1, z0, z1] of [
   [3, 4.36, -6, 1.938, 83, 85],
   [-5, 5, 1.938, 3.282, 82.8, 85.2],
 ]) {
+  chance(`gate ${x0} ${y0}`);
   const tones = [0x56686c, 0x2e4044, 0x1e3034, 0x3c4e52],
     b = rect(x0, x1, z0, z1, y0),
     t = rect(x0, x1, z0, z1, y1);
@@ -619,6 +629,7 @@ for (const [x, z, top] of pietreFitte)
 // hearth. Roof, chimney and hearth turn with the door, at d degrees, and
 // each hut is lit from a quarter turn before it.
 function hut(x, z, r, top, a0, door) {
+  chance(`hut ${x} ${z}`);
   const side = Math.round((door - a0 - 18) / 36),
     d = a0 + 18 + 36 * side,
     h = (top + 6) / 5;

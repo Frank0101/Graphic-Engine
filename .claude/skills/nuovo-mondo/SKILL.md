@@ -38,7 +38,7 @@ console.log(
 
 Se modifichi `modello.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
 
-- **Dettagli casuali**: usa un generatore pseudo-casuale con un seme fisso, come in `nuraxi.js`, così il TXT è riproducibile. Mai `Math.random()`.
+- **Dettagli casuali**: usa un generatore pseudo-casuale con un seme fisso, così il TXT è riproducibile. Mai `Math.random()`. Dai a ogni elemento una sequenza propria ricavata dal suo nome, come `chance()` in `nuraxi.js`: così modificare un elemento non cambia i dettagli casuali degli altri.
 - Per scrivere i triangoli con decimali a 3 cifre, come i modelli più vecchi, usa `createModel({ decimals: 3 })`.
 
 - Coordinate in metri, con Y verso l'alto. `vertex()` inverte la Y per il motore e unisce i vertici coincidenti, arrotondati a 4 decimali.
