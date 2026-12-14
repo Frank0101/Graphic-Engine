@@ -1,4 +1,5 @@
 // Engine61.bas · SINGLE rounding on assignment, INT rounds down.
+import { lightRotation } from "./trig.js";
 const single = Math.fround;
 const ZMin = -50; // Original light reference, independent of the clipping planes.
 
@@ -6,21 +7,17 @@ export function createLight() {
   return { x: 0, y: 0, z: 1, LPow: 50, mode: "VSolid" };
 }
 
-const SinTab = [],
-  CosTab = [];
-for (let i = -45; i <= 45; i++) {
-  SinTab[i] = single(Math.sin(i * 0.005));
-  CosTab[i] = single(Math.cos(i * 0.005));
-}
-
 export function RotateLight(light, rx, ry, rz) {
   const { x, y, z } = light;
-  const X2 = single(x * CosTab[rz] - y * SinTab[rz]);
-  const Y2 = single(x * SinTab[rz] + y * CosTab[rz]);
-  const Z2 = single(X2 * SinTab[ry] + z * CosTab[ry]);
-  light.x = single(X2 * CosTab[ry] - z * SinTab[ry]);
-  light.y = single(Y2 * CosTab[rx] - Z2 * SinTab[rx]);
-  light.z = single(Y2 * SinTab[rx] + Z2 * CosTab[rx]);
+  const X = lightRotation(rx),
+    Y = lightRotation(ry),
+    Z = lightRotation(rz);
+  const X2 = single(x * Z.cos - y * Z.sin);
+  const Y2 = single(x * Z.sin + y * Z.cos);
+  const Z2 = single(X2 * Y.sin + z * Y.cos);
+  light.x = single(X2 * Y.cos - z * Y.sin);
+  light.y = single(Y2 * X.cos - Z2 * X.sin);
+  light.z = single(Y2 * X.sin + Z2 * X.cos);
 }
 
 export function PoliNorm(face, points) {

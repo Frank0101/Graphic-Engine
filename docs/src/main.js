@@ -26,10 +26,10 @@ function updateWalk(now) {
     -1.45,
     Math.min(1.45, w.pitch + axis("ArrowUp", "ArrowDown") * dt * 1.2),
   );
-  const c = Math.cos(w.yaw),
-    t = Math.sin(w.yaw),
-    u = Math.cos(w.pitch),
-    v = Math.sin(w.pitch);
+  const {
+    horizontal: { cos: c, sin: t },
+    vertical: { cos: u, sin: v },
+  } = engine.cameraAngles();
   const f = axis("KeyW", "KeyS"),
     r = axis("KeyD", "KeyA"),
     step =

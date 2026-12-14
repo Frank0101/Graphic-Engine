@@ -4,6 +4,7 @@
 // Engine61.bas · Francesco Cossu · 2003 - 2026
 
 import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
+import { cameraRotation } from "./trig.js";
 export const Depth = 60;
 const ZMax = 320 - Depth;
 export function roundEven(v) {
@@ -25,6 +26,19 @@ function integer(v) {
 }
 
 export function Engine(input, Future, walk) {
+  // Movement, original vertices and BSP fragments share the same rotation.
+  const rotation = {};
+  function cameraAngles() {
+    if (rotation.yaw !== walk.yaw) {
+      rotation.yaw = walk.yaw;
+      rotation.horizontal = cameraRotation(walk.yaw);
+    }
+    if (rotation.pitch !== walk.pitch) {
+      rotation.pitch = walk.pitch;
+      rotation.vertical = cameraRotation(walk.pitch);
+    }
+    return rotation;
+  }
   let Punti,
     Poligoni,
     NPunti,
@@ -256,11 +270,11 @@ export function Engine(input, Future, walk) {
 
     const X = walk.x,
       Y = walk.y,
-      Z = walk.z,
-      c = Math.cos(walk.yaw),
-      t = Math.sin(walk.yaw),
-      u = Math.cos(walk.pitch),
-      v = Math.sin(walk.pitch);
+      Z = walk.z;
+    const {
+      horizontal: { cos: c, sin: t },
+      vertical: { cos: u, sin: v },
+    } = cameraAngles();
     for (let i = 0; i < NPunti; i++) {
       xy[2 * i] = Punti[i].X2D;
       xy[2 * i + 1] = Punti[i].Y2D;
@@ -508,6 +522,7 @@ export function Engine(input, Future, walk) {
   }
   return {
     light,
+    cameraAngles,
     repaint() {
       BSPBuffer();
       paint();
