@@ -60,6 +60,21 @@ function pyramid(base, apex, material) {
 // Upright rectangle facing -Z.
 const flatZ = (col, x0, x1, y0, y1, z) =>
   poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
+// Horizontal rectangle facing up, on the ground unless y says otherwise.
+const flat = (col, x0, x1, z0, z1, y = -6) =>
+  poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
+// Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
+function lancet(x, y, z, w, h, col) {
+  const s = y + h * 0.72;
+  poly(
+    col,
+    [x - w / 2, y, z],
+    [x + w / 2, y, z],
+    [x + w / 2, s, z],
+    [x - w / 2, s, z],
+  );
+  poly(col, [x - w / 2, s, z], [x + w / 2, s, z], [x, y + h, z]);
+}
 
 // ── Sky ─────────────────────────────────────────────────────────────
 // A closed box seen from inside, in horizontal bands up to the zenith.
@@ -154,26 +169,13 @@ colline.front.forEach(([z, offset, h], i) => {
   );
 });
 
-// ── Primitives ──────────────────────────────────────────────────────
-// Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
-function lancet(x, y, z, w, h, col) {
-  const s = y + h * 0.72;
-  poly(
-    col,
-    [x - w / 2, y, z],
-    [x + w / 2, y, z],
-    [x + w / 2, s, z],
-    [x - w / 2, s, z],
-  );
-  poly(col, [x - w / 2, s, z], [x + w / 2, s, z], [x, y + h, z]);
-}
-
 // ── Materials ───────────────────────────────────────────────────────
 const stone = [0x414052, 0x292a3b, 0x212437, 0x37354a],
   slate = [0x252033, 0x181b2c, 0x131525, 0x211c2a],
   trim = 0x716153,
   band = 0x544858,
-  gold = 0xfac051;
+  gold = 0xfac051,
+  dark = 0x100f1c;
 
 // ── Towers ──────────────────────────────────────────────────────────
 // Tapering hexagonal tower of radius r, with its top at height h.
@@ -215,14 +217,10 @@ for (let k = 0; k < 6; k++)
   for (const s of [-1, 1])
     tower(s * (k % 2 ? 48 : 39), -28 + 14 * k, 3.6, 12 + 4 * k);
 
-const dark = 0x100f1c;
-
 // ── Ground and street ───────────────────────────────────────────────
 const ground = 0x242336,
   street = 0x413746,
   kerb = 0x997150;
-const flat = (col, x0, x1, z0, z1, y = -6) =>
-  poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
 // The village floor in strips of 5 m, so that the BSP has short pieces.
 for (let z = -55; z < 60; z += 5) {
   flat(ground, -54, -8, z, z + 5);
@@ -453,12 +451,14 @@ for (const [axis, plane, cu, cw, hu, hw, tone] of stelle) {
 // Added by a later routine of the original script: its rings run the other
 // way round, from the back, and its tones repeat around the ring. The right
 // side mirrors the left one.
+// Ring drawn from the back, the other way round.
 const back = (x, z, r, y, n) =>
   Array.from({ length: n }, (_, k) => {
     const a = (90 + (360 * (1 - k)) / n) * deg;
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
-function band2(bottom, top, colors, step = colors.length) {
+// Walls between two rings, their tones repeating around them.
+function walls(bottom, top, colors, step = colors.length) {
   bottom.forEach((b, k) => {
     const j = (k + 1) % bottom.length;
     poly(colors[k % step], b, top[k], top[j], bottom[j]);
@@ -471,9 +471,9 @@ const cone = (base, apex, colors) =>
 for (const s of [-1, 1]) {
   const x = s * 10,
     z = -107;
-  band2(back(x, z, 3.8, -6, 6), back(x, z, 3.3, 14, 6), stone);
+  walls(back(x, z, 3.8, -6, 6), back(x, z, 3.3, 14, 6), stone);
   for (const y of [-5, 8, 14])
-    band2(back(x, z, 4, y, 6), back(x, z, 4, y + 0.7, 6), [trim, band]);
+    walls(back(x, z, 4, y, 6), back(x, z, 4, y + 0.7, 6), [trim, band]);
   doubleSided(() =>
     cone(back(x, z, 4.2, 14.7, 6), [x, 26.7, z], slate.slice(0, 3)),
   );
@@ -496,8 +496,8 @@ for (const s of [-1, 1]) {
   // Lamps along the road.
   for (const lz of [-72, -88, -102]) {
     const lx = s * 7.9;
-    band2(back(lx, lz, 0.6, -6, 4), back(lx, lz, 0.3, -1, 4), stone);
-    band2(back(lx, lz, 1, -1, 4), back(lx, lz, 0.65, 0, 4), [trim]);
+    walls(back(lx, lz, 0.6, -6, 4), back(lx, lz, 0.3, -1, 4), stone);
+    walls(back(lx, lz, 1, -1, 4), back(lx, lz, 0.65, 0, 4), [trim]);
     cone(back(lx, lz, 0.68, 0, 5), [lx, 2.7, lz], [0xffb735, 0xffeb98]);
   }
 }

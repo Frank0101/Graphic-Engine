@@ -23,6 +23,9 @@ const { poly, disk, doubleSided, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
+const tri = (col, a, b, c) => poly(col, a, b, c);
+// Quad from the corners a, b at the bottom and c, d at the top, fanned from a.
+const quad = (col, a, b, c, d) => poly(col, a, b, d, c);
 // Painted light. A material has four tones, from the front around to the
 // left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
 const toneOf = (material, k, n) =>
@@ -35,6 +38,12 @@ function regular(x, z, r, y, n) {
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
 }
+// Ring of n points starting at a0 degrees.
+const around = (x, z, r, y, n, a0) =>
+  Array.from({ length: n }, (_, k) => {
+    const a = (a0 + (360 * k) / n) * deg;
+    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
+  });
 // Rectangle with the same ordering as regular(…, 4).
 const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z0],
@@ -51,7 +60,31 @@ function solid(bottom, top, material, lid = true) {
   }
   if (lid) poly(lidOf(material), ...top.slice(1), top[0]);
 }
-const tri = (col, a, b, c) => poly(col, a, b, c);
+
+// ── Colours ─────────────────────────────────────────────────────────
+// Each cell, stone or block a little lighter than its base tone.
+const shade = (base, d) => base + d * 0x010101;
+// Lighter or darker on every channel, within 0 and 255.
+const lit = (col, d) =>
+  [16, 8, 0].reduce(
+    (c, s) => c | (Math.max(0, Math.min(255, ((col >> s) & 255) + d)) << s),
+    0,
+  );
+const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
+
+// ── Chance ──────────────────────────────────────────────────────────
+// The original drew the irregular details at random and its seed is lost.
+// They come from a seeded generator of our own: same look, other stones.
+let seed = 2003;
+function random() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (a, b) => a + (b - a) * random();
+// Shades spread evenly over their range, as in the original.
+const roll = (base, range) => shade(base, Math.floor(random() * (range + 1)));
 
 // ── Sky ─────────────────────────────────────────────────────────────
 // A closed box in bands of 12 m. Each wall keeps the diagonal it was drawn with.
@@ -104,28 +137,17 @@ const rows = [
 montagne.forEach(([plane, offset, h], n) => {
   const side = Math.floor(n / 57),
     [a, b] = rows[Math.floor((n % 57) / 19)],
-    k = n % 19;
-  if (side === 0) {
-    const x = -154 + 14 * k;
-    const p = [x + 24 + offset, h, plane];
-    tri(a, [x, -8, plane], [x + 24, -8, plane], p);
-    tri(b, [x + 24, -8, plane], [x + 48, -8, plane], p);
-  } else if (side === 2) {
-    const x = -154 + 14 * k;
-    const p = [x + 24 + offset, h, plane];
-    tri(a, [x + 24, -8, plane], [x, -8, plane], p);
-    tri(b, [x + 48, -8, plane], [x + 24, -8, plane], p);
+    u = (side % 2 ? -85 : -154) + 14 * (n % 19);
+  const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, plane]);
+  const [l, m, r] = [u, u + 24, u + 48].map((v) => at(v, -8)),
+    peak = at(u + 24 + offset, h);
+  // The far sides are drawn the other way round.
+  if (side < 2) {
+    tri(a, l, m, peak);
+    tri(b, m, r, peak);
   } else {
-    const z = -85 + 14 * k;
-    if (side === 1) {
-      const p = [plane, h, z + 24 + offset];
-      tri(a, [plane, -8, z], [plane, -8, z + 24], p);
-      tri(b, [plane, -8, z + 24], [plane, -8, z + 48], p);
-    } else {
-      const p = [plane, h, z + 24 + offset];
-      tri(a, [plane, -8, z + 24], [plane, -8, z], p);
-      tri(b, [plane, -8, z + 48], [plane, -8, z + 24], p);
-    }
+    tri(a, m, l, peak);
+    tri(b, r, m, peak);
   }
 });
 
@@ -133,9 +155,7 @@ montagne.forEach(([plane, offset, h], n) => {
 tri(0x403338, [W, -6.1, S], [E, -6.1, S], [E, -6.1, N]);
 tri(0x403338, [E, -6.1, N], [W, -6.1, N], [W, -6.1, S]);
 
-// Fields in cells of 8 m and the path to the nuraghe, each cell a little
-// lighter than its base tone.
-const shade = (base, d) => base + d * 0x010101;
+// Fields in cells of 8 m and the path to the nuraghe.
 for (let j = 0; j < 25; j++)
   for (let i = 0; i < 22; i++) {
     const x = -88 + 8 * i,
@@ -161,28 +181,6 @@ for (const [x, z, w, d, slant, s, t = s] of sentiero) {
     [x, -5.96, z],
   );
 }
-
-// ── Chance ──────────────────────────────────────────────────────────
-// The original drew the irregular details at random and its seed is lost.
-// They come from a seeded generator of our own: same look, other stones.
-let seed = 2003;
-function random() {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-const between = (a, b) => a + (b - a) * random();
-// Shades spread evenly over their range, as in the original.
-const roll = (base, range) => shade(base, Math.floor(random() * (range + 1)));
-// Lighter or darker on every channel, within 0 and 255.
-const lit = (col, d) =>
-  [16, 8, 0].reduce(
-    (c, s) => c | (Math.max(0, Math.min(255, ((col >> s) & 255) + d)) << s),
-    0,
-  );
-// Quad from the corners a, b at the bottom and c, d at the top, fanned from a.
-const quad = (col, a, b, c, d) => poly(col, a, b, d, c);
 
 // ── Nuraghe ─────────────────────────────────────────────────────────
 // Stone courses: a thin band of mortar, then a course of blocks. A block
@@ -217,11 +215,11 @@ function stone(at, s, e, ym, yt, A, front, { depth, side, tilt = 0 }) {
       t = between(...depth) / Math.hypot(1, tilt);
     return at(u, y + t * tilt, t);
   });
-  const wall = corners(at, s, e, ym, yt, A);
+  const base = corners(at, s, e, ym, yt, A);
   poly(front, ...out);
   [-19, -9, 20, 8].forEach((d, i) => {
     const j = (i + 1) % 4;
-    poly(lit(front, d), wall[i], wall[j], out[j], out[i]);
+    poly(lit(front, d), base[i], base[j], out[j], out[i]);
   });
 }
 // One course of a tower side, light brighter or darker: mortar, then a
@@ -271,7 +269,7 @@ function tower(x, z, r0, top, n, courses, raised) {
     }
   // Crown: corbels, a walkway 2 m wide and a parapet.
   const rt = R(top);
-  const ring = (a, y, r) => [
+  const rim = (a, y, r) => [
     x + r * Math.cos(a * deg),
     y,
     z + r * Math.sin(a * deg),
@@ -283,59 +281,56 @@ function tower(x, z, r0, top, n, courses, raised) {
       w = (0.54 * 180) / n;
     quad(
       lit(roll(0x0f1e20, 21), light(k)),
-      ring(a0, top, rt),
-      ring(a1, top, rt),
-      ring(a0, top, rt + 2),
-      ring(a1, top, rt + 2),
+      rim(a0, top, rt),
+      rim(a1, top, rt),
+      rim(a0, top, rt + 2),
+      rim(a1, top, rt + 2),
     );
     quad(
       lit(roll(0x566567, 21), light(k)),
-      ring(a0, top, rt + 2),
-      ring(a1, top, rt + 2),
-      ring(a0, top + 0.85, rt + 2),
-      ring(a1, top + 0.85, rt + 2),
+      rim(a0, top, rt + 2),
+      rim(a1, top, rt + 2),
+      rim(a0, top + 0.85, rt + 2),
+      rim(a1, top + 0.85, rt + 2),
     );
     quad(
       lit(roll(0x303f41, 23), light(k)),
-      ring(a0, top + 0.85, rt + 2),
-      ring(a1, top + 0.85, rt + 2),
-      ring(a0, top + 2, rt + 1.85),
-      ring(a1, top + 2, rt + 1.85),
+      rim(a0, top + 0.85, rt + 2),
+      rim(a1, top + 0.85, rt + 2),
+      rim(a0, top + 2, rt + 1.85),
+      rim(a1, top + 2, rt + 1.85),
     );
     quad(
       lit(roll(0x6e7d7f, 21), light(k)),
-      ring(a0, top + 2, rt + 1.85),
-      ring(a1, top + 2, rt + 1.85),
-      ring(a0, top + 2, rt + 1),
-      ring(a1, top + 2, rt + 1),
+      rim(a0, top + 2, rt + 1.85),
+      rim(a1, top + 2, rt + 1.85),
+      rim(a0, top + 2, rt + 1),
+      rim(a1, top + 2, rt + 1),
     );
-    const c0 = ring(am - w, top - 1.55, rt + 0.24),
-      c1 = ring(am + w, top - 1.55, rt + 0.24),
-      d0 = ring(am - w, top, rt + 1.94),
-      d1 = ring(am + w, top, rt + 1.94);
+    const c0 = rim(am - w, top - 1.55, rt + 0.24),
+      c1 = rim(am + w, top - 1.55, rt + 0.24),
+      d0 = rim(am - w, top, rt + 1.94),
+      d1 = rim(am + w, top, rt + 1.94);
     poly(0x354446, c0, c1, d1, d0);
     doubleSided(() => {
-      tri(0x293639, c0, d0, ring(am - w, top, rt - 0.1));
-      tri(0x293639, c1, d1, ring(am + w, top, rt - 0.1));
-      tri(0x202427, ring(a0, top, rt), ring(a1, top, rt), [x, top, z]);
+      tri(0x293639, c0, d0, rim(am - w, top, rt - 0.1));
+      tri(0x293639, c1, d1, rim(am + w, top, rt - 0.1));
+      tri(0x202427, rim(a0, top, rt), rim(a1, top, rt), [x, top, z]);
     });
   }
 }
 // Facing away from the centre of the nuraghe, judged at the start of a side.
 const outward = (x, z, n) => (c, k) => {
-  const a = ((180 / n) * (2 * k + 1) * Math.PI) / 180;
+  const a = (180 / n) * (2 * k + 1) * deg;
   return Math.cos(a) * x + Math.sin(a) * (z - 107) > 0;
 };
 // The main tower opens towards the gate in its side 14.
-doubleSided(() =>
-  tower(0, 110, 16, 34, 20, 24, (c, k) =>
-    k === 14 && c < 4
-      ? "door"
-      : k === 14 && c === 4
-        ? "lintel"
-        : c < 6 || c > 10,
-  ),
-);
+const keep = (c, k) => {
+  if (k === 14 && c < 4) return "door";
+  if (k === 14 && c === 4) return "lintel";
+  return c < 6 || c > 10;
+};
+doubleSided(() => tower(0, 110, 16, 34, 20, 24, keep));
 for (const s of [-1, 1]) {
   const front = outward(s * 21, 89, 16),
     back = outward(s * 21, 125, 16);
@@ -545,15 +540,6 @@ doubleSided(() => {
       [x - 0.34, 8.7, 85],
     );
 });
-
-// ── Shapes on rings ─────────────────────────────────────────────────
-// Ring of n points starting at a0 degrees.
-const around = (x, z, r, y, n, a0) =>
-  Array.from({ length: n }, (_, k) => {
-    const a = (a0 + (360 * k) / n) * deg;
-    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
-  });
-const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
 
 // ── Braziers along the path and at the gate ─────────────────────────
 const flames = [0xf45823, 0xff9a28, 0xffdc69];
