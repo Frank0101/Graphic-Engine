@@ -9,7 +9,9 @@ export const tau = 2 * Math.PI;
 export function createModel({ decimals = 4 } = {}) {
   const vertices = [],
     faces = [],
-    ids = new Map();
+    ids = new Map(),
+    // One-sided polygons by their corners, to find those that face each other.
+    polygons = new Map();
   let transform = (p) => p,
     culling = 0;
 
@@ -37,7 +39,8 @@ export function createModel({ decimals = 4 } = {}) {
   // Convex polygon, fanned from its first point. The order decides the face.
   // A triangle whose corners meet in one vertex is left out.
   function poly(color, ...points) {
-    const indices = points.map(vertex);
+    const indices = points.map(vertex),
+      first = faces.length;
     for (let i = 2; i < indices.length; i++) {
       const t = [indices[0], indices[i - 1], indices[i]];
       if (new Set(t).size < 3) continue;
@@ -51,9 +54,35 @@ export function createModel({ decimals = 4 } = {}) {
         culling,
       ]);
     }
+    if (culling !== 2 && faces.length > first) {
+      const key = [...indices].sort((a, b) => a - b).join(" ");
+      if (!polygons.has(key)) polygons.set(key, []);
+      polygons.get(key).push({ indices, faces: faces.slice(first) });
+    }
   }
-  // Faces drawn inside are visible from both sides (flag 2). Use it only for
-  // surfaces without thickness, such as banners, sails or thin foliage.
+  // Where two solids touch face to face, the two faces lie inside: they
+  // are left out, and the solids close up into one.
+  function inside() {
+    const drop = new Set();
+    for (const list of polygons.values())
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i].indices,
+            b = [...list[j].indices].reverse(),
+            k = b.indexOf(a[0]);
+          if (
+            !drop.has(list[i]) &&
+            !drop.has(list[j]) &&
+            a.every((v, n) => b[(k + n) % b.length] === v)
+          )
+            drop.add(list[i]).add(list[j]);
+        }
+    const gone = new Set([...drop].flatMap((p) => p.faces));
+    return faces.filter((f) => !gone.has(f));
+  }
+  // Faces drawn inside are visible from both sides (flag 2): surfaces without
+  // thickness, such as banners, roofs, windows or the sky. Every one-sided
+  // face belongs to a closed solid.
   function doubleSided(draw) {
     const prev = culling;
     culling = 2;
@@ -111,6 +140,7 @@ export function createModel({ decimals = 4 } = {}) {
   // Recover the 2003 initial visibility flags from the engine's own projection,
   // then write the TXT. Faces flagged 2 stay double-sided.
   function save(file, zoom = 520) {
+    const faces = inside();
     const header = [3, 1024, 768, zoom, 2, vertices.length, faces.length];
     const input = header.concat(
       vertices.join(",").split(",").map(Number),

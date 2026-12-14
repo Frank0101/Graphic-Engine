@@ -42,11 +42,7 @@ export function buildBSP(world, state) {
   }
   function build(group, level) {
     if (!group.length) return null;
-    if (
-      level > 200 ||
-      v.length - world.length > 180000 ||
-      performance.now() - start > 30000
-    )
+    if (level > 200 || performance.now() - start > 30000)
       throw Error("Limite di costruzione BSP");
     nodes++;
     height = Math.max(height, level);
@@ -149,7 +145,6 @@ export function buildBSP(world, state) {
     };
   }
   const root = build(polys, 1);
-  if (total > 180000) throw Error("Troppi frammenti per FutureGL");
   // Pack the tree once for cache-friendly traversal. Only indices survive the build.
   const planes = new Float64Array(nodes * 4),
     index = new Int32Array(nodes * 4),

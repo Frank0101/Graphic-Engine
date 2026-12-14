@@ -58,9 +58,9 @@ Prima di dichiarare finito un mondo, controlla questi punti:
 - **Niente che sporga**: solai, soffitti e travi devono seguire la pianta delle pareti. Esempio: il soffitto rettangolare del coro di Auréval usciva dall'abside a semi-decagono. Controlla soprattutto le absidi, le piante circolari e le coperture.
 - **Niente fessure**: pareti, volte, tetti e raccordi devono chiudersi. Dove cambia l'altezza del soffitto servono i pennacchi di riempimento.
 - **Interni e esterni coerenti**: le finestre interne e quelle esterne devono essere allineate e alla stessa altezza.
-- **Dimensione**: il BSP si ferma oltre 180.000 vertici aggiunti o 30 secondi di costruzione. Auréval ha 57.635 triangoli e ne produce circa 173.000 dopo il BSP: considerala la soglia pratica.
+- **Dimensione**: il BSP si ferma solo oltre 30 secondi di costruzione o 200 livelli, ma ogni frammento si proietta e si disegna a ogni fotogramma. Auréval ha circa 60.000 triangoli e ne produce circa 180.000 dopo il BSP: misura i frammenti con `render.mjs` e confronta la fluidità con gli altri mondi.
 
-- **Solidi chiusi**: ogni superficie a una faccia deve far parte di un solido chiuso, anche dove i solidi si compenetrano; il resto va disegnato a due facce. `node tools/chiuso.mjs docs/models/<FILE>.TXT` deve dare zero facce invertite e zero spigoli condivisi, e i bordi aperti rimasti devono avere una ragione (il suolo li chiude già).
+- **Solidi chiusi**: ogni superficie a una faccia deve far parte di un solido chiuso, anche dove i solidi si compenetrano; il resto va disegnato a due facce. Due solidi che si toccano faccia a faccia (scatole in fila, tronchi di guglia sovrapposti) si uniscono da soli: `save()` toglie le due facce identiche e opposte, che restano dentro. Non devono invece toccarsi su uno spigolo soltanto. Due superfici a due facce sullo stesso piano si contendono l'ordine di disegno: staccale di qualche centimetro. `node tools/chiuso.mjs docs/models/<FILE>.TXT` deve dare zero facce invertite e zero spigoli condivisi, e i bordi aperti rimasti devono avere una ragione (il suolo li chiude già).
 
 ## 3. Verifica visiva
 
