@@ -58,38 +58,83 @@ function updateWalk(now) {
   engine.frame();
 }
 
-async function start() {
-  $("world").onfocus = () => held.clear();
-  const selected = selectWorld($("world"));
-  document.title = selected.name + " · " + selected.subtitle;
-  $("subtitle").textContent = selected.subtitle;
+async function prepareTree(world, state, signal) {
+  if (typeof Worker === "undefined") return buildBSP(world, state);
+  let worker;
+  try {
+    worker = new Worker(new URL("./bsp-worker.js", import.meta.url), {
+      type: "module",
+    });
+    return await new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+      worker.onmessage = ({ data }) => resolve(data);
+      worker.onerror = (e) => reject(new Error(e.message));
+      worker.postMessage({
+        world,
+        NPoligoni: state.NPoligoni,
+        Poligoni: state.Poligoni,
+      });
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    console.warn("Worker BSP non disponibile", error);
+    return buildBSP(world, state);
+  } finally {
+    worker?.terminate();
+  }
+}
+
+async function loadWorld(selected, signal) {
   const response = await fetch(
     new URL("../models/" + selected.file, import.meta.url),
+    { signal },
   );
   if (!response.ok) throw Error(selected.file + " · HTTP " + response.status);
-  const city = await response.text();
-  walk = { ...selected.spawn, time: 0 };
-  future = createFuture(cv, surface, statusGL, () => engine?.repaint());
-  engine = Engine(
-    city
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number),
-    future,
-    walk,
-  );
-  const s = engine.state(),
-    world = s.Punti.slice(0, s.NPunti).map((p) => [p.X3D, p.Y3D, p.Z3D]);
+  const input = (await response.text())
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const nextWalk = { ...selected.spawn, time: 0 };
+  // Stage video settings and palette without touching the visible frame.
+  const palette = [];
+  let size;
+  const video = Object.create(future);
+  video.video = (...args) => {
+    size = args;
+  };
+  video.ChangePal = (...args) => palette.push(args);
+  const next = Engine(input, video, nextWalk);
+  const state = next.state();
+  nextWalk.world = state.Punti.slice(0, state.NPunti).map((p) => [
+    p.X3D,
+    p.Y3D,
+    p.Z3D,
+  ]);
+  nextWalk.tree = await prepareTree(nextWalk.world, state, signal);
+  if (signal.aborted) return;
 
-  walk.world = world;
-  walk.tree = buildBSP(world, s);
-  touch = phoneControls(action);
-  if (touch)
-    new MutationObserver(syncTouch).observe(statusGL, { childList: true });
+  // Commit in one turn. The canvases, renderer and animation loop survive.
+  const first = !engine;
+  if (first) future.video(...size);
+  else Object.assign(next.light, engine.light);
+  for (const args of palette) future.ChangePal(...args);
+  delete video.video;
+  delete video.ChangePal;
+  walk = nextWalk;
+  engine = next;
+  held.clear();
+  if (first) {
+    touch = phoneControls(action);
+    if (touch)
+      new MutationObserver(syncTouch).observe(statusGL, { childList: true });
+  } else touch?.clear();
   showLight();
   updateWalk(performance.now());
-  requestAnimationFrame(frame);
+  if (first) requestAnimationFrame(frame);
 }
+
 window.onkeyup = (e) => held.delete(e.code);
 window.onblur = () => held.clear();
 
@@ -189,7 +234,6 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-start().catch((e) => {
-  statusGL.textContent = e.message;
-  console.error(e);
-});
+future = createFuture(cv, surface, statusGL, () => engine?.repaint());
+$("world").onfocus = () => held.clear();
+selectWorld($("world"), loadWorld);

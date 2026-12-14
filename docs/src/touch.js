@@ -73,6 +73,7 @@ export function phoneControls(action) {
     b.onclick = () => action(b.dataset.code);
   document.body.classList.add("phone");
   return {
+    clear,
     has(code) {
       if (code === "ShiftLeft") return running;
       for (const entry of pointers.values())

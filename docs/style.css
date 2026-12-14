@@ -124,10 +124,13 @@ header div {
   margin-bottom: 8px;
 }
 .phone header div {
+  flex-wrap: nowrap;
+  width: 100%;
   gap: 8px;
   font-size: 12px;
 }
 .phone #world {
+  flex-shrink: 0;
   min-height: 44px;
   font-size: 17px;
 }
@@ -264,4 +267,16 @@ header div {
     width: 100%;
     margin: auto;
   }
+}
+#worldStatus:not(:empty) {
+  position: absolute;
+  z-index: 1;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0e0e19dd;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: #ffce84;
+  pointer-events: none;
 }

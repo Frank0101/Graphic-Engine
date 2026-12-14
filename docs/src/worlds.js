@@ -11,28 +11,57 @@ export const worlds = [
     id: "vespro",
     name: "Vespro",
     subtitle: "Il borgo dell’albero luminoso",
-    file: "VESPRO.TXT?v=2",
+    file: "VESPRO.TXT?v=3",
     spawn: { x: 0, y: -4, z: -60, yaw: 0, pitch: 0.17 },
   },
 ];
 
-export function selectWorld(menu) {
-  const url = new URL(location.href);
-  const id = url.searchParams.get("world");
-  const selected = worlds.find((world) => world.id === id) ?? worlds[0];
-  for (const world of worlds) {
-    menu.add(
-      new Option(world.name, world.id, world === selected, world === selected),
-    );
-  }
-  menu.onchange = () => {
-    if (menu.value === selected.id) return;
-    url.searchParams.set("world", menu.value);
-    // A fresh page releases the previous BSP and resets camera and controls.
-    location.assign(url.href);
+export function selectWorld(menu, load) {
+  let current, pending;
+  const fromURL = () =>
+    worlds.find(
+      (w) => w.id === new URL(location.href).searchParams.get("world"),
+    ) ?? worlds[0];
+  const urlFor = (world) => {
+    const url = new URL(location.href);
+    url.searchParams.set("world", world.id);
+    return url;
   };
-  window.addEventListener("pageshow", () => {
-    menu.value = selected.id;
-  });
-  return selected;
+  for (const w of worlds) menu.add(new Option(w.name, w.id));
+
+  async function change(next, push) {
+    pending?.abort();
+    const request = (pending = new AbortController());
+    menu.value = next.id;
+    menu.blur();
+    const status = document.getElementById("worldStatus");
+    status.textContent = "";
+    if (current === next) {
+      pending = null;
+      return;
+    }
+    status.textContent = "Caricamento…";
+    try {
+      await load(next, request.signal);
+      if (request.signal.aborted) return;
+      current = next;
+      if (push) history.pushState(null, "", urlFor(next));
+      document.title = next.name + " · " + next.subtitle;
+      document.getElementById("subtitle").textContent = next.subtitle;
+      status.textContent = "";
+    } catch (error) {
+      if (request.signal.aborted) return;
+      if (current) {
+        menu.value = current.id;
+        if (!push) history.replaceState(null, "", urlFor(current));
+      }
+      status.textContent = "Errore caricamento · " + next.name;
+      console.error(error);
+    } finally {
+      if (pending === request) pending = null;
+    }
+  }
+  menu.onchange = () => change(worlds[menu.selectedIndex], true);
+  window.addEventListener("popstate", () => change(fromURL(), false));
+  change(fromURL(), false);
 }
