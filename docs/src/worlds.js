@@ -27,7 +27,12 @@ export function selectWorld(menu, load) {
   let current, pending;
   const fromURL = () =>
     worlds.find(
-      (w) => w.id === (new URL(location.href).searchParams.get("world") || "").replace(/^arvera$/, "nuraxi"),
+      (w) =>
+        w.id ===
+        (new URL(location.href).searchParams.get("world") || "").replace(
+          /^arvera$/,
+          "nuraxi",
+        ),
     ) ?? worlds[0];
   const urlFor = (world) => {
     const url = new URL(location.href);
