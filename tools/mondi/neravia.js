@@ -343,10 +343,10 @@ function span(x, w, z0, z1, top) {
         );
       });
     }
-    const pier = s < 0 ? x - w - 3 : x + w;
-    if (!piers.has(`${pier} ${z0}`))
-      box(pier, pier + 3, z0, z1, -6, top + 3, masonry);
-    piers.add(`${pier} ${z0}`);
+    const pier = s < 0 ? x - w - 3 : x + w,
+      key = `${pier} ${z0}`;
+    if (!piers.has(key)) box(pier, pier + 3, z0, z1, -6, top + 3, masonry);
+    piers.add(key);
   }
   box(x - w - 3, x + w + 3, z0 - 0.25, z1 + 0.25, top, top + 0.8, bronze);
   const n = Math.floor(w / 3);
