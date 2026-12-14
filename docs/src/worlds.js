@@ -11,7 +11,7 @@ export const worlds = [
     id: "vespro",
     name: "Vespro",
     subtitle: "Il borgo dell’albero luminoso",
-    file: "VESPRO.TXT",
+    file: "VESPRO.TXT?v=2",
     spawn: { x: 0, y: -4, z: -60, yaw: 0, pitch: 0.17 },
   },
 ];

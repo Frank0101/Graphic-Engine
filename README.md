@@ -31,7 +31,7 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/models/VESPRO.TXT) · 10.945 vertici e 9.985 triangoli.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/models/VESPRO.TXT) · 13.033 vertici e 11.147 triangoli.
 
 ### Neravia
 
