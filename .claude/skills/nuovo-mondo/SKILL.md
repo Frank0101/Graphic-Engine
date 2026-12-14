@@ -60,6 +60,8 @@ Prima di dichiarare finito un mondo, controlla questi punti:
 - **Interni e esterni coerenti**: le finestre interne e quelle esterne devono essere allineate e alla stessa altezza.
 - **Dimensione**: il BSP si ferma oltre 180.000 vertici aggiunti o 30 secondi di costruzione. Auréval ha 57.635 triangoli e ne produce circa 173.000 dopo il BSP: considerala la soglia pratica.
 
+- **Solidi chiusi**: ogni superficie a una faccia deve far parte di un solido chiuso, anche dove i solidi si compenetrano; il resto va disegnato a due facce. `node tools/chiuso.mjs docs/models/<FILE>.TXT` deve dare zero facce invertite e zero spigoli condivisi, e i bordi aperti rimasti devono avere una ragione (il suolo li chiude già).
+
 ## 3. Verifica visiva
 
 Usa `tools/render.mjs`, che disegna un fotogramma con il rasterizzatore software senza browser:
@@ -96,6 +98,7 @@ Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tool
 - `tools/confronta.mjs` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
 - `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
+- `tools/chiuso.mjs` — verifica che i triangoli a una faccia compongano solidi chiusi e orientati: segnala bordi aperti (fessure), facce girate al contrario e spigoli condivisi da più di due triangoli.
 - `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`.
 
 Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.

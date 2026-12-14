@@ -439,7 +439,7 @@ function rubble({
           for (const q of points.get(`${gx} ${gy}`) ?? []) {
             const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (len * len),
               off = Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) / len;
-            if (off < 1e-6 && t * len > 1e-5 && (1 - t) * len > 1e-5)
+            if (off < 1e-6 && t * len > 1e-3 && (1 - t) * len > 1e-3)
               on.push([t, q]);
           }
       on.sort((m, n) => m[0] - n[0]);
@@ -450,7 +450,7 @@ function rubble({
           .filter(
             (q, j, list) =>
               j === 0 ||
-              Math.hypot(q[0] - list[j - 1][0], q[1] - list[j - 1][1]) > 1e-5,
+              Math.hypot(q[0] - list[j - 1][0], q[1] - list[j - 1][1]) > 1e-3,
           ),
       ];
     });
@@ -703,9 +703,14 @@ for (const [x, z] of corners)
   ];
   // Lay out every course first: each ledge runs from the joints of its
   // course to those of the course above, so that nothing cracks open.
+  // Every ring stands out over the one below by at least 8 cm, and more
+  // than the chords of the stones below sink into their round: so the
+  // ledge between them never folds over.
+  let below = Infinity,
+    sink = Infinity;
   const rows = courses.map(([y0, y1], c) => {
     chance(`tholos course ${c}`);
-    const r0 = r(y0),
+    const r0 = (below = Math.min(r(y0), below - 0.08, sink - 0.03)),
       glow = Math.round(52 * (1 - (y0 + 6) / (dome + 6)) ** 1.6),
       w = ((y1 - y0) * between(1.4, 1.9)) / (Math.max(r0, 1) * deg),
       // Over the door a single lintel, round the opening below it.
@@ -718,6 +723,8 @@ for (const [x, z] of corners)
         ...joints(a0, e, w),
         ...(lintel ? [[e + 2 * gap, e + 2 * gap]] : []),
       ];
+    const widest = Math.max(...cuts.slice(1).map(([, t], k) => t - cuts[k][1]));
+    sink = r0 * Math.cos((widest * deg) / 2);
     return {
       y0,
       y1,
@@ -726,34 +733,25 @@ for (const [x, z] of corners)
       tones: cuts.slice(1).map(() => lit(roll(0x26302f, 22), glow)),
     };
   });
+  // The tunnel into the chamber runs under the lintel, as far as its ring.
+  keep.lintel = rows.find(({ y0 }) => Math.abs(y0 - entrance.top) < 1e-6).r0;
   rows.forEach(({ y0, y1, r0, cuts, tones }, c) => {
-    for (let k = 0; k + 1 < cuts.length; k++) {
-      const [[s0, s1], [e0, e1]] = [cuts[k], cuts[k + 1]];
-      poly(
-        tones[k],
-        ...toward(centre, [
-          at(r0)(s0, y0),
-          at(r0)(e0, y0),
-          at(r0)(e1, y1),
-          at(r0)(s1, y1),
-        ]),
-      );
-    }
-    const next = rows[c + 1];
-    if (!next) return;
-    // The ledge: a strip from the top of this course, round its ring, to
-    // the foot of the next one, inside it.
-    const outer = cuts.map(([, t]) => t),
-      [o0, o1] = [outer[0], outer.at(-1)],
-      inner = next.cuts
+    const next = rows[c + 1],
+      [o0, o1] = [cuts[0][1], cuts.at(-1)[1]];
+    // The joints at the foot of the next course, round this one.
+    let ring = [];
+    if (next) {
+      const inner = next.cuts
         .map(([b]) => o0 + ((((b - o0) % 360) + 360) % 360))
         .filter((a) => a > o0 + 1e-6 && a < o1 - 1e-6)
-        .sort((p, q) => p - q),
-      // A closed ring wraps round onto the joints of the next course; round
-      // the door the ledge ends on the jambs of the course above.
+        .sort((p, q) => p - q)
+        // The first and last joints of a ring are the same.
+        .filter((a, k, list) => k === 0 || a - list[k - 1] > 1e-6);
+      // A closed ring comes back to the first joint of the next course;
+      // round the door the ledge ends on the jambs of the course above.
       ring =
         o1 - o0 > 359.999 && inner.length
-          ? [inner.at(-1) - 360, ...inner, inner[0] + 360]
+          ? [...inner, inner[0] + 360]
           : underDoor(next.y0)
             ? [
                 next.cuts[0][0],
@@ -763,42 +761,65 @@ for (const [x, z] of corners)
                 next.cuts.at(-1)[0],
               ]
             : [o0, ...inner, o1];
+    }
+    // The top of each stone, a straight edge, takes a point under every
+    // joint above it, so that the ledge never folds over a long stone.
+    const top = [];
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const [[s0, s1], [e0, e1]] = [cuts[k], cuts[k + 1]],
+        [p, q] = [at(r0)(s1, y1), at(r0)(e1, y1)],
+        under = ring
+          // Not within 2 mm of a corner.
+          .filter((a) => Math.min(a - s1, e1 - a) * r0 * deg > 0.002)
+          .map((a) => {
+            const t = (a - s1) / (e1 - s1);
+            return { a, p: p.map((v, i) => v + (q[i] - v) * t) };
+          });
+      top.push({ a: s1, p }, ...under);
+      // Seen from the axis at its own height: the faces high up lean a
+      // little, and an eye far below would take them for floors.
+      poly(
+        tones[k],
+        ...toward(
+          [x, (y0 + y1) / 2, z],
+          [
+            at(r0)(s0, y0),
+            at(r0)(e0, y0),
+            q,
+            ...under.map(({ p }) => p).reverse(),
+            p,
+          ],
+        ),
+      );
+    }
+    top.push({ a: o1, p: at(r0)(o1, y1) });
+    // The capstone closes the last ring.
+    if (!next)
+      return poly(
+        0x161c1c,
+        ...toward(
+          centre,
+          top.slice(0, -1).map(({ p }) => p),
+        ),
+      );
+    // The ledge: a strip from the top of this course to the foot of the
+    // next one, inside it.
     let i = 0,
       j = 0;
-    const under = (a, b, q) =>
-      poly(
-        lit(tones[Math.min(i, tones.length - 1)], -12),
-        ...toward([x, -6, z], [a, b, q]),
-      );
-    while (i + 1 < outer.length || j + 1 < ring.length) {
-      const takeOuter =
+    const shade = (k) => lit(tones[Math.min(k, tones.length - 1)], -12);
+    const under = (a, b, q) => poly(shade(i), ...toward([x, -6, z], [a, b, q]));
+    while (i + 1 < top.length || j + 1 < ring.length)
+      if (
         j + 1 >= ring.length ||
-        (i + 1 < outer.length && outer[i + 1] <= ring[j + 1]);
-      if (takeOuter) {
-        under(
-          at(r0)(outer[i], y1),
-          at(r0)(outer[i + 1], y1),
-          at(next.r0)(ring[j], y1),
-        );
+        (i + 1 < top.length && top[i + 1].a <= ring[j + 1])
+      ) {
+        under(top[i].p, top[i + 1].p, at(next.r0)(ring[j], y1));
         i++;
       } else {
-        under(
-          at(r0)(outer[i], y1),
-          at(next.r0)(ring[j + 1], y1),
-          at(next.r0)(ring[j], y1),
-        );
+        under(top[i].p, at(next.r0)(ring[j + 1], y1), at(next.r0)(ring[j], y1));
         j++;
       }
-    }
   });
-  // The capstone, and the corridor through the wall under huge slabs.
-  poly(
-    0x161c1c,
-    ...toward(
-      centre,
-      around(x, z, Math.max(0.35, r(courses.at(-1)[1])), dome, 9, 0),
-    ),
-  );
 }
 // Two tunnels of slabs, as wide and high as the gate: one through the front
 // wall into the courtyard, one through the wall of the main tower into the
@@ -806,58 +827,69 @@ for (const [x, z] of corners)
 // they hide each other.
 function tunnel(z0, z1) {
   const w = entrance.half,
+    W = w + 0.5,
     y1 = entrance.top,
+    Y = y1 + 0.5,
     steps = Math.ceil((z1 - z0) / 1.6),
     slab = (z1 - z0) / steps;
+  // Slabs 50 cm thick, closed at both ends: walls, ceiling and roof.
+  const face = (tone, eye, points) =>
+    poly(roll(tone, 16), ...toward(eye, points));
   for (let k = 0; k < steps; k++) {
     const za = z0 + slab * k,
       zb = za + slab,
-      zm = (za + zb) / 2;
+      zm = (za + zb) / 2,
+      along = (x0, y0, x1, y) => [
+        [x0, y0, za],
+        [x1, y, za],
+        [x1, y, zb],
+        [x0, y0, zb],
+      ];
+    for (const s of [-1, 1]) {
+      face(0x2c3433, [0, -2, zm], along(s * w, -6, s * w, y1));
+      face(0x34403f, [s * 30, -2, zm], along(s * W, -6, s * W, Y));
+      face(0x3a4645, [0, 30, zm], along(s * W, Y, s * w, Y));
+    }
+    face(0x222a2a, [0, -2, zm], along(-w, y1, w, y1));
+    face(0x3a4645, [0, 30, zm], along(-w, Y, w, Y));
+  }
+  for (const [z, out] of [
+    [z0, z0 - 30],
+    [z1, z1 + 30],
+  ]) {
+    const eye = [0, -2, out];
     for (const s of [-1, 1])
-      poly(
-        roll(0x2c3433, 18),
-        ...toward(
-          [0, -2, zm],
-          [
-            [s * w, -6, za],
-            [s * w, -6, zb],
-            [s * w, y1, zb],
-            [s * w, y1, za],
-          ],
-        ),
-      );
-    poly(
-      roll(0x222a2a, 14),
-      ...toward(
-        [0, -2, zm],
-        [
-          [-w, y1, za],
-          [w, y1, za],
-          [w, y1, zb],
-          [-w, y1, zb],
-        ],
-      ),
-    );
+      face(0x34403f, eye, [
+        [s * W, -6, z],
+        [s * w, -6, z],
+        [s * w, y1, z],
+        [s * w, Y, z],
+        [s * W, Y, z],
+      ]);
+    face(0x34403f, eye, [
+      [-w, y1, z],
+      [w, y1, z],
+      [w, Y, z],
+      [-w, Y, z],
+    ]);
   }
 }
 chance("tunnels");
 tunnel(84.9, 92.8);
 {
-  const { z } = keep,
-    r = (y) =>
-      keep.inner * Math.max(0, 1 - ((y + 6) / (keep.dome + 6)) ** 2.3) ** 0.5,
+  const { z, lintel } = keep,
     w = entrance.half,
     y1 = entrance.top,
     // Under the inner lintel, whose straight edge leaves the round ledges.
-    z1 = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3;
+    z1 = z - lintel * Math.cos(Math.asin((w + 1.4) / lintel)) + 0.3;
   tunnel(z - towerRadius(keep.r0, keep.top)(-6) - 0.3, z1);
   poly(
     roll(0x222a2a, 14),
     ...toward(
       [0, -2, z1],
       [
-        [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
-        [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
+        [-w - 1.5, y1 - 0.01, z - lintel - 0.2],
+        [w + 1.5, y1 - 0.01, z - lintel - 0.2],
         [w + 1.5, y1 - 0.01, z1],
         [-w - 1.5, y1 - 0.01, z1],
       ],

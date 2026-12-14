@@ -22,13 +22,13 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 
 ## Struttura
 
-| Percorso       | Contenuto                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                          |
-| `docs/models/` | I mondi in formato TXT                                                                                                        |
-| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs` (verifica e analisi) |
-| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                   |
-| `test/`        | Test con `node --test`                                                                                                        |
+| Percorso       | Contenuto                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                        |
+| `docs/models/` | I mondi in formato TXT                                                                                                                      |
+| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs`, `chiuso.mjs` (verifica e analisi) |
+| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                                 |
+| `test/`        | Test con `node --test`                                                                                                                      |
 
 Per creare, ampliare o correggere un mondo segui la skill [nuovo-mondo](.claude/skills/nuovo-mondo/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
 
@@ -39,6 +39,7 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 ## Verifiche e pubblicazione
 
 - `npm test` deve passare.
+- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard. Controlla con `node tools/chiuso.mjs MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
   1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I modelli generati devono restare identici (`npm test` lo verifica).

@@ -35,9 +35,12 @@ export function createModel({ decimals = 4 } = {}) {
     return ids.get(key);
   }
   // Convex polygon, fanned from its first point. The order decides the face.
+  // A triangle whose corners meet in one vertex is left out.
   function poly(color, ...points) {
     const indices = points.map(vertex);
-    for (let i = 2; i < indices.length; i++)
+    for (let i = 2; i < indices.length; i++) {
+      const t = [indices[0], indices[i - 1], indices[i]];
+      if (new Set(t).size < 3) continue;
       faces.push([
         indices[0],
         indices[i - 1],
@@ -47,6 +50,7 @@ export function createModel({ decimals = 4 } = {}) {
         color & 255,
         culling,
       ]);
+    }
   }
   // Faces drawn inside are visible from both sides (flag 2). Use it only for
   // surfaces without thickness, such as banners, sails or thin foliage.
