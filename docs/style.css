@@ -94,7 +94,10 @@ header div {
 .mode [role="img"] {
   display: inline-block;
   width: 1em;
-  font: 16px/1 "DejaVu Sans", "Apple Symbols", sans-serif;
+  font:
+    16px/1 "DejaVu Sans",
+    "Apple Symbols",
+    sans-serif;
   vertical-align: middle;
 }
 .mode [aria-label="attiva"],
