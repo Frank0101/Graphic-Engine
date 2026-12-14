@@ -66,9 +66,9 @@ test("Neravia preserves subpixel coordinates through BSP projection", () => {
     triangles.some((t) => t.slice(0, 6).some((v) => !Number.isInteger(v))),
   );
 });
-test("Notre-Dame loads and renders with counts and indices beyond signed 16 bits", () => {
+test("Auréval loads and renders with counts and indices beyond signed 16 bits", () => {
   const input = readFileSync(
-    new URL("../docs/models/NOTREDAME.TXT", import.meta.url),
+    new URL("../docs/models/AUREVAL.TXT", import.meta.url),
     "utf8",
   )
     .trim()

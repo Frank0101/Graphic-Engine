@@ -22,25 +22,23 @@ export const worlds = [
     spawn: { x: -5.5, y: 0.4, z: 30, yaw: 0.035, pitch: 0.16 },
   },
   {
-    id: "notredame",
+    id: "aureval",
     name: "Auréval",
     subtitle: "La cattedrale del sole",
-    file: "NOTREDAME.TXT?v=5",
+    file: "AUREVAL.TXT?v=1",
     spawn: { x: 0, y: -2, z: -68, yaw: 0, pitch: 0.37 },
   },
 ];
 
+// Links published before a world was renamed keep working.
+const renamed = { arvera: "nuraxi", notredame: "aureval" };
+
 export function selectWorld(menu, load) {
   let current, pending;
-  const fromURL = () =>
-    worlds.find(
-      (w) =>
-        w.id ===
-        (new URL(location.href).searchParams.get("world") || "").replace(
-          /^arvera$/,
-          "nuraxi",
-        ),
-    ) ?? worlds[0];
+  const fromURL = () => {
+    const id = new URL(location.href).searchParams.get("world") ?? "";
+    return worlds.find((w) => w.id === (renamed[id] ?? id)) ?? worlds[0];
+  };
   const urlFor = (world) => {
     const url = new URL(location.href);
     url.searchParams.set("world", world.id);

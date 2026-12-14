@@ -285,8 +285,9 @@ export function Engine(input, Future, walk) {
       p.Y3D = y * u + d * v;
       p.Z3D = depth - Depth;
       if (depth < 1 || depth > ZMax + Depth) continue;
-      p.X2D = xy[k] = (Zoom * (x * c - z * t)) / depth + CentroX;
-      p.Y2D = xy[k + 1] = (Zoom * (y * u + d * v)) / depth + CentroY;
+      // Same projection as Conversione.
+      p.X2D = xy[k] = Zoom * (p.X3D / depth) + CentroX;
+      p.Y2D = xy[k + 1] = Zoom * (p.Y3D / depth) + CentroY;
     }
 
     // Visit the far subtree first. The nearest fragment paints last.

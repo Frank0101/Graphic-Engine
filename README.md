@@ -14,7 +14,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Risoluzione         | Selezionabile da 320 × 200 a 1280 × 1024                                 | 1024 × 768                                                                    |
 | Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato                                                                |
 | Navigazione         | Rotazione e traslazione del modello                                      | Telecamera in prima persona                                                   |
-| Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D oltre i limiti degli interi a 16 bit        |
+| Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D decimali (`SINGLE` invece di `INTEGER`)     |
 | Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati             |
 | Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato                             |
 | Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 320 unità dalla telecamera                                             |
@@ -31,11 +31,11 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 ### Auréval · Ispirata a Notre-Dame de Paris
 
-[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=notredame) · [NOTREDAME.TXT](docs/models/NOTREDAME.TXT) · 59.897 vertici e 57.627 triangoli.
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/models/AUREVAL.TXT) · 59.913 vertici e 57.635 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 
-Per rigenerare il modello esegui `node tools/notredame.js`. Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici oltre il limite di 32.767 del tipo INTEGER di QBasic.
+Per rigenerare il modello esegui `node tools/aureval.js`. Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici oltre il limite di 32.767 del tipo INTEGER di QBasic.
 
 ### Nuraxi
 

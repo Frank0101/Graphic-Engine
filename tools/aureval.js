@@ -1,4 +1,4 @@
-// Run with node tools/notredame.js. Architectural coordinates in metres, Y up.
+// Run with node tools/aureval.js. Architectural coordinates in metres, Y up.
 import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/src/engine.js";
 const vertices = [],
@@ -700,7 +700,18 @@ for (let i = -4; i <= 4; i++)
       );
     box(0, 13, 12, 5.95, 0.4, 10, ash, dusk);
   });
-box(0, 32.3, 103, 16, 0.4, 18, dusk, dusk);
+// The choir ceiling follows the half-decagon of the apse walls.
+const apseCeiling = (y) => [
+  [-8, y, 94],
+  [8, y, 94],
+  ...Array.from({ length: 10 }, (_, k) => {
+    const a = ((k - 4.5) * Math.PI) / 9,
+      r = 8 / Math.cos(Math.PI / 18);
+    return [-r * Math.sin(a), y, 102 + r * Math.cos(a)];
+  }),
+];
+poly(dusk, ...apseCeiling(32.7));
+poly(dusk, ...apseCeiling(32.3).reverse());
 for (let i = 0; i < 3; i++)
   box(0, 0.42 + i * 0.18, 92, 10 - i, 0.18, 8 - i, sand, ash, ivory);
 box(0, 0.96, 91, 4.4, 1.14, 1.4, ash, dusk);
@@ -873,7 +884,7 @@ faces.forEach((f, i) => {
   if (f[0] !== Poligoni[i].Punto1) f[6] = 1;
 });
 writeFileSync(
-  new URL("../docs/models/NOTREDAME.TXT", import.meta.url),
+  new URL("../docs/models/AUREVAL.TXT", import.meta.url),
   [header.slice(0, 5), header.slice(5), ...vertices, ...faces].join("\n") +
     "\n",
 );
