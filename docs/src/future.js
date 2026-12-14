@@ -141,9 +141,9 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
   function gradient(x, y, u, v, a, b, A, B, C) {
     const area = (u - x) * (b - y) - (v - y) * (a - x);
     if (!area) return;
-    const left = Math.max(0, Math.min(x, u, a)),
+    const left = Math.max(0, Math.ceil(Math.min(x, u, a))),
       right = Math.min(w - 1, Math.max(x, u, a));
-    const top = Math.max(0, Math.min(y, v, b)),
+    const top = Math.max(0, Math.ceil(Math.min(y, v, b))),
       bottom = Math.min(h - 1, Math.max(y, v, b));
     const pixels = img.data;
     for (let j = top; j <= bottom; j++) {
@@ -169,7 +169,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     const bot = Math.min(h - 1, Math.max(y, v, b));
     const det = (u - x) * (b - y) - (v - y) * (a - x);
     if (!det) return;
-    // Inclusive integer spans, exact rational endpoints for the 6.1 pixel grid.
+    // Sample integer pixel centres without snapping the projected edges.
     if (y > v) {
       let t = x;
       x = u;
@@ -197,7 +197,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     const color = !little
       ? ((C << 8) | 255) >>> 0
       : (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0;
-    for (let j = Math.max(y, 0); j <= bot; j++) {
+    for (let j = Math.max(Math.ceil(y), 0); j <= bot; j++) {
       const p = (x * (b - j) + a * (j - y)) / (b - y);
       const q =
         j < v || v === b

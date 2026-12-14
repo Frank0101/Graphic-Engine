@@ -43,7 +43,7 @@ function scene(input, mode = "VSolid") {
   engine.frame();
   return { tree: walk.tree, triangles, engine, walk, world };
 }
-test("Neravia builds its BSP and projects integer screen coordinates", () => {
+test("Neravia preserves subpixel coordinates through BSP projection", () => {
   const model = readFileSync(
     new URL("../docs/models/NERAVIA.TXT", import.meta.url),
     "utf8",
@@ -57,7 +57,13 @@ test("Neravia builds its BSP and projects integer screen coordinates", () => {
   assert.equal(tree.total, 43740);
   assert.ok(triangles.length > 0);
   assert.ok(
-    triangles.every((t) => t.length === 7 && t.every(Number.isInteger)),
+    triangles.every(
+      (t) =>
+        t.length === 7 && t.every(Number.isFinite) && Number.isInteger(t[6]),
+    ),
+  );
+  assert.ok(
+    triangles.some((t) => t.slice(0, 6).some((v) => !Number.isInteger(v))),
   );
 });
 test("Notre-Dame loads and renders with counts and indices beyond signed 16 bits", () => {
@@ -91,7 +97,6 @@ test("Reject invalid geometry before allocation or projection", () => {
 test("A triangle crossing a depth plane is trimmed and triangulated", () => {
   function draw(z) {
     const header = [3, 1024, 768, 520, 2, 3, 1];
-    // A wide base keeps the two far intersections distinct after rounding.
     const points = [-4, 0, 2, 4, 0, 2, 0, 1, z];
     const face = [0, 1, 2, 255, 0, 0, 2];
     return scene([...header, ...points, ...face]).triangles.length;

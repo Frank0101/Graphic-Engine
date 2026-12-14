@@ -143,18 +143,13 @@ export function Engine(input, Future, walk) {
       }
     }
   }
-  // Retain round-to-even, but allow offscreen coordinates wider than 16 bits.
   // 'Converte in 2D i punti nel campo visivo
   function Conversione() {
     let N = 0;
     for (N = 0; N <= NPunti - 1; N++) {
       if (Punti[N].OutRng === 0) {
-        Punti[N].X2D = roundEven(
-          Zoom * (Punti[N].X3D / (Punti[N].Z3D + Depth)) + CentroX,
-        );
-        Punti[N].Y2D = roundEven(
-          Zoom * (Punti[N].Y3D / (Punti[N].Z3D + Depth)) + CentroY,
-        );
+        Punti[N].X2D = Zoom * (Punti[N].X3D / (Punti[N].Z3D + Depth)) + CentroX;
+        Punti[N].Y2D = Zoom * (Punti[N].Y3D / (Punti[N].Z3D + Depth)) + CentroY;
       }
     }
   }
@@ -197,8 +192,8 @@ export function Engine(input, Future, walk) {
     return poly.map((p) => ({
       ...p,
       OutRng: 0,
-      X2D: roundEven(Zoom * (p.X3D / (p.Z3D + Depth)) + CentroX),
-      Y2D: roundEven(Zoom * (p.Y3D / (p.Z3D + Depth)) + CentroY),
+      X2D: Zoom * (p.X3D / (p.Z3D + Depth)) + CentroX,
+      Y2D: Zoom * (p.Y3D / (p.Z3D + Depth)) + CentroY,
     }));
   }
   function area2(a, b, c) {
@@ -290,8 +285,8 @@ export function Engine(input, Future, walk) {
       p.Y3D = y * u + d * v;
       p.Z3D = depth - Depth;
       if (depth < 1 || depth > ZMax + Depth) continue;
-      p.X2D = xy[k] = roundEven((Zoom * (x * c - z * t)) / depth + CentroX);
-      p.Y2D = xy[k + 1] = roundEven((Zoom * (y * u + d * v)) / depth + CentroY);
+      p.X2D = xy[k] = (Zoom * (x * c - z * t)) / depth + CentroX;
+      p.Y2D = xy[k + 1] = (Zoom * (y * u + d * v)) / depth + CentroY;
     }
 
     // Visit the far subtree first. The nearest fragment paints last.
