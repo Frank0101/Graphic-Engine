@@ -3,7 +3,7 @@
 Porting ed evoluzione di un motore 3D che ho scritto in QBasic nel 2003.
 Ho cercato di mantenere la filosofia originale del rendering manuale per mostrare, in una demo tecnica, cosa si può fare riducendo al minimo l’uso dell’accelerazione hardware.
 
-- **GitHub Pages:** https://frank0101.github.io/Graphic-Engine/
+- **GitHub Pages:** https://frank0101.github.io/Graphic-Engine
 - **Local:** http://localhost:8000 (dopo `npm run dev`)
 
 ## Specifiche tecniche
