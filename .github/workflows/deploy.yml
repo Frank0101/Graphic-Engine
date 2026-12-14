@@ -23,6 +23,13 @@ jobs:
         with:
           node-version: 26
       - run: node --test
+      - name: Keep browser modules from the same release together
+        run: |
+          # Relative imports inherit this directory, including nested imports.
+          # Keep src/ available to older HTML during the Pages cache window.
+          cp -R docs/src "docs/src-$GITHUB_SHA"
+          sed -i "s|./src/main.js|./src-$GITHUB_SHA/main.js|;s|./style.css|./style.css?v=$GITHUB_SHA|" docs/index.html
+          test -s "docs/src-$GITHUB_SHA/main.js"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
