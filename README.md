@@ -31,7 +31,7 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 ### Auréval · Ispirata a Notre-Dame de Paris
 
-[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=notredame) · [NOTREDAME.TXT](docs/models/NOTREDAME.TXT) · 61.332 vertici e 59.050 triangoli.
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=notredame) · [NOTREDAME.TXT](docs/models/NOTREDAME.TXT) · 59.897 vertici e 57.627 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 

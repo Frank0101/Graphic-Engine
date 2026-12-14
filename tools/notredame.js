@@ -226,7 +226,7 @@ for (const s of [-1, 1]) {
   box(s * 18.442, 0, 0.45, 4.116, 5.4, 0.9);
   box(s * 19.3, 0, 6.45, 2.4, 44, 11.1);
 }
-box(0, 34, 6, 36.2, 10, 12);
+box(0, 36, 6, 36.2, 8, 12);
 for (let i = 0; i < 4; i++)
   box(
     0,
@@ -260,7 +260,9 @@ for (let i = 0; i < 28; i++) {
   }
   box(x, 18.63, -0.78, 0.085, 0.21, 0.11, ivory);
 }
-rose(0, 29, -0.19, 5.7);
+const westRose = (z) => rose(0, 29, z, 5.7);
+const transeptRose = (z) => rose(0, 24, z, 7);
+westRose(-0.19);
 for (let i = -18; i <= 18; i++) {
   const x = i * 1.07;
   panel(x, 21.28, -0.85, 1.04, 1.28, recess);
@@ -346,16 +348,19 @@ function roof(x, y, z, w, h, d) {
 }
 for (const s of [-1, 1]) {
   local(0, 56, (s * Math.PI) / 2, () => {
-    panel(0, 20, -8, 92, 14, shade);
-    panel(0, 14, -13, 92, 6, shade);
-    // Keep the crossing open in both directions.
-    for (const u of [-27, 27]) panel(u, 0, -18, 38, 14, shade);
+    for (const u of [-27, 27]) {
+      panel(u, 20, -8, 38, 14, shade);
+      panel(u, 14, -13, 38, 6, shade);
+      panel(u, 0, -18, 38, 14, shade);
+    }
   });
 }
 roof(0, 34, 11, 17, 11, 91);
 for (const s of [-1, 1]) {
-  paving(s * 10.5, 56, 5, 92, 20, white);
-  paving(s * 15.5, 56, 5, 92, 14, white);
+  for (const z of [29, 83]) {
+    paving(s * 10.5, z, 5, 38, 20, white);
+    paving(s * 15.5, z, 5, 38, 14, white);
+  }
 }
 function flying(x, y, z) {
   // Two curved stone ribs bridging the aisle.
@@ -378,12 +383,14 @@ function flying(x, y, z) {
     }
   }
 }
+const bayCenters = [-40, -32, -24, -16, 16, 24, 32, 40];
+const bayWindows = [
+  [18, 1, 12, 6],
+  [13, 14, 5.5, 5],
+  [8, 21, 12.5, 6],
+];
 function bay(x) {
-  for (const [z, y, h, w] of [
-    [18, 1, 12, 6],
-    [13, 14, 5.5, 5],
-    [8, 21, 12.5, 6],
-  ]) {
+  for (const [z, y, h, w] of bayWindows) {
     lancet(x, y, -z - 0.06, w, h, ivory, glass);
     for (const d of [-1, 0, 1])
       panel(x + d, y + 0.7, -z - 0.14, 0.2, h * 0.62, stone);
@@ -400,12 +407,15 @@ function bay(x) {
 }
 for (const s of [-1, 1])
   local(0, 56, (s * Math.PI) / 2, () => {
-    for (const i of [-5, -4, -3, -2, 2, 3, 4, 5]) bay(i * 8);
+    for (const x of bayCenters) bay(x);
     box(0, 0, -21, 16, 34, 6, stone, shade, white, true);
     panel(0, 0, -24, 16, 34, stone);
-    box(0, 14, -13, 16, 20, 10, stone, shade, white, true);
+    for (const sign of [-1, 1])
+      local(sign * 8, -13, (sign * Math.PI) / 2, () =>
+        panel(0, 14, 0, 10, 20, shade),
+      );
     roof(0, 34, -24, 16, 11, 24);
-    rose(0, 24, -24.18, 7);
+    transeptRose(-24.18);
     lancet(0, 0.1, -24.16, 10, 14);
     for (const u of [-7, 7]) {
       box(u, 0, -24, 1.6, 35, 2.4, ivory);
@@ -422,13 +432,14 @@ for (const s of [-1, 1])
     disk(0, 37, -24.15, 2.1, ivory);
     disk(0, 37, -24.18, 1.75, deep);
   });
+const apseWindows = [
+  [18, 0, 14],
+  [13, 14, 6],
+  [8, 20, 14],
+];
 for (let i = -4; i <= 4; i++)
   local(0, 102, Math.PI + (i * Math.PI) / 9, () => {
-    for (const [r, y, h] of [
-      [18, 0, 14],
-      [13, 14, 6],
-      [8, 20, 14],
-    ]) {
+    for (const [r, y, h] of apseWindows) {
       const w = 2 * r * Math.tan(Math.PI / 18);
       panel(0, y, -r, w, h, stone);
       lancet(0, y + 1, -r - 0.1, w * 0.87, h - 1.5, ivory, glass);
@@ -546,31 +557,69 @@ paving(0, 109, 26, 14, 0.42, 0x817078);
 paving(0, 49, 3.9, 98, 0.445, 0x812f41);
 for (const s of [-1, 1]) {
   paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
-  local(0, 51, (-s * Math.PI) / 2, () => {
-    poly(dusk, [-51, 13.1, 6], [-51, 13.1, 18], [51, 13.1, 18], [51, 13.1, 6]);
-    panel(0, 13.1, 6.05, 102, 9.68, dusk);
-    for (const y of [14.1, 19.7, 22.3]) panel(0, y, 5.8, 102, 0.36, ash);
-    panel(s * 26.5, 0, 17.68, 47, 13.5, dusk);
-    panel(-s * 32, 0, 17.68, 38, 13.5, dusk);
+  // Blind stone bays inside the solid bases of the west towers.
+  local(s * 17.63, 6.5, (-s * Math.PI) / 2, () => {
+    panel(0, 0.4, 0, 11, 12.75, ash);
+    for (const u of [-2.6, 2.6]) {
+      lancet(u, 0.7, -0.05, 4.95, 11.9, sand, dusk);
+      arch(u, 0.95, -0.15, 2.45, 9.5, ash);
+    }
+    for (const u of [-5.2, 0, 5.2]) {
+      box(u, 0.42, -0.24, 0.48, 12.7, 0.53, sand, ash);
+      box(u, 0.42, -0.24, 0.82, 0.7, 0.88, ash, recess);
+    }
+  });
+  for (const [start, end] of [
+    [0, 48],
+    [64, 102],
+  ])
+    local(0, (start + end) / 2, (-s * Math.PI) / 2, () => {
+      const span = end - start,
+        r = span / 2;
+      poly(dusk, [-r, 13.1, 6], [-r, 13.1, 18], [r, 13.1, 18], [r, 13.1, 6]);
+      panel(0, 13.1, 6.05, span, 7.6, dusk);
+      panel(0, 20.7, 6.6, span, 15.3, dusk);
+      poly(
+        ash,
+        [-r, 20.7, 6.05],
+        [-r, 20.7, 6.6],
+        [r, 20.7, 6.6],
+        [r, 20.7, 6.05],
+      );
+      for (const y of [13.8, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
+      panel(0, 0, 17.68, span, 13.5, dusk);
+    });
+  local(0, 56, (-s * Math.PI) / 2, () => {
+    for (const x of bayCenters)
+      for (const [r, y, h, w] of bayWindows) {
+        stained(x, y, r === 18 ? 17.6 : r === 13 ? 5.77 : 6.48, w, h);
+      }
+    poly(dusk, [-8, 33, 6], [-8, 33, 24], [8, 33, 24], [8, 33, 6]);
+    paving(0, 20.75, 16, 5.6, 0.42, 0x817078);
   });
   local(s * 23.6, 56, (-s * Math.PI) / 2, () => {
-    panel(0, 0, 0, 16, 32, dusk);
-    rose(0, 9, -0.15, 3.8);
-    for (const u of [-5, 0, 5]) stained(u, 0.65, -0.12, 3, 4.8);
+    panel(0, 0, 0, 16, 33, dusk);
+    transeptRose(-0.15);
+    lancet(0, 0.1, -0.14, 10, 14, ash, deep);
+    for (let i = -5; i <= 5; i++)
+      lancet(i * 1.14, 13, -0.3, 1.09, 4, sand, glass);
   });
-  for (const z of [2, 12, 22, 32, 42, 52, 62, 72, 82, 92, 102])
+  local(0, 56 + s * 8, s === 1 ? 0 : Math.PI, () => {
+    for (const side of [-1, 1]) {
+      panel(side * 15, 13.1, 0, 18, 20, dusk);
+      panel(side * 20.75, 0, 0, 6.2, 13.1, dusk);
+    }
+  });
+  for (const z of [2, 12, 22, 32, 42, 48, 64, 72, 82, 92, 102])
     pier(s * 6.5, z);
   for (let z = 7; z < 102; z += 10) {
-    local(s * 6.5, z, (-s * Math.PI) / 2, () => {
-      rib(10, 9.55, 4.65, 0.5);
-      for (const u of [-3, 0, 3]) lancet(u, 15, -0.68, 2.75, 4.7, sand, deep);
-      panel(0, 22.65, 0.1, 10, 10, dusk);
-      stained(0, 23, -0.14, 5.8, 8.65);
-    });
-    local(s * 17.6, z, (-s * Math.PI) / 2, () => {
-      if (z < 48 || z > 64)
-        for (const u of [-2, 2]) stained(u, 1.22, 0, 3.45, 11);
-    });
+    if (z !== 57) {
+      const a = z === 67 ? 64 : z - 5,
+        b = z === 47 ? 48 : z + 5;
+      local(s * 6.5, (a + b) / 2, (-s * Math.PI) / 2, () =>
+        rib(b - a, 9.55, 4.65, 0.5),
+      );
+    }
     for (const offset of [-2.3, 2.3]) {
       if ((z > 46 && z < 70) || z > 86) continue;
       const b = z + offset;
@@ -580,12 +629,41 @@ for (const s of [-1, 1]) {
     }
   }
 }
-for (let z = 2; z <= 102; z += 10) {
-  local(0, z, 0, () => rib(13, 23, 8.6, 0.28));
-  if (z === 102) break;
+// The crossing spans the entire transept. Leave the high west rose clear.
+poly(dusk, [-6.1, 33, 48], [-6.1, 33, 64], [6.1, 33, 64], [6.1, 33, 48]);
+const vaultEnds = [1, 12, 22, 32, 42, 48, 64, 72, 82, 92, 102];
+// Fill only the spandrels above the curved vault at changes of ceiling height.
+for (const z of [12, 48, 64, 102])
+  local(0, z, z === 48 ? Math.PI : 0, () => {
+    const edge = (i) => [
+      6.8 * (i / 6 - 1),
+      23.2 + 8.95 * vaultProfile(i / 6 - 1),
+      0,
+    ];
+    for (let i = 0; i < 12; i++) {
+      const a = edge(i),
+        b = edge(i + 1);
+      poly(dusk, a, b, [b[0], 36, 0], [a[0], 36, 0]);
+    }
+  });
+for (const [index, z] of vaultEnds.entries()) {
+  if (index) local(0, z, 0, () => rib(13, 23, 8.6, 0.28));
+  if (z === 102 || z === 48) continue;
+  const next = vaultEnds[index + 1],
+    length = next - z;
+  if (!index) {
+    poly(
+      dusk,
+      [-6.7, 35.8, z],
+      [-6.7, 35.8, next],
+      [6.7, 35.8, next],
+      [6.7, 35.8, z],
+    );
+    continue;
+  }
   for (const s of [-1, 1])
-    local(0, z + 5, s * Math.atan2(10, 13), () =>
-      rib(Math.hypot(13, 10), 23, 8.6, 0.14),
+    local(0, z + length / 2, s * Math.atan2(length, 13), () =>
+      rib(Math.hypot(13, length), 23, 8.6, 0.14),
     );
   for (let i = 0; i < 12; i++) {
     const p = (k, v) => {
@@ -595,25 +673,31 @@ for (let z = 2; z <= 102; z += 10) {
     poly(
       i % 2 ? 0x635165 : 0x715e69,
       p(i, z),
-      p(i, z + 10),
-      p(i + 1, z + 10),
+      p(i, next),
+      p(i + 1, next),
       p(i + 1, z),
     );
   }
-  taper(0, 30.95, z + 5, 0.52, 0.68, 0.24, gold);
+  taper(0, 30.95, z + length / 2, 0.52, 0.68, 0.24, gold);
 }
 local(0, 1.1, Math.PI, () => {
-  panel(0, 5.42, 0, 35.9, 28, dusk);
-  rose(0, 23, -0.15, 5.7);
+  panel(0, 5.4, 0, 35.9, 30.6, dusk);
+  westRose(-0.15);
   for (let j = -5; j <= 5; j++) lancet(j * 1.09, 7, -0.2, 1, 8, brass, deep);
 });
 for (let i = -4; i <= 4; i++)
   local(0, 102, (i * Math.PI) / 9, () => {
     const w = 2 * 16.9 * Math.tan(Math.PI / 18);
     panel(0, 0, 16.9, w + 0.03, 14, dusk);
-    stained(0, 1, 16.84, w * 0.9, 12);
     panel(0, 13, 7.25, 2.59, 20, dusk);
-    stained(0, 15, 7.17, 2.43, 14);
+    for (const [r, y, h] of apseWindows)
+      stained(
+        0,
+        y + 1,
+        r === 18 ? 16.84 : 7.17,
+        2 * r * Math.tan(Math.PI / 18) * 0.87,
+        h - 1.5,
+      );
     box(0, 13, 12, 5.95, 0.4, 10, ash, dusk);
   });
 box(0, 32.3, 103, 16, 0.4, 18, dusk, dusk);
