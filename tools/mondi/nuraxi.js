@@ -604,15 +604,15 @@ function rubble({
   };
 }
 
-// The bastion round a courtyard: corner towers at x = ±27, z = 89 and 137,
+// The bastion round a courtyard: corner towers at x = ±24, z = 89 and 131,
 // the curtain walls between them as slabs seen from above:
 // [x0, x1, z0, z1, top].
-const corners = [89, 137].flatMap((z) => [-27, 27].map((x) => [x, z]));
+const corners = [89, 131].flatMap((z) => [-24, 24].map((x) => [x, z]));
 const curtains = [
-  [-27, 27, 85, 92.6, 11.464],
-  [-27, 27, 138, 148, 10.8],
-  [-34, -24, 89, 137, 10.8],
-  [24, 34, 89, 137, 10.8],
+  [-24, 24, 85, 89, 11.464],
+  [-24, 24, 136, 142, 10.8],
+  [-31, -25, 89, 131, 10.8],
+  [25, 31, 89, 131, 10.8],
 ];
 const inCurtain = (x, y, z) =>
   curtains.some(
@@ -759,7 +759,7 @@ function tower({ x, z, r0, top, n, door }) {
 // closing at the top. The fire on the floor lights the lowest courses.
 // The corner towers stand well apart from it and from each other, and a
 // courtyard runs between them and the curtain walls.
-const keep = { x: 0, z: 114, r0: 13, top: 34, inner: 9.4, dome: 24 },
+const keep = { x: 0, z: 110, r0: 13, top: 34, inner: 9.4, dome: 24 },
   entrance = { a: 270, half: 3, top: 1.938 };
 // Below the top of the door, safe from rounding.
 const underDoor = (y) => y < entrance.top - 1e-6;
@@ -1063,12 +1063,12 @@ const frontOut = wall({
   along: "x",
   fixed: 85,
   outward: -1,
-  u0: -27,
-  u1: 27,
+  u0: -24,
+  u1: 24,
   top: 11.464,
   holes: [
     gate,
-    ...[-15, -11, -7, 7, 11, 15].map((x) => [
+    ...[-13, -9.5, -6, 6, 9.5, 13].map((x) => [
       x - 0.34,
       x + 0.34,
       6.7,
@@ -1079,10 +1079,10 @@ const frontOut = wall({
 });
 const frontIn = wall({
   along: "x",
-  fixed: 92.6,
+  fixed: 89,
   outward: 1,
-  u0: 27,
-  u1: -27,
+  u0: 24,
+  u1: -24,
   top: 11.464,
   holes: [gate],
   tone: 0x283838,
@@ -1130,19 +1130,19 @@ for (const s of [-1, 1])
     0x4f5f62,
     wall({
       along: "z",
-      fixed: s * 34,
+      fixed: s * 31,
       outward: s,
       lean: 0.26,
       u0: 89,
-      u1: 137,
+      u1: 131,
       top: 10.8,
     }),
     wall({
       along: "z",
-      fixed: s * 24,
+      fixed: s * 25,
       outward: -s,
       u0: 89,
-      u1: 137,
+      u1: 131,
       top: 10.8,
       tone: 0x283838,
     }),
@@ -1151,19 +1151,19 @@ curtain(
   0x4f5f62,
   wall({
     along: "x",
-    fixed: 148,
+    fixed: 142,
     outward: 1,
     lean: 0.26,
-    u0: -27,
-    u1: 27,
+    u0: -24,
+    u1: 24,
     top: 10.8,
   }),
   wall({
     along: "x",
-    fixed: 138,
+    fixed: 136,
     outward: -1,
-    u0: -27,
-    u1: 27,
+    u0: -24,
+    u1: 24,
     top: 10.8,
     tone: 0x283838,
   }),
