@@ -400,6 +400,7 @@ function tower({ x, z, r0, top, n, raised, door }) {
       tone: lit(roll(0x344548, 31), light(a)),
       flat: !raised(ym, a),
     });
+    let widest = 0;
     for (const [s, e] of spans) {
       const lintel = spans.length > 1 && s === spans[1][0],
         cuts = lintel
@@ -408,6 +409,12 @@ function tower({ x, z, r0, top, n, raised, door }) {
               [e, e],
             ]
           : joints(s, e, w);
+      for (let k = 0; k + 1 < cuts.length; k++)
+        widest = Math.max(
+          widest,
+          cuts[k + 1][0] - cuts[k][0],
+          cuts[k + 1][1] - cuts[k][1],
+        );
       layCourse(at, cuts, y0, y1, true, look, {
         depth: [0.06, 0.38],
         tilt: tilt(ym),
@@ -418,12 +425,7 @@ function tower({ x, z, r0, top, n, raised, door }) {
       poly(0x0d1214, ...corners(at, s, e, y0, y1, true));
     // A dark core behind the stones that are seen: the stones are flat
     // chords of the circle, and between courses their joints do not meet.
-    const widest = Math.max(
-        ...spans.flatMap(([s, e]) =>
-          spans.length > 1 && s === spans[1][0] ? [e - s] : [w * 1.6],
-        ),
-      ),
-      sink = (y) => R(y) * (1 - Math.cos((widest * deg) / 2)) + 0.04,
+    const sink = (y) => R(y) * (1 - Math.cos((widest * deg) / 2)) + 0.04,
       inside = (a, y) => at(a, y, -sink(y)),
       [s, e] = door && c <= last ? spans[0] : [0, 360],
       parts = Math.ceil((e - s) / 30);
@@ -491,9 +493,9 @@ function tower({ x, z, r0, top, n, raised, door }) {
 // The main tower, with walls 8 m thick around a chamber roofed by a tholos:
 // a false dome of courses each standing out over the one below, closing at
 // the top. The fire on the floor lights the lowest courses.
-const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 7.6, dome: 20 },
-  entrance = { a: 270, half: 2.3 };
-entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 1.8)[1];
+const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 10, dome: 24 },
+  entrance = { a: 270, half: 2.5 };
+entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 2.3)[1];
 // Seen from the passage and above the curtain walls, the stones stand out.
 tower({
   ...keep,
@@ -502,16 +504,20 @@ tower({
   door: entrance,
 });
 for (const s of [-1, 1]) {
-  // Facing away from the centre of the nuraghe, or above the walls.
-  const seen = (x, z, wallTop) => (y, a) =>
-    y > wallTop || Math.cos(a * deg) * x + Math.sin(a * deg) * (z - 107) > 0;
+  // Hidden only inside the curtain walls and the courtyard, below their top.
+  const seen = (x, z, top, wallTop) => (y, a) => {
+    const R = towerRadius(14, top),
+      u = x + R(y) * Math.cos(a * deg),
+      v = z + R(y) * Math.sin(a * deg);
+    return y > wallTop || Math.abs(u) > 28 || v < 85 || v > 136;
+  };
   tower({
     x: s * 21,
     z: 89,
     r0: 14,
     top: 16,
     n: 16,
-    raised: seen(s * 21, 89, 11.4),
+    raised: seen(s * 21, 89, 16, 11.4),
   });
   tower({
     x: s * 21,
@@ -519,7 +525,7 @@ for (const s of [-1, 1]) {
     r0: 14,
     top: 18,
     n: 16,
-    raised: seen(s * 21, 125, 10.8),
+    raised: seen(s * 21, 125, 18, 10.8),
   });
 }
 {
@@ -599,16 +605,21 @@ for (const s of [-1, 1]) {
           [s * w, y1, za(y1)],
         ]),
       );
+  }
+  // The slabs overhead run on under the inner lintel, whose wide stone sits
+  // deeper in the round than the jambs.
+  const zl = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.02,
+    slab = (zl - out(y1)) / steps;
+  for (let k = 0; k < steps; k++)
     poly(
       roll(0x222a2a, 14),
-      ...toward(mid, [
-        [-w, y1, za(y1)],
-        [w, y1, za(y1)],
-        [w, y1, zb(y1)],
-        [-w, y1, zb(y1)],
+      ...toward(centre, [
+        [-w, y1, out(y1) + slab * k],
+        [w, y1, out(y1) + slab * k],
+        [w, y1, out(y1) + slab * (k + 1)],
+        [-w, y1, out(y1) + slab * (k + 1)],
       ]),
     );
-  }
 }
 
 // Curtain walls. A face lies along x or z with its outside towards outward;
@@ -648,16 +659,22 @@ function wall({ along, fixed, outward, lean = 0, breaks, spans, inner }) {
     }
   });
 }
-// Front wall, built from the middle outwards round the gate, with three
-// arrow slits on each side between 6.7 and 8.7 m.
-const slits = [7, 11, 15];
-const front = (slitted) => (y0, y1) =>
-  [-1, 1].flatMap((d) => {
-    const g = y1 <= 1.938 ? 3 : 0;
-    if (!slitted || y0 < 6.7 || y1 > 8.7) return [[d * g, d * 21]];
-    const cuts = [g, ...slits.flatMap((x) => [x - 0.34, x + 0.34]), 21];
-    return cuts.slice(1).map((u, k) => [d * cuts[k], d * u, k % 2 === 1]);
-  });
+// Front wall round the gate, with three arrow slits on each side between
+// 6.7 and 8.7 m.
+const front = (slitted) => (y0, y1) => {
+  if (y1 <= 1.938)
+    return [
+      [-3, -21],
+      [3, 21],
+    ];
+  if (!slitted || y0 < 6.7 || y1 > 8.7) return [[-21, 21]];
+  const cuts = [
+    -21,
+    ...[-15, -11, -7, 7, 11, 15].flatMap((x) => [x - 0.34, x + 0.34]),
+    21,
+  ];
+  return cuts.slice(1).map((u, k) => [cuts[k], u, k % 2 === 1]);
+};
 const frontBreaks = [-6, 1.938, 6.7, 8.7, 11.464];
 wall({
   along: "x",
