@@ -11,7 +11,6 @@ import {
   rovine,
   menhir as cromlech,
   braciereRotto,
-  passaggio,
   pietreFitte,
   fiamme,
   scintille,
@@ -204,11 +203,11 @@ for (const [x, z, w, d, slant, s, t = s] of sentiero) {
 }
 
 // ── Nuraghe ─────────────────────────────────────────────────────────
-// Dry stone, as the real ones: courses of huge blocks at the bottom, lower
-// and smaller towards the top. Every course is cut into stones of random
-// width, their joints falling anywhere. A stone is a rough pillow standing
-// out of the wall: its face set in from the edges by chance, now and then
-// broken at a corner, and bevels running down to the wall around it.
+// Dry stone, as the real ones: huge blocks at the foot, smaller and smaller
+// towards the top. Points are spread over every face, sparse below and
+// thick above; round each grows a stone, the part of the face nearer to its
+// point than to any other, so that the stones fit with no gap; then each
+// stone is raised out of the wall, with bevels all round.
 
 // Courses from y0 to y1, h0 high at the bottom and h1 at the top, shrinking
 // evenly. Each course is [bottom, top].
@@ -240,360 +239,388 @@ function joints(s, e, w) {
     return [u - lean, u + lean];
   });
 }
-// Noise between -1 and 1 that depends only on a name, whatever was drawn
-// before: a point shared by two stones gets the same value for both.
-function noise(name) {
-  let h = 2166136261;
-  for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return (((h ^ (h >>> 16)) >>> 0) / 4294967296) * 2 - 1;
-}
-// Corners of a stone from the bottom at s, along the bottom first (A) or
-// up first, whichever faces outwards: [end, top] of each.
-const order = (A) =>
-  A
-    ? [
-        [0, 0],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-      ]
-    : [
-        [0, 0],
-        [0, 1],
-        [1, 1],
-        [1, 0],
-      ];
-// A stone flush with the wall, its bottom low and its top high, each from
-// the start of the stone to its end: stitched from one end to the other,
-// whatever the waves of its edges. A tells which side faces outwards.
-function flatStone(at, low, high, A, tone) {
-  const place = (chain) => {
-    const [a, b] = [chain[0][0], chain.at(-1)[0]];
-    return chain.map(([u]) => (u - a) / (b - a || 1));
-  };
-  const [pl, ph] = [place(low), place(high)],
-    [l, h] = [low, high].map((chain) => chain.map(([u, y]) => at(u, y))),
-    face = (p, q, r) => (A ? tri(tone, p, q, r) : tri(tone, p, r, q));
-  let i = 0,
-    j = 0;
-  while (i + 1 < l.length || j + 1 < h.length)
-    if (j + 1 >= h.length || (i + 1 < l.length && pl[i + 1] <= ph[j + 1]))
-      face(l[i], l[++i], h[j]);
-    else face(l[i], h[j + 1], h[j++]);
-}
-// A rough stone. ring holds the points of its edge in (u, y), corners the
-// places of its four corners there; the points between are corners of the
-// stones around it. Its face, set in from the corners and now and then
-// broken at one, rises to a boss on the bigger stones; bevels run down to
-// the edge. Facets and bevels are shaded by their place around it, lighter
-// on top.
-function stone(at, ring, corners, A, tone, { depth, tilt = 0 }) {
-  const base = ring.map(([u, y]) => at(u, y));
-  const places = order(A),
-    corner = (i, j) =>
-      ring[corners[places.findIndex(([a, b]) => a === i && b === j)]],
-    shades = [-19, -9, 20, 8];
-  const face = places.map(([i, j]) => {
-    const p = corner(i, j),
-      across = corner(1 - i, j),
-      over = corner(i, 1 - j),
-      fu = between(0.04, 0.17),
-      fy = between(0.05, 0.2);
-    return [0, 1].map(
-      (k) => p[k] + (across[k] - p[k]) * fu + (over[k] - p[k]) * fy,
-    );
-  });
-  // Points of the face: [u, y, corner below, bevel shade].
-  const points = [];
-  face.forEach((p, i) => {
-    const prev = face[(i + 3) % 4],
-      next = face[(i + 1) % 4],
-      cut = (q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    if (random() < 0.38) {
-      const t = between(0.12, 0.35);
-      points.push([
-        ...cut(prev, t),
-        i,
-        Math.round((shades[(i + 3) % 4] + shades[i]) / 2),
-      ]);
-      points.push([...cut(next, t), i, shades[i]]);
-    } else points.push([...p, i, shades[i]]);
-  });
-  const lift = (u, y, t) =>
-    at(u, y + (t * tilt) / Math.hypot(1, tilt), t / Math.hypot(1, tilt));
-  const out = points.map(([u, y]) => lift(u, y, between(...depth)));
-  const m = points.length,
-    h = Math.abs(corner(0, 1)[1] - corner(0, 0)[1]),
-    rough = h > 1.3,
-    boss = lift(
-      points.reduce((s, p) => s + p[0], 0) / m,
-      points.reduce((s, p) => s + p[1], 0) / m + h * between(-0.1, 0.1),
-      depth[1] * between(1.05, 1.4),
-    );
-  if (!rough) poly(tone, ...out);
-  points.forEach(([, , b, d], k) => {
-    const n = (k + 1) % m,
-      c = points[n][2];
-    if (rough) tri(lit(tone, Math.round(d * 0.45)), boss, out[k], out[n]);
-    if (b === c) return tri(lit(tone, d), base[corners[b]], out[n], out[k]);
-    const edge = [];
-    for (let i = corners[b]; ; i = (i + 1) % base.length) {
-      edge.push(base[i]);
-      if (i === corners[c]) break;
+// A convex polygon cut by the half plane (p - m) · n <= 0.
+function clip(polygon, m, n) {
+  const side = (p) => (p[0] - m[0]) * n[0] + (p[1] - m[1]) * n[1],
+    out = [];
+  polygon.forEach((p, k) => {
+    const q = polygon[(k + 1) % polygon.length],
+      a = side(p),
+      b = side(q);
+    if (a <= 0) out.push(p);
+    if ((a < 0 && b > 0) || (a > 0 && b < 0)) {
+      const t = a / (a - b);
+      out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
     }
-    poly(lit(tone, d), out[k], ...edge, out[n]);
   });
+  return out;
 }
-// A face of dry stone: courses one over the other on the surface
-// at(u, y, out), u running along the face, in degrees round a tower and in
-// metres along a wall. course(c, y0, y1) lays out a course as spans
-// {s, e, kind, A, w}: kind "stones" cut into stones about w wide, "one"
-// for a single stone and "dark" for an opening. look(u, y) gives the tone
-// of a stone and whether it stays flush; neighbours nobody sees share one
-// flush face, up to merge in u. Every edge of a stone carries the corners
-// of the stones around it, so that the face closes without cracks, and the
-// lines between courses wave, but not at the heights in fixed.
-function masonry({
+// A face of dry stone on the surface at(u, y, out), from u0 to u1 and from
+// y0 to y1: u in degrees round a tower, then period is 360, or in metres
+// along a wall; metre is the length of a unit of u. size(y) is the width
+// of a stone at height y; heights count twice as much, so stones lie
+// wide. holes are cut out as [u0, u1, y0, y1, fill]: fill null for an
+// opening, a tone for a dark one, "stone" for a single stone. look(u, y)
+// gives the tone of a stone and whether it stays flush with the wall. A
+// tells whether the face, drawn with u to the right, looks outwards.
+function rubble({
   name,
   at,
-  courses,
+  u0,
+  u1,
+  y0,
+  y1,
   period = 0,
-  fixed = [],
-  course,
+  metre = 1,
+  size,
+  holes = [],
   look,
   depth,
-  tilt,
-  merge = Infinity,
+  tilt = () => 0,
+  A = true,
 }) {
-  const key = (u) => (period ? ((u % period) + period) % period : u).toFixed(4);
-  const ys = [...courses.map(([y0]) => y0), courses.at(-1)[1]],
-    lines = ys.map(() => new Map()),
-    sides = new Map();
-  const wave = (b) =>
-    b === 0 ||
-    b === courses.length ||
-    fixed.some((y) => Math.abs(y - ys[b]) < 1e-6)
-      ? 0
-      : 0.16 *
-        Math.min(
-          courses[b - 1][1] - courses[b - 1][0],
-          courses[b][1] - courses[b][0],
-        );
-  const onLine = (b, u) => [
-    u,
-    ys[b] + wave(b) * noise(`${name} ${b} ${key(u)}`),
-  ];
-  const mark = (b, u) => lines[b].set(key(u), u);
-  // Copy of u strictly between a and b, if any.
-  const inside = (u, a, b) => {
-    const lo = Math.min(a, b),
-      hi = Math.max(a, b),
-      v = period ? lo + ((((u - lo) % period) + period) % period) : u;
-    return v > lo + 1e-6 && v < hi - 1e-6 ? v : null;
-  };
-  const along = (b, a, c) =>
-    [...lines[b].values()]
-      .map((u) => inside(u, a, c))
-      .filter((v) => v !== null)
-      .sort((p, q) => (p - q) * Math.sign(c - a))
-      .map((v) => onLine(b, v));
-  const lerp = (p, q, t) => [
-    p[0] + (q[0] - p[0]) * t,
-    p[1] + (q[1] - p[1]) * t,
-  ];
-  // Lay out every course first: the stones need the corners of the courses
-  // above and below them.
-  const rows = courses.map(([y0, y1], c) => {
-    chance(`${name} course ${c}`);
-    return course(c, y0, y1).map(({ s, e, kind = "stones", A = true, w }) => {
-      const cuts =
-        kind === "stones"
-          ? joints(s, e, w)
-          : [
-              [s, s],
-              [e, e],
-            ];
-      for (const [b, t] of cuts) {
-        mark(c, b);
-        mark(c + 1, t);
-      }
-      const joint = (k) => {
-          const [ub, ut] = cuts[k],
-            id = `${c} ${key(ub)} ${key(ut)}`;
-          if (!sides.has(id)) sides.set(id, []);
-          return { id, ub, ut };
-        },
-        cells = [];
-      for (let k = 0; k + 1 < cuts.length; k++) {
-        const ym = (y0 + y1) / 2,
-          seen =
-            kind === "dark"
-              ? { tone: 0x0d1214, flat: true }
-              : look((cuts[k][0] + cuts[k + 1][1]) / 2, ym),
-          { tone, flat } = seen;
-        let k1 = k + 1;
-        if (flat && kind === "stones")
-          while (
-            k1 + 1 < cuts.length &&
-            Math.abs(cuts[k1 + 1][0] - cuts[k][0]) <= merge &&
-            look((cuts[k1][0] + cuts[k1 + 1][1]) / 2, ym).flat
-          )
-            k1++;
-        const cell = { L: joint(k), R: joint(k1), tone, flat };
-        // Now and then a stone falls short of the course and two small
-        // wedge stones fill the gap over it.
-        if (!flat && kind === "stones" && y1 - y0 > 0.7 && random() < 0.12) {
-          cell.wedge = {
-            t: between(0.55, 0.78),
-            f: between(0.3, 0.7),
-            g: between(0.3, 0.7),
-          };
-          const top = cell.L.ut + (cell.R.ut - cell.L.ut) * cell.wedge.g;
-          cell.wedge.top = top;
-          mark(c + 1, top);
-          sides.get(cell.L.id).push(cell.wedge.t);
-          sides.get(cell.R.id).push(cell.wedge.t);
+  chance(name);
+  const k = 2,
+    [ua, ub] = [Math.min(u0, u1), Math.max(u0, u1)],
+    [xa, xb, ya, yb] = [ua * metre, ub * metre, y0 * k, y1 * k],
+    P = period * metre,
+    spacing = (Y) => size(Y / k),
+    big = Math.max(spacing(ya), spacing(yb));
+  // 1. Points: thrown at random and kept when far enough from the others.
+  const sites = [],
+    cells = new Map(),
+    across = P ? Math.max(1, Math.floor(P / big)) : 0,
+    side = P ? P / across : big,
+    slot = (p) => [
+      Math.floor((p[0] - xa) / side),
+      Math.floor((p[1] - ya) / big),
+    ],
+    gap = (p, q) => {
+      let dx = p[0] - q[0];
+      if (P) dx -= P * Math.round(dx / P);
+      return Math.hypot(dx, p[1] - q[1]);
+    },
+    around2 = (p) => {
+      const [gx, gy] = slot(p),
+        found = [];
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++) {
+          const x = P ? (((gx + i) % across) + across) % across : gx + i;
+          found.push(...(cells.get(`${x} ${gy + j}`) ?? []));
         }
-        cells.push(cell);
-        k = k1 - 1;
-      }
-      return { A, cells, kind };
-    });
-  });
-  // Then draw them.
-  rows.forEach((spans, c) => {
-    const y = (courses[c][0] + courses[c][1]) / 2,
-      opts = { depth, tilt: tilt(y) };
-    const side = ({ id, ub, ut }) => {
-      const b = onLine(c, ub),
-        t = onLine(c + 1, ut);
-      return { at: (s) => lerp(b, t, s), extras: sides.get(id) };
+      return found;
     };
-    for (const { A, cells, kind } of spans)
-      for (const { L, R, tone, flat, wedge } of cells) {
-        const l = side(L),
-          r = side(R);
-        // A piece between two joints, each taken from t0 to t1, its bottom
-        // and top on the lines between courses or given.
-        const piece = (pl, pr, bottom, top, shade) => {
-          const sb = pl.at(pl.t0),
-            eb = pr.at(pr.t0),
-            et = pr.at(pr.t1),
-            st = pl.at(pl.t1),
-            up = (j) =>
-              j.extras
-                .filter((t) => t > j.t0 + 1e-9 && t < j.t1 - 1e-9)
-                .sort((p, q) => p - q)
-                .map(j.at);
-          const low = bottom ?? along(c, sb[0], eb[0]),
-            high = top ?? along(c + 1, et[0], st[0]);
-          if (flat)
-            return flatStone(
-              at,
-              [sb, ...low, eb],
-              [st, ...[...high].reverse(), et],
-              A,
-              shade,
-            );
-          const parts = [
-            [sb],
-            low,
-            [eb],
-            up(pr),
-            [et],
-            high,
-            [st],
-            up(pl).reverse(),
-          ];
-          let ring = parts.flat(),
-            corners = [0, 2, 4, 6].map((p) => parts.slice(0, p).flat().length);
-          if (!A) {
-            const n = ring.length;
-            ring = [ring[0], ...ring.slice(1).reverse()];
-            corners = [0, n - corners[3], n - corners[2], n - corners[1]];
-          }
-          stone(at, ring, corners, A, shade, opts);
-        };
-        if (!wedge) {
-          piece(
-            { ...l, t0: 0, t1: 1 },
-            { ...r, t0: 0, t1: 1 },
-            null,
-            null,
-            tone,
-          );
-          continue;
-        }
-        const { t, f, top } = wedge,
-          mb = lerp(l.at(t), r.at(t), f),
-          mt = onLine(c + 1, top),
-          w = { at: (s) => lerp(mb, mt, s), extras: [], t0: 0, t1: 1 };
-        piece({ ...l, t0: 0, t1: t }, { ...r, t0: 0, t1: t }, null, [mb], tone);
-        piece({ ...l, t0: t, t1: 1 }, w, [], null, lit(tone, 6));
-        piece(w, { ...r, t0: t, t1: 1 }, [], null, lit(tone, -5));
-      }
+  const tries = Math.ceil(((xb - xa) * (yb - ya) * 8) / spacing(yb) ** 2);
+  for (let t = 0; t < tries; t++) {
+    const p = [between(xa, xb), between(ya, yb)];
+    if (
+      around2(p).some(
+        (q) => gap(p, q) < 0.82 * ((spacing(p[1]) + spacing(q[1])) / 2),
+      )
+    )
+      continue;
+    sites.push(p);
+    const [gx, gy] = slot(p),
+      key = `${gx} ${gy}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(p);
+  }
+  // 2. Stones: each point keeps what is nearer to it than to the others.
+  let pieces = sites.map((s) => {
+    let polygon = P
+      ? [
+          [s[0] - 3 * big, ya],
+          [s[0] + 3 * big, ya],
+          [s[0] + 3 * big, yb],
+          [s[0] - 3 * big, yb],
+        ]
+      : [
+          [xa, ya],
+          [xb, ya],
+          [xb, yb],
+          [xa, yb],
+        ];
+    const others = around2(s)
+      .filter((q) => q !== s)
+      .flatMap((q) => (P ? [-P, 0, P].map((d) => [q[0] + d, q[1]]) : [q]))
+      .sort(
+        (p, q) =>
+          Math.hypot(p[0] - s[0], p[1] - s[1]) -
+          Math.hypot(q[0] - s[0], q[1] - s[1]),
+      );
+    for (const q of others) {
+      const d = Math.hypot(q[0] - s[0], q[1] - s[1]),
+        reach = Math.max(
+          ...polygon.map((p) => Math.hypot(p[0] - s[0], p[1] - s[1])),
+        );
+      if (d > 2 * reach) break;
+      polygon = clip(
+        polygon,
+        [(s[0] + q[0]) / 2, (s[1] + q[1]) / 2],
+        [q[0] - s[0], q[1] - s[1]],
+      );
+    }
+    return polygon;
   });
+  // 3. Holes: what overlaps them is cut round them, in up to four pieces.
+  const rects = holes.map(([a, b, c, d, fill]) => ({
+    x0: Math.min(a, b) * metre,
+    x1: Math.max(a, b) * metre,
+    y0: Math.min(c, d) * k,
+    y1: Math.max(c, d) * k,
+    fill,
+  }));
+  for (const { x0, x1, y0: h0, y1: h1 } of rects)
+    pieces = pieces.flatMap((p) => {
+      const xs = p.map((q) => q[0]),
+        ys = p.map((q) => q[1]);
+      if (
+        Math.max(...xs) <= x0 ||
+        Math.min(...xs) >= x1 ||
+        Math.max(...ys) <= h0 ||
+        Math.min(...ys) >= h1
+      )
+        return [p];
+      const inside = clip(clip(p, [x0, 0], [-1, 0]), [x1, 0], [1, 0]);
+      return [
+        clip(p, [x0, 0], [1, 0]),
+        clip(p, [x1, 0], [-1, 0]),
+        clip(inside, [0, h0], [0, 1]),
+        clip(inside, [0, h1], [0, -1]),
+      ];
+    });
+  pieces = pieces.filter((p) => {
+    if (p.length < 3) return false;
+    let area = 0;
+    p.forEach((q, i) => {
+      const r = p[(i + 1) % p.length];
+      area += q[0] * r[1] - r[0] * q[1];
+    });
+    return area > 1e-4;
+  });
+  // The filled holes, closed round the corners of the stones on their edges.
+  const fills = rects
+    .filter(({ fill }) => fill !== null)
+    .map((r) => ({
+      fill: r.fill,
+      polygon: [
+        [r.x0, r.y0],
+        [r.x1, r.y0],
+        [r.x1, r.y1],
+        [r.x0, r.y1],
+      ],
+    }));
+  // 4. Every edge takes in the corners of other stones lying on it.
+  const all = [...pieces, ...fills.map((f) => f.polygon)],
+    points = new Map();
+  for (const p of all)
+    for (const q of p) {
+      const key = `${Math.floor(q[0])} ${Math.floor(q[1])}`;
+      if (!points.has(key)) points.set(key, []);
+      points.get(key).push(q);
+    }
+  const sealed = (p) =>
+    p.flatMap((a, i) => {
+      const b = p[(i + 1) % p.length],
+        dx = b[0] - a[0],
+        dy = b[1] - a[1],
+        len = Math.hypot(dx, dy),
+        on = [];
+      for (
+        let gx = Math.floor(Math.min(a[0], b[0]));
+        gx <= Math.floor(Math.max(a[0], b[0]));
+        gx++
+      )
+        for (
+          let gy = Math.floor(Math.min(a[1], b[1]));
+          gy <= Math.floor(Math.max(a[1], b[1]));
+          gy++
+        )
+          for (const q of points.get(`${gx} ${gy}`) ?? []) {
+            const t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (len * len),
+              off = Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) / len;
+            if (off < 1e-6 && t * len > 1e-5 && (1 - t) * len > 1e-5)
+              on.push([t, q]);
+          }
+      on.sort((m, n) => m[0] - n[0]);
+      return [
+        a,
+        ...on
+          .map(([, q]) => q)
+          .filter(
+            (q, j, list) =>
+              j === 0 ||
+              Math.hypot(q[0] - list[j - 1][0], q[1] - list[j - 1][1]) > 1e-5,
+          ),
+      ];
+    });
+  // 5. Raise them.
+  const lift = (u, y, t) => {
+    const s = tilt(y);
+    return at(u, y + (t * s) / Math.hypot(1, s), t / Math.hypot(1, s));
+  };
+  const draw = (polygon, tone, flat) => {
+    const ring = sealed(polygon),
+      uy = ring.map(([x, y]) => [x / metre, y / k]),
+      c = [0, 1].map((i) => ring.reduce((s, q) => s + q[i], 0) / ring.length);
+    // Bevels shade by the way they face: lighter on top, darker below.
+    const shades = ring.map((a, i) => {
+      const b = ring[(i + 1) % ring.length],
+        len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+        [nx, ny] = [(b[1] - a[1]) / len, (a[0] - b[0]) / len];
+      return Math.round(20 * ny - 8.5 * nx);
+    });
+    const order = (list) => (A ? list : [list[0], ...list.slice(1).reverse()]);
+    const base = order(uy.map(([u, y]) => at(u, y)));
+    if (flat) {
+      const m = [0, 1, 2].map(
+        (i) => base.reduce((s, p) => s + p[i], 0) / base.length,
+      );
+      base.forEach((p, i) => tri(tone, m, p, base[(i + 1) % base.length]));
+      return;
+    }
+    // The face: every corner drawn in towards the middle, a corner on a
+    // straight edge staying on the line between its neighbours.
+    const bent = ring.map((q, i) => {
+      const a = ring[(i + ring.length - 1) % ring.length],
+        b = ring[(i + 1) % ring.length];
+      return (
+        Math.abs(
+          (q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0]),
+        ) > 1e-6
+      );
+    });
+    const inset = ring.map(() => between(0.14, 0.28)),
+      faceAt = (i) => [
+        c[0] + (ring[i][0] - c[0]) * (1 - inset[i]),
+        c[1] + (ring[i][1] - c[1]) * (1 - inset[i]),
+      ];
+    const corners = ring.map((q, i) => (bent[i] ? faceAt(i) : null));
+    ring.forEach((q, i) => {
+      if (corners[i]) return;
+      let a = i,
+        b = i;
+      while (!corners[a]) a = (a + ring.length - 1) % ring.length;
+      while (!corners[b]) b = (b + 1) % ring.length;
+      const da = Math.hypot(q[0] - ring[a][0], q[1] - ring[a][1]),
+        db = Math.hypot(q[0] - ring[b][0], q[1] - ring[b][1]),
+        t = da / (da + db);
+      corners[i] = [
+        corners[a][0] + (corners[b][0] - corners[a][0]) * t,
+        corners[a][1] + (corners[b][1] - corners[a][1]) * t,
+      ];
+    });
+    const out = corners.map(([x, y]) =>
+        lift(x / metre, y / k, between(...depth)),
+      ),
+      face = order(out),
+      bends = order(bent),
+      n = base.length;
+    for (let i = 0; i < n; i++) {
+      // Edge i of the face drawn the other way round is edge n - 1 - i.
+      const j = (i + 1) % n,
+        d = shades[A ? i : (2 * n - 1 - i) % n];
+      poly(lit(tone, d), base[i], base[j], face[j], face[i]);
+    }
+    // The face is fanned from a corner with corners on both sides, so that
+    // no triangle lies flat along an edge; failing that, from its middle.
+    const s = bends.findIndex(
+      (b, i) => b && bends[(i + 1) % n] && bends[(i + n - 1) % n],
+    );
+    if (s >= 0) poly(tone, ...face.slice(s), ...face.slice(0, s));
+    else {
+      const middle = lift(c[0] / metre, c[1] / k, depth[1]);
+      face.forEach((p, i) => tri(tone, middle, p, face[(i + 1) % n]));
+    }
+  };
+  for (const p of pieces) {
+    const c = [0, 1].map((i) => p.reduce((s, q) => s + q[i], 0) / p.length),
+      { tone, flat } = look(c[0] / metre, c[1] / k);
+    draw(p, tone, flat);
+  }
+  for (const { fill, polygon } of fills) {
+    const c = [0, 1].map((i) => polygon.reduce((s, q) => s + q[i], 0) / 4);
+    if (fill === "stone")
+      draw(polygon, look(c[0] / metre, c[1] / k).tone, false);
+    else draw(polygon, fill, true);
+  }
 }
 
-// Round tower battered up to top, its radius shrinking to 59.5%, every
-// tower lit from the same side. raised(y, a) tells where the stones stand
-// out; where nobody sees them they stay flush. The main tower opens towards
-// the gate under a lintel, with a small relieving window above it.
-const towerCourses = (top) => coursesOf(-6, top, 2.6, 1.05);
-// Radius of a tower at height y: nearly upright at the foot, leaning in
-// more and more towards the top like the tholos inside, down to 59.5%.
+// The curtain walls, as slabs seen from above: [x0, x1, z0, z1, top].
+const curtains = [
+  [-21, 21, 85, 92.6, 11.464],
+  [-21, 21, 126, 136, 10.8],
+  [-28, -18, 89, 125, 10.8],
+  [18, 28, 89, 125, 10.8],
+];
+const inCurtain = (x, y, z) =>
+  curtains.some(
+    ([x0, x1, z0, z1, top]) =>
+      x > x0 + 0.2 &&
+      x < x1 - 0.2 &&
+      z > z0 + 0.2 &&
+      z < z1 - 0.2 &&
+      y < top - 0.2,
+  );
+
+// Round tower battered up to top: nearly upright at the foot, leaning in
+// more and more towards the top like the tholos inside, down to 65%. Every
+// tower is lit from the same side. Stones inside the curtain walls stay
+// flush. The main tower opens towards the gate under a lintel, with a
+// small relieving window over it.
 const towerRadius = (r0, top) => (y) =>
-  r0 * (1 - 0.405 * ((y + 6) / (top + 6)) ** 1.7);
-function tower({ x, z, r0, top, n, raised, door }) {
+  r0 * (1 - 0.35 * ((y + 6) / (top + 6)) ** 1.7);
+function tower({ x, z, r0, top, n, door }) {
   const light = (a) => Math.round(21 * Math.cos((a - 192) * deg));
   const R = towerRadius(r0, top),
-    tilt = (y) => (0.405 * 1.7 * r0 * ((y + 6) / (top + 6)) ** 0.7) / (top + 6);
-  const at = (a, y, out = 0) => [
-    x + (R(y) + out) * Math.cos(a * deg),
-    y,
-    z + (R(y) + out) * Math.sin(a * deg),
-  ];
-  const half = (y, w) => Math.asin(w / R(y)) / deg;
-  const courses = towerCourses(top),
-    last = door && courses.findIndex(([, y1]) => y1 >= door.top);
-  masonry({
+    at = (a, y, out = 0) => [
+      x + (R(y) + out) * Math.cos(a * deg),
+      y,
+      z + (R(y) + out) * Math.sin(a * deg),
+    ],
+    half = (w) => Math.asin(w / R(door.top)) / deg,
+    holes = door
+      ? [
+          [
+            door.a - half(door.half),
+            door.a + half(door.half),
+            -6.1,
+            door.top + 0.05,
+            null,
+          ],
+          [
+            door.a - half(door.half + 1.8),
+            door.a + half(door.half + 1.8),
+            door.top + 0.05,
+            door.top + 1.8,
+            "stone",
+          ],
+          [
+            door.a - half(0.55),
+            door.a + half(0.55),
+            door.top + 1.8,
+            door.top + 3,
+            0x0d1214,
+          ],
+        ]
+      : [];
+  rubble({
     name: `tower ${x} ${z}`,
     at,
-    courses,
+    u0: 0,
+    u1: 360,
+    y0: -6,
+    y1: top,
     period: 360,
-    // The lines over the door and over the lintel stay level.
-    fixed: door ? [courses[last][1], courses[last + 1][1]] : [],
-    course: (c, y0, y1) => {
-      const ym = (y0 + y1) / 2,
-        w = ((y1 - y0) * between(1.8, 2.4)) / (R(ym) * deg);
-      if (door && c <= last) {
-        const d = half(ym, door.half);
-        return [{ s: door.a + d, e: door.a + 360 - d, w }];
-      }
-      if (door && c <= last + 2) {
-        // The lintel, a single huge stone, and the window over it.
-        const d = half(ym, c === last + 1 ? door.half + 1.8 : 0.55);
-        return [
-          { s: door.a + d, e: door.a + 360 - d, w },
-          {
-            s: door.a - d,
-            e: door.a + d,
-            kind: c === last + 1 ? "one" : "dark",
-          },
-        ];
-      }
-      const a0 = between(0, 360);
-      return [{ s: a0, e: a0 + 360, w }];
-    },
+    metre: deg * R((top - 6) / 2),
+    size: (y) => 4.6 - (2.4 * (y + 6)) / (top + 6),
+    holes,
     look: (a, y) => ({
       tone: lit(roll(0x344548, 31), light(a)),
-      flat: !raised(y, a),
+      flat: inCurtain(...at(a, y)),
     }),
-    depth: [0.06, 0.38],
-    tilt,
-    merge: 15,
+    depth: [0.08, 0.4],
+    tilt: (y) => (0.35 * 1.7 * r0 * ((y + 6) / (top + 6)) ** 0.7) / (top + 6),
   });
   // Crown: corbels, a walkway 2 m wide and a parapet.
   chance(`tower ${x} ${z} crown`);
@@ -649,45 +676,19 @@ function tower({ x, z, r0, top, n, raised, door }) {
   }
 }
 
-// The main tower, with walls 8 m thick around a chamber roofed by a tholos:
-// a false dome of courses each standing out over the one below, closing at
-// the top. The fire on the floor lights the lowest courses.
-const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 12, dome: 24 },
-  entrance = { a: 270, half: 2.5 };
-entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 2.3)[1];
+// The main tower, its walls 3.6 m thick round a chamber roofed by a
+// tholos: a false dome of courses each standing out over the one below,
+// closing at the top. The fire on the floor lights the lowest courses.
+// The corner towers stand well apart from it and from each other, and a
+// courtyard runs between them and the curtain walls.
+const keep = { x: 0, z: 110, r0: 13, top: 34, inner: 9.4, dome: 24 },
+  entrance = { a: 270, half: 3, top: 1.938 };
 // Below the top of the door, safe from rounding.
 const underDoor = (y) => y < entrance.top - 1e-6;
-// Seen from the passage and above the curtain walls, the stones stand out.
-tower({
-  ...keep,
-  n: 20,
-  raised: (y) => y < 4.5 || y > 11,
-  door: entrance,
-});
+tower({ ...keep, n: 20, door: entrance });
 for (const s of [-1, 1]) {
-  // Hidden only inside the curtain walls and the courtyard, below their top.
-  const seen = (x, z, top, wallTop) => (y, a) => {
-    const R = towerRadius(14, top),
-      u = x + R(y) * Math.cos(a * deg),
-      v = z + R(y) * Math.sin(a * deg);
-    return y > wallTop || Math.abs(u) > 28 || v < 85 || v > 136;
-  };
-  tower({
-    x: s * 21,
-    z: 89,
-    r0: 14,
-    top: 16,
-    n: 16,
-    raised: seen(s * 21, 89, 16, 11.4),
-  });
-  tower({
-    x: s * 21,
-    z: 125,
-    r0: 14,
-    top: 18,
-    n: 16,
-    raised: seen(s * 21, 125, 18, 10.8),
-  });
+  tower({ x: s * 21, z: 89, r0: 9.5, top: 22, n: 16 });
+  tower({ x: s * 21, z: 125, r0: 9.5, top: 24, n: 16 });
 }
 {
   const { x, z, inner, dome } = keep,
@@ -797,116 +798,145 @@ for (const s of [-1, 1]) {
       around(x, z, Math.max(0.35, r(courses.at(-1)[1])), dome, 9, 0),
     ),
   );
-  // The corridor: a box of slabs from just outside the tower to just
-  // inside the chamber, under the inner lintel; where it runs into the
-  // stones it covers the edges of the door.
-  const R = towerRadius(keep.r0, keep.top),
+}
+// From the gate to the chamber a single tunnel of slabs, as wide and high
+// as the gate: it runs through the curtain, the courtyard and the wall of
+// the main tower, and where it meets them they hide each other.
+{
+  const { x, z } = keep,
+    r = (y) =>
+      keep.inner * Math.max(0, 1 - ((y + 6) / (keep.dome + 6)) ** 2.3) ** 0.5,
     w = entrance.half,
     y1 = entrance.top,
-    zo = z - R(-6) - 0.3,
-    zl = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3,
-    steps = 5,
-    slab = (zl - zo) / steps;
-  chance("corridor");
-  // Under the inner lintel, as wide as it, a slab covers where its straight
-  // edge leaves the round of the ledges.
-  poly(
-    roll(0x222a2a, 14),
-    ...toward(centre, [
-      [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
-      [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
-      [w + 1.5, y1 - 0.01, zl],
-      [-w - 1.5, y1 - 0.01, zl],
-    ]),
-  );
+    z0 = 84.9,
+    // Under the inner lintel, whose straight edge leaves the round ledges.
+    z1 = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3,
+    steps = 8,
+    slab = (z1 - z0) / steps,
+    inside = (zm) => [x, -2, zm],
+    outside = (zm, s) => [x + s * 10, -2, zm];
+  chance("tunnel");
   for (let k = 0; k < steps; k++) {
-    const za = zo + slab * k,
+    const za = z0 + slab * k,
       zb = za + slab,
-      mid = [x, -2, (za + zb) / 2];
-    for (const s of [-1, 1])
-      poly(
-        roll(0x2c3433, 18),
-        ...toward(mid, [
-          [s * w, -6, za],
-          [s * w, -6, zb],
-          [s * w, y1, zb],
-          [s * w, y1, za],
-        ]),
-      );
+      zm = (za + zb) / 2;
+    for (const s of [-1, 1]) {
+      const side = (u) => [
+        [s * u, -6, za],
+        [s * u, -6, zb],
+        [s * u, y1, zb],
+        [s * u, y1, za],
+      ];
+      poly(roll(0x2c3433, 18), ...toward(inside(zm), side(w)));
+      poly(roll(0x34403f, 18), ...toward(outside(zm, s), side(w + 0.5)));
+    }
     poly(
       roll(0x222a2a, 14),
-      ...toward(mid, [
+      ...toward(inside(zm), [
         [-w, y1, za],
         [w, y1, za],
         [w, y1, zb],
         [-w, y1, zb],
       ]),
     );
+    poly(
+      roll(0x3a4645, 16),
+      ...toward(
+        [x, 30, zm],
+        [
+          [-w - 0.5, y1 + 0.5, za],
+          [w + 0.5, y1 + 0.5, za],
+          [w + 0.5, y1 + 0.5, zb],
+          [-w - 0.5, y1 + 0.5, zb],
+        ],
+      ),
+    );
   }
+  poly(
+    roll(0x222a2a, 14),
+    ...toward(inside(z1), [
+      [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
+      [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
+      [w + 1.5, y1 - 0.01, z1],
+      [-w - 1.5, y1 - 0.01, z1],
+    ]),
+  );
 }
 
-// Curtain walls. A face lies along x or z with its outside towards outward;
-// battered faces lean inwards by lean metres per metre. spans(y0, y1) gives
-// the stretches of each course as [s, e], built from s, and the slits.
-// Inner faces are flush and darker.
-function wall({ along, fixed, outward, lean = 0, breaks, spans, inner }) {
-  const [tone, range] = inner ? [0x243437, 20] : [0x2d3d40, 21];
+// Curtain walls. A face lies along x or z from u0 to u1, its outside
+// towards outward; battered faces lean inwards by lean metres per metre.
+// Stones inside the towers stay flush.
+function wall({
+  along,
+  fixed,
+  outward,
+  lean = 0,
+  u0,
+  u1,
+  top,
+  holes = [],
+  tone = 0x2d3d40,
+}) {
   const at = (u, y, out = 0) => {
     const w = fixed + outward * (out - lean * (y + 6));
     return along === "x" ? [u, y, w] : [w, y, u];
   };
-  const facing = (s, e) =>
-    (along === "x" ? -1 : 1) * Math.sign(e - s) * outward > 0;
-  masonry({
+  const inTower = ([px, py, pz]) =>
+    [
+      [keep.x, keep.z, keep.r0, keep.top],
+      ...[-1, 1].flatMap((s) => [
+        [s * 21, 89, 9.5, 22],
+        [s * 21, 125, 9.5, 24],
+      ]),
+    ].some(
+      ([tx, tz, r0, ttop]) =>
+        py < ttop &&
+        Math.hypot(px - tx, pz - tz) < towerRadius(r0, ttop)(py) - 0.3,
+    );
+  rubble({
     name: `wall ${along} ${fixed}`,
     at,
-    courses: stack(breaks, 2.5, 1.05),
-    // The gate and the slits keep their lines level.
-    fixed: breaks,
-    course: (c, y0, y1) =>
-      spans(y0, y1).map(([s, e, slit]) => ({
-        s,
-        e,
-        kind: slit ? "dark" : "stones",
-        A: facing(s, e),
-        w: (y1 - y0) * between(1.8, 2.4),
-      })),
-    look: () => ({ tone: roll(tone, range), flat: inner }),
-    depth: [0.08, 0.36],
+    u0,
+    u1,
+    y0: -6,
+    y1: top,
+    size: (y) => 4.4 - (2.1 * (y + 6)) / (top + 6),
+    holes,
+    look: (u, y) => ({ tone: roll(tone, 21), flat: inTower(at(u, y)) }),
+    depth: [0.1, 0.38],
     tilt: () => lean,
+    A: (along === "x" ? -1 : 1) * Math.sign(u1 - u0) * outward > 0,
   });
 }
-// Front wall round the gate, with three arrow slits on each side between
-// 6.7 and 8.7 m.
-const front = (slitted) => (y0, y1) => {
-  if (y1 <= 1.938)
-    return [
-      [-3, -21],
-      [3, 21],
-    ];
-  if (!slitted || y0 < 6.7 || y1 > 8.7) return [[-21, 21]];
-  const cuts = [
-    -21,
-    ...[-15, -11, -7, 7, 11, 15].flatMap((x) => [x - 0.34, x + 0.34]),
-    21,
-  ];
-  return cuts.slice(1).map((u, k) => [cuts[k], u, k % 2 === 1]);
-};
-const frontBreaks = [-6, 1.938, 6.7, 8.7, 11.464];
+// Front wall round the gate, with three arrow slits on each side.
+const gate = [-3, 3, -6.1, 1.938, null];
 wall({
   along: "x",
   fixed: 85,
   outward: -1,
-  breaks: frontBreaks,
-  spans: front(true),
+  u0: -21,
+  u1: 21,
+  top: 11.464,
+  holes: [
+    gate,
+    ...[-15, -11, -7, 7, 11, 15].map((x) => [
+      x - 0.34,
+      x + 0.34,
+      6.7,
+      8.7,
+      0x0d1214,
+    ]),
+  ],
 });
 wall({
   along: "x",
   fixed: 92.6,
   outward: 1,
-  breaks: frontBreaks,
-  spans: front(false),
-  inner: true,
+  u0: 21,
+  u1: -21,
+  top: 11.464,
+  holes: [gate],
+  tone: 0x283838,
 });
 quad(
   0x47575a,
@@ -915,9 +945,6 @@ quad(
   [-21, 11.464, 92.6],
   [21, 11.464, 92.6],
 );
-// The passage through the gate into the main tower, kept from the original.
-for (const [a, b, c, col] of passaggio.facce)
-  tri(col, passaggio.punti[a], passaggio.punti[b], passaggio.punti[c]);
 poly(
   0x29393c,
   [-5, 1.938, 82.8],
@@ -953,22 +980,23 @@ poly(
 );
 // Side and back walls, their outer faces battered.
 for (const s of [-1, 1]) {
-  const spans = () => [[89, 125]];
   wall({
     along: "z",
     fixed: s * 28,
     outward: s,
     lean: 0.26,
-    breaks: [-6, 10.8],
-    spans,
+    u0: 89,
+    u1: 125,
+    top: 10.8,
   });
   wall({
     along: "z",
     fixed: s * 18,
     outward: -s,
-    breaks: [-6, 10.8],
-    spans,
-    inner: true,
+    u0: 89,
+    u1: 125,
+    top: 10.8,
+    tone: 0x283838,
   });
   const o = s * (28 - 0.26 * 16.8),
     top = [
@@ -979,25 +1007,24 @@ for (const s of [-1, 1]) {
     ];
   poly(0x4f5f62, top[0], ...(s < 0 ? top.slice(1) : top.slice(1).reverse()));
 }
-{
-  const spans = () => [[-21, 21]];
-  wall({
-    along: "x",
-    fixed: 136,
-    outward: 1,
-    lean: 0.26,
-    breaks: [-6, 10.8],
-    spans,
-  });
-  wall({
-    along: "x",
-    fixed: 126,
-    outward: -1,
-    breaks: [-6, 10.8],
-    spans,
-    inner: true,
-  });
-}
+wall({
+  along: "x",
+  fixed: 136,
+  outward: 1,
+  lean: 0.26,
+  u0: -21,
+  u1: 21,
+  top: 10.8,
+});
+wall({
+  along: "x",
+  fixed: 126,
+  outward: -1,
+  u0: -21,
+  u1: 21,
+  top: 10.8,
+  tone: 0x283838,
+});
 poly(
   0x4f5f62,
   [-21, 10.8, 136 - 0.26 * 16.8],
