@@ -29,19 +29,19 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
-**G** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
+**V** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
 
 ### Illuminazione
 
 | Tasto    | Funzione                                                                            |
 | -------- | ----------------------------------------------------------------------------------- |
-| **C**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
-| **V**    | `VLight` · illuminazione per faccia                                                 |
-| **N**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
+| **Z**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **X**    | `VLight` · illuminazione per faccia                                                 |
+| **C**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
 | **IJKL** | Ruota la luce in verticale (I/K) e in orizzontale (J/L)                             |
 | **U/O**  | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
-La demo parte in **colori piatti**. Con **V** o **N** la luce è fissa nel mondo. Girando intorno a una torre, il lato illuminato resta lo stesso. I comandi di rotazione e intensità agiscono in entrambe le modalità illuminate.
+La demo parte in **colori piatti**. Con **X** o **C** la luce è fissa nel mondo. Girando intorno a una torre, il lato illuminato resta lo stesso. I comandi di rotazione e intensità agiscono in entrambe le modalità illuminate.
 
 Le [routine di illuminazione](docs/src/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 

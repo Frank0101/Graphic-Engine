@@ -98,14 +98,14 @@ function pause() {
   $("pause").textContent = paused ? "In pausa · Esc per riprendere" : "";
 }
 
-const modes = { KeyC: "VSolid", KeyV: "VLight", KeyN: "VShade" };
+const modes = { KeyZ: "VSolid", KeyX: "VLight", KeyC: "VShade" };
 function showLight() {
   const { mode, LPow } = engine.light;
   $("light").textContent = mode === "VSolid" ? mode : mode + " · LPow " + LPow;
 }
 window.onkeydown = (e) => {
   if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.code === "KeyG" && walk.tree) {
+  if (e.code === "KeyV" && walk.tree) {
     if (!e.repeat) {
       future.toggleRenderer();
       resetFPS();
