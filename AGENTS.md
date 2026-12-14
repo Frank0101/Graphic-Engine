@@ -1,0 +1,53 @@
+# Graphic Engine
+
+Porting ed evoluzione del motore 3D che Francesco ha scritto in QBasic nel 2003 (Engine 6.1). I sorgenti originali sono in [OldSources](https://github.com/Frank0101/OldSources/tree/master/QBasic/Engine61): consultali quando una scelta riguarda il comportamento originale.
+
+## Lingua
+
+- Rispondi sempre in italiano.
+- README e testi della demo in italiano. Commenti nel nuovo codice e messaggi di commit in inglese.
+- I commenti originali del BASIC (`' ...`) restano in italiano, con i nomi originali di variabili e routine.
+
+## Filosofia
+
+L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
+
+- Nessun motore grafico esterno né libreria 3D. Nessuna dipendenza npm.
+- Niente Z-buffer, niente texture, niente algoritmi di illuminazione moderni (Phong e Z-buffer sono stati provati e scartati apposta).
+- Geometria, proiezione, visibilità e illuminazione si calcolano sulla CPU. La GPU riempie solo triangoli 2D già ordinati e colorati.
+- Precalcola tutto ciò che è ragionevole, come le tabelle di seni e coseni del 2003.
+- Il formato TXT dei modelli resta compatibile con quello originale.
+- Conserva gli algoritmi originali (`Conversione`, `PoliCull`, `CheckRange`, `PoliNorm`, `VLight`, `VShade`…) e, quando una routine resta la stessa, il suo stile e i suoi commenti. Precisione `SINGLE` con `Math.fround`, interi con le regole di QBasic.
+- Prima di allontanarti dal comportamento originale, spiega perché e chiedi conferma. Esempio: la proiezione ora usa coordinate decimali (`SINGLE` invece di `INTEGER`) per eliminare le fessure tra i triangoli.
+
+## Struttura
+
+| Percorso       | Contenuto                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                           |
+| `docs/models/` | I mondi in formato TXT                                                                                                                         |
+| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs`, `riconosci.mjs` (verifica e analisi) |
+| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                                    |
+| `test/`        | Test con `node --test`                                                                                                                         |
+
+Per creare, ampliare o correggere un mondo segui la skill [nuovo-mondo](.claude/skills/nuovo-mondo/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
+
+## Strumenti
+
+Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in `tools/`, non lasciati in cartelle temporanee. Controlla cosa c'è già prima di scriverne uno nuovo.
+
+## Verifiche e pubblicazione
+
+- `npm test` deve passare.
+- Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
+- "Solito reformat, commit e push" significa:
+  1. Prettier dell'estensione VS Code su tutti i file supportati:
+     ```bash
+     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
+     ```
+  2. `npm test`.
+  3. Commit su `master` e push.
+  4. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).
+- Fai commit e push solo quando l'utente lo chiede.
+- Quando cambia un TXT già pubblicato, aumenta il suo `?v=` in `docs/src/worlds.js`. I moduli JavaScript sono versionati automaticamente dal deploy.
+- Tieni aggiornati i numeri del README (vertici, triangoli, test) quando cambiano.

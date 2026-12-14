@@ -1,0 +1,103 @@
+---
+name: nuovo-mondo
+description: Procedura e controlli per creare, ampliare o correggere un mondo esplorabile del Graphic Engine (modelli TXT in docs/models, generatori in tools/mondi/). Usala ogni volta che l'utente chiede un nuovo mondo, una nuova scena, città, edificio o ambientazione, o di modificare la geometria di un mondo esistente (Neravia, Vespro, Nuraxi, Auréval), anche se non nomina la skill.
+---
+
+# Creare un nuovo mondo
+
+Un mondo è un file TXT nel formato del 2003, prodotto da un generatore JavaScript e visualizzato senza modifiche al motore. Il generatore è la fonte: per correggere un mondo modifica il generatore e rigenera il TXT, mai il TXT a mano. Le regole generali del progetto sono in `AGENTS.md`. Rispondi all'utente in italiano.
+
+## Regole del progetto
+
+- Solo triangoli e colori RGB: niente texture, niente Z-buffer, niente modifiche al motore per far funzionare un modello.
+- Il formato TXT resta invariato:
+  ```text
+  Risoluzione,ViewportX,ViewportY,Zoom,Modalità
+  NumeroVertici,NumeroTriangoli
+  X,Y,Z                          (una riga per vertice)
+  V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
+  ```
+  Culling: `0` visibile dalla vista iniziale, `1` nascosto, `2` due facce.
+- Luoghi reali solo come ispirazione, con un nome di fantasia e la dicitura "ispirata a" nel README, come Auréval per Notre-Dame.
+- Prima di iniziare, concorda con l'utente ambientazione, nome e atmosfera se non li ha già indicati.
+
+## 1. Generatore
+
+Crea `tools/mondi/<id>.js` e importa le primitive condivise da `tools/modello.js`. In `tools/` stanno solo gli strumenti generici: i generatori dei mondi vanno tutti in `tools/mondi/`.
+
+```js
+import { createModel, tau } from "../modello.js";
+const { local, doubleSided, poly, panel, paving, box, disk, arch, save } =
+  createModel();
+// ... geometria ...
+console.log(
+  save(new URL("../../docs/models/<FILE>.TXT", import.meta.url), 690),
+);
+```
+
+**Ogni mondo ha il suo vocabolario di forme.** `modello.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e poche forme di base) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose` e `portal` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. `tools/mondi/forme.js` è il vocabolario del generatore perduto di Vespro e Neravia (prismi su anelli, tono `floor(4k/n)`): serve a quei due mondi e un mondo nuovo può ignorarlo. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
+
+Se modifichi `modello.js` o `forme.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
+
+- **Dettagli casuali**: usa un generatore pseudo-casuale con un seme fisso, come in `nuraxi.js`, così il TXT è riproducibile. Mai `Math.random()`.
+- Per scrivere i triangoli con decimali a 3 cifre, come i modelli più vecchi, usa `createModel({ decimals: 3 })`.
+
+- Coordinate in metri, con Y verso l'alto. `vertex()` inverte la Y per il motore e unisce i vertici coincidenti, arrotondati a 4 decimali.
+- `poly()` divide i poligoni a ventaglio dal primo vertice, quindi ogni poligono deve essere **convesso**.
+- L'ordine dei vertici decide la faccia visibile. Mantieni lo stesso verso di `box()`: la faccia superiore è `(x-,z-) → (x+,z-) → (x+,z+) → (x-,z+)`, e la faccia opposta usa l'ordine inverso.
+- **Flag di culling**: non scriverli a mano. `save()` li ricava dal motore stesso: carica il modello con `Engine()` e imposta `1` dove `PoliCull(1)` avrebbe scambiato i vertici.
+- Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo solo per superfici senza spessore visibili da entrambi i lati, come stendardi, vele o fogliame sottile. L'obiettivo è stare sotto il 5% dei triangoli. Pareti, pavimenti, finestre e decorazioni appoggiate restano a una faccia.
+- Gli elementi appoggiati a una parete (finestre, rosoni, decorazioni) vanno staccati di qualche centimetro (`0.02`–`0.15`). Due superfici complanari si contendono l'ordine di disegno.
+- Lo sfondo va modellato: `CLS` pulisce lo schermo di nero, quindi cielo, sole, stelle e orizzonte sono triangoli (vedi `bands` in `aureval.js`). Il cielo deve avvolgere tutto il mondo e stare entro la distanza visibile di 320.
+- Le intestazioni usano `3,1024,768,<Zoom>,2`: 690 per Auréval, 520 per i modelli più vecchi.
+- Il generatore accetta un percorso di uscita (`node tools/mondi/<id>.js /scratchpad/X.TXT`), utile per provare senza toccare `docs/models/`. Aggiungi il mondo a `test/mondi.test.js`, che verifica che il TXT pubblicato coincida con quello generato.
+
+## 2. Controlli geometrici
+
+Prima di dichiarare finito un mondo, controlla questi punti:
+
+- **Niente che sporga**: solai, soffitti e travi devono seguire la pianta delle pareti. Esempio: il soffitto rettangolare del coro di Auréval usciva dall'abside a semi-decagono. Controlla soprattutto le absidi, le piante circolari e le coperture.
+- **Niente fessure**: pareti, volte, tetti e raccordi devono chiudersi. Dove cambia l'altezza del soffitto servono i pennacchi di riempimento.
+- **Interni e esterni coerenti**: le finestre interne e quelle esterne devono essere allineate e alla stessa altezza.
+- **Dimensione**: il BSP si ferma oltre 180.000 vertici aggiunti o 30 secondi di costruzione. Auréval ha 57.635 triangoli e ne produce circa 173.000 dopo il BSP: considerala la soglia pratica.
+
+## 3. Verifica visiva
+
+Usa `tools/render.mjs`, che disegna un fotogramma con il rasterizzatore software senza browser:
+
+```bash
+node tools/render.mjs docs/models/<FILE>.TXT /percorso/scratchpad/vista.png x y z yaw pitch [VSolid|VLight|VShade]
+```
+
+- Le coordinate sono nello spazio del motore: la Y è verso il basso, quindi `y = -10` significa 10 metri d'altezza. `yaw = 0` guarda verso +Z e `yaw = π` verso −Z.
+- Lo script stampa vertici, triangoli, percentuale double-sided, triangoli BSP, triangoli disegnati e pixel neri.
+- Fai almeno queste inquadrature: punto di partenza, interni principali, retro, una vista dall'alto e una ravvicinata a ogni elemento appena costruito. Guarda davvero le immagini.
+- I **pixel neri** contano solo dove il cielo dovrebbe coprire tutto. Nei mondi notturni come Neravia il cielo è scuro per scelta.
+- Quando correggi qualcosa, salva la stessa inquadratura prima e dopo e confrontale.
+
+## 4. Pubblicazione
+
+1. Aggiungi la voce in `docs/src/worlds.js`, con `id` uguale al nome del mondo in minuscolo e senza accenti. Questo diventa il link `?world=<id>`. Imposta `name`, `subtitle`, `file: "<FILE>.TXT?v=1"` e `spawn` con il punto di partenza verificato con `render.mjs`.
+2. **A ogni modifica di un modello già pubblicato aumenta `?v=`**, altrimenti i browser possono tenere il TXT vecchio in cache.
+3. Se rinomini un mondo, aggiungi il vecchio `id` alla tabella `renamed` in `worlds.js`, così i link pubblicati restano validi.
+4. Aggiungi una sezione al README con il link diretto, il link al TXT, il numero di vertici e triangoli, la quota di double-sided se rilevante e il comando per rigenerare il modello.
+5. Aggiungi il mondo a `test/mondi.test.js` e, se serve, un test di caricamento in `test/engine.test.js`.
+6. Formatta con il Prettier dell'estensione VS Code:
+   ```bash
+   node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
+   ```
+7. Esegui `npm test`. Fai commit e push su `master` solo quando l'utente lo chiede, poi verifica che il deploy di GitHub Pages sia andato a buon fine con `gh run list`.
+
+## Strumenti
+
+Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tools/`, non nello scratchpad, così sono disponibili la volta successiva. Prima di scriverne uno nuovo controlla cosa c'è già:
+
+- `tools/modello.js` — primitive neutre e salvataggio del TXT con i flag di culling.
+- `tools/render.mjs` — un fotogramma con il rasterizzatore software, più le statistiche del modello.
+- `tools/confronta.mjs` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
+- `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
+- `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
+- `tools/riconosci.mjs` — riconosce prismi, scatole, piramidi e poligoni nello stile di Vespro e Neravia e ne stampa i parametri.
+- `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`. `forme.js` è il vocabolario condiviso di Vespro e Neravia.
+
+Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.

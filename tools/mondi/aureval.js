@@ -1,10 +1,7 @@
-// Run with node tools/aureval.js. Architectural coordinates in metres, Y up.
-import { writeFileSync } from "node:fs";
-import { Engine } from "../docs/src/engine.js";
-const vertices = [],
-  faces = [],
-  ids = new Map(),
-  tau = 2 * Math.PI;
+// Run with node tools/mondi/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
+import { createModel, tau } from "../modello.js";
+const { local, poly, panel, paving, disk, arch, save, ...model } =
+  createModel();
 const stone = 0xefcf94,
   ivory = 0xffe8ac,
   white = 0xfff5cf,
@@ -14,77 +11,8 @@ const stone = 0xefcf94,
   glass = 0x49617b,
   lead = 0x53627a,
   gold = 0xffc65a;
-let transform = (p) => p;
-function local(x, z, a, draw) {
-  const prev = transform,
-    c = Math.cos(a),
-    s = Math.sin(a);
-  transform = ([u, y, v]) => prev([x + c * u - s * v, y, z + s * u + c * v]);
-  draw();
-  transform = prev;
-}
-function vertex(p) {
-  const q = [...transform(p)];
-  if (!q.every(Number.isFinite)) throw Error("Vertice non valido: " + q);
-  q[1] *= -1;
-  const key = q.map((n) => +n.toFixed(4)).join(",");
-  if (!ids.has(key)) {
-    ids.set(key, vertices.length);
-    vertices.push(key);
-  }
-  return ids.get(key);
-}
-function poly(color, ...points) {
-  const indices = points.map(vertex);
-  for (let i = 2; i < indices.length; i++)
-    faces.push([
-      indices[0],
-      indices[i - 1],
-      indices[i],
-      color >> 16,
-      (color >> 8) & 255,
-      color & 255,
-      0,
-    ]);
-}
-function panel(x, y, z, w, h, col) {
-  poly(
-    col,
-    [x - w / 2, y, z],
-    [x + w / 2, y, z],
-    [x + w / 2, y + h, z],
-    [x - w / 2, y + h, z],
-  );
-}
-function box(
-  x,
-  y,
-  z,
-  w,
-  h,
-  d,
-  col = stone,
-  side = shade,
-  top = white,
-  openEnds = false,
-) {
-  const ring = (b) =>
-    [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ].map(([i, j]) => [x + (i * w) / 2, b, z + (j * d) / 2]);
-  const a = ring(y),
-    b = ring(y + h);
-  for (let i = 0; i < 4; i++) {
-    if (openEnds && i % 2 === 0) continue;
-    const j = (i + 1) % 4;
-    poly([col, side, col, side][i], a[i], a[j], b[j], b[i]);
-  }
-  poly(top, ...b);
-  poly(side, ...a.reverse());
-}
+const box = (x, y, z, w, h, d, col = stone, side = shade, top = white, open) =>
+  model.box(x, y, z, w, h, d, col, side, top, open);
 function taper(x, y, z, r, h, end, col = ivory, n = 8) {
   const pt = (i, b) => [
     x + Math.cos((tau * i) / n) * (b ? end : r),
@@ -111,35 +39,10 @@ function pinnacle(x, y, z, r, h) {
   taper(x, y + h * 0.32, z, r * 1.25, h * 0.68, 0, ivory, 4);
 }
 // Recessed lancets with nested archivolts.
-function arch(x, y, z, w, h, col, n = 6) {
-  const r = w / 2,
-    b = y + h - Math.min(w * 0.79, h * 0.65);
-  const points = [
-    [x - r, y, z],
-    [x + r, y, z],
-  ];
-  for (let i = 0; i <= n; i++) {
-    const t = (2 * i) / n - 1;
-    points.push([
-      x - r * t,
-      b + (y + h - b) * Math.sqrt(1 - Math.abs(t) * 0.62 - t * t * 0.38),
-      z,
-    ]);
-  }
-  poly(col, ...points);
-}
 function lancet(x, y, z, w, h, outer = ivory, inner = deep) {
   arch(x, y, z, w, h, outer);
   arch(x, y + 0.08 * w, z - 0.025, w * 0.79, h - 0.23 * w, recess);
   arch(x, y + 0.11 * w, z - 0.05, w * 0.59, h - 0.37 * w, inner);
-}
-function disk(x, y, z, r, col, n = 16) {
-  const p = (i) => [
-    x + r * Math.cos((i * tau) / n),
-    y + r * Math.sin((i * tau) / n),
-    z,
-  ];
-  for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
 }
 function rose(x, y, z, r) {
   for (const [i, c] of [shade, white, stone, recess, ivory, deep].entries())
@@ -543,15 +446,6 @@ function pier(x, z) {
   box(x, 9.7, z, 0.65, 13.35, 0.8, ash, recess);
   box(x, 22.6, z, 1.66, 0.48, 1.6, sand, ash);
 }
-function paving(x, z, w, d, y, col) {
-  poly(
-    col,
-    [x - w / 2, y, z - d / 2],
-    [x + w / 2, y, z - d / 2],
-    [x + w / 2, y, z + d / 2],
-    [x - w / 2, y, z + d / 2],
-  );
-}
 paving(0, 51, 35.9, 102, 0.42, 0x817078);
 paving(0, 109, 26, 14, 0.42, 0x817078);
 paving(0, 49, 3.9, 98, 0.445, 0x812f41);
@@ -873,19 +767,10 @@ for (let i = 0; i < 30; i++) {
     [x - w * 0.14, y + 6, z],
   );
 }
-// Recover the 2003 initial visibility flags from the engine's own projection.
-const header = [3, 1024, 768, 690, 2, vertices.length, faces.length];
-const input = header.concat(
-  vertices.join(",").split(",").map(Number),
-  faces.flat(),
+console.log(
+  save(
+    process.argv[2] ??
+      new URL("../../docs/models/AUREVAL.TXT", import.meta.url),
+    690,
+  ),
 );
-const { Poligoni } = Engine(input, { video() {}, ChangePal() {} }, {}).state();
-faces.forEach((f, i) => {
-  if (f[0] !== Poligoni[i].Punto1) f[6] = 1;
-});
-writeFileSync(
-  new URL("../docs/models/AUREVAL.TXT", import.meta.url),
-  [header.slice(0, 5), header.slice(5), ...vertices, ...faces].join("\n") +
-    "\n",
-);
-console.log(header);
