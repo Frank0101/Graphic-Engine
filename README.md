@@ -41,7 +41,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | **IJKL** | Ruota la luce in verticale (I/K) e in orizzontale (J/L)                             |
 | **U/O**  | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
-La demo parte in **colori piatti**. Con **X** o **C** la luce è fissa nel mondo. Girando intorno a una torre, il lato illuminato resta lo stesso. I comandi di rotazione e intensità agiscono in entrambe le modalità illuminate.
+In entrambe le modalità di illuminazione (**X** e **C**), la luce è ancorata al mondo e puoi regolarne direzione e intensità.
 
 Le [routine di illuminazione](docs/src/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
