@@ -104,25 +104,6 @@ export function createModel({ decimals = 4 } = {}) {
     ];
     for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
   }
-  // Pointed arch facing -Z, from the springing line y to the apex y + h.
-  function arch(x, y, z, w, h, col, n = 6) {
-    const r = w / 2,
-      b = y + h - Math.min(w * 0.79, h * 0.65);
-    const points = [
-      [x - r, y, z],
-      [x + r, y, z],
-    ];
-    for (let i = 0; i <= n; i++) {
-      const t = (2 * i) / n - 1;
-      points.push([
-        x - r * t,
-        b + (y + h - b) * Math.sqrt(1 - Math.abs(t) * 0.62 - t * t * 0.38),
-        z,
-      ]);
-    }
-    poly(col, ...points);
-  }
-
   // Recover the 2003 initial visibility flags from the engine's own projection,
   // then write the TXT. Faces flagged 2 stay double-sided.
   function save(file, zoom = 520) {
@@ -150,13 +131,11 @@ export function createModel({ decimals = 4 } = {}) {
   return {
     local,
     doubleSided,
-    vertex,
     poly,
     panel,
     paving,
     box,
     disk,
-    arch,
     save,
   };
 }

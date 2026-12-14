@@ -26,16 +26,15 @@ Un mondo è un file TXT nel formato del 2003, prodotto da un generatore JavaScri
 Crea `tools/mondi/<id>.js` e importa le primitive condivise da `tools/modello.js`. In `tools/` stanno solo gli strumenti generici: i generatori dei mondi vanno tutti in `tools/mondi/`.
 
 ```js
-import { createModel, tau } from "../modello.js";
-const { local, doubleSided, poly, panel, paving, box, disk, arch, save } =
-  createModel();
+import { createModel } from "../modello.js";
+const { local, doubleSided, poly, save } = createModel();
 // ... geometria ...
 console.log(
   save(new URL("../../docs/models/<FILE>.TXT", import.meta.url), 690),
 );
 ```
 
-**Ogni mondo ha il suo vocabolario di forme.** `modello.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e poche forme di base) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose` e `portal` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. `tools/mondi/forme.js` è il vocabolario del generatore perduto di Vespro e Neravia (prismi su anelli, tono `floor(4k/n)`): serve a quei due mondi e un mondo nuovo può ignorarlo. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
+**Ogni mondo ha il suo vocabolario di forme.** `modello.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e qualche rettangolo, scatola e disco) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose`, `portal` e l'arco acuto `arch` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. `tools/mondi/forme.js` è il vocabolario dei vecchi mondi (prismi su anelli, tono `floor(4k/n)`): serve a Vespro, Neravia e Nuraxi e un mondo nuovo può ignorarlo. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
 
 Se modifichi `modello.js` o `forme.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
 
@@ -49,7 +48,7 @@ Se modifichi `modello.js` o `forme.js`, verifica che i generatori esistenti prod
 - Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo solo per superfici senza spessore visibili da entrambi i lati, come stendardi, vele o fogliame sottile. L'obiettivo è stare sotto il 5% dei triangoli. Pareti, pavimenti, finestre e decorazioni appoggiate restano a una faccia.
 - Gli elementi appoggiati a una parete (finestre, rosoni, decorazioni) vanno staccati di qualche centimetro (`0.02`–`0.15`). Due superfici complanari si contendono l'ordine di disegno.
 - Lo sfondo va modellato: `CLS` pulisce lo schermo di nero, quindi cielo, sole, stelle e orizzonte sono triangoli (vedi `bands` in `aureval.js`). Il cielo deve avvolgere tutto il mondo e stare entro la distanza visibile di 320.
-- Le intestazioni usano `3,1024,768,<Zoom>,2`: 690 per Auréval, 520 per i modelli più vecchi.
+- Le intestazioni usano `3,1024,768,<Zoom>,2`. Lo zoom è una scelta del mondo: 690 per Auréval, 520 per gli altri.
 - Il generatore accetta un percorso di uscita (`node tools/mondi/<id>.js /scratchpad/X.TXT`), utile per provare senza toccare `docs/models/`. Aggiungi il mondo a `test/mondi.test.js`, che verifica che il TXT pubblicato coincida con quello generato.
 
 ## 2. Controlli geometrici
@@ -97,7 +96,6 @@ Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tool
 - `tools/confronta.mjs` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
 - `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
-- `tools/riconosci.mjs` — riconosce prismi, scatole, piramidi e poligoni nello stile di Vespro e Neravia e ne stampa i parametri.
-- `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`. `forme.js` è il vocabolario condiviso di Vespro e Neravia, che Nuraxi usa per anelli e solidi.
+- `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`. `forme.js` è il vocabolario dei vecchi mondi.
 
 Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.

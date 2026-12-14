@@ -1,7 +1,6 @@
 // Run with node tools/mondi/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
 import { createModel, tau } from "../modello.js";
-const { local, poly, panel, paving, disk, arch, save, ...model } =
-  createModel();
+const { local, poly, panel, paving, disk, save, ...model } = createModel();
 const stone = 0xefcf94,
   ivory = 0xffe8ac,
   white = 0xfff5cf,
@@ -39,6 +38,24 @@ function pinnacle(x, y, z, r, h) {
   taper(x, y + h * 0.32, z, r * 1.25, h * 0.68, 0, ivory, 4);
 }
 // Recessed lancets with nested archivolts.
+// Pointed arch facing -Z, from the springing line y to the apex y + h.
+function arch(x, y, z, w, h, col, n = 6) {
+  const r = w / 2,
+    b = y + h - Math.min(w * 0.79, h * 0.65);
+  const points = [
+    [x - r, y, z],
+    [x + r, y, z],
+  ];
+  for (let i = 0; i <= n; i++) {
+    const t = (2 * i) / n - 1;
+    points.push([
+      x - r * t,
+      b + (y + h - b) * Math.sqrt(1 - Math.abs(t) * 0.62 - t * t * 0.38),
+      z,
+    ]);
+  }
+  poly(col, ...points);
+}
 function lancet(x, y, z, w, h, outer = ivory, inner = deep) {
   arch(x, y, z, w, h, outer);
   arch(x, y + 0.08 * w, z - 0.025, w * 0.79, h - 0.23 * w, recess);
