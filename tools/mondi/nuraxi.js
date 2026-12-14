@@ -904,7 +904,9 @@ function wall({
     look: (u, y) => ({ tone: roll(tone, 21), flat: inTower(at(u, y)) }),
     depth: [0.1, 0.38],
     tilt: () => lean,
-    A: (along === "x" ? -1 : 1) * Math.sign(u1 - u0) * outward > 0,
+    // The stones are laid with u growing to the right, whatever the order
+    // of u0 and u1.
+    A: (along === "x" ? -1 : 1) * outward > 0,
   });
 }
 // Front wall round the gate, with three arrow slits on each side.
