@@ -22,13 +22,13 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 
 ## Struttura
 
-| Percorso       | Contenuto                                                                                                                                                                     |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                                                          |
-| `docs/models/` | I mondi in formato TXT                                                                                                                                                        |
-| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs`, `riconosci.mjs`, `somiglia.mjs`, `gemelli.mjs` (verifica e analisi) |
-| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                                                                   |
-| `test/`        | Test con `node --test`                                                                                                                                                        |
+| Percorso       | Contenuto                                                                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                           |
+| `docs/models/` | I mondi in formato TXT                                                                                                                         |
+| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs`, `riconosci.mjs` (verifica e analisi) |
+| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                                    |
+| `test/`        | Test con `node --test`                                                                                                                         |
 
 Per creare, ampliare o correggere un mondo segui la skill [nuovo-mondo](.claude/skills/nuovo-mondo/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
 

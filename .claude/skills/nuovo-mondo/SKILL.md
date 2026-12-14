@@ -51,10 +51,6 @@ Se modifichi `modello.js` o `forme.js`, verifica che i generatori esistenti prod
 - Lo sfondo va modellato: `CLS` pulisce lo schermo di nero, quindi cielo, sole, stelle e orizzonte sono triangoli (vedi `bands` in `aureval.js`). Il cielo deve avvolgere tutto il mondo e stare entro la distanza visibile di 320.
 - Le intestazioni usano `3,1024,768,<Zoom>,2`: 690 per Auréval, 520 per i modelli più vecchi.
 - Il generatore accetta un percorso di uscita (`node tools/mondi/<id>.js /scratchpad/X.TXT`), utile per provare senza toccare `docs/models/`. Aggiungi il mondo a `test/mondi.test.js`, che verifica che il TXT pubblicato coincida con quello generato.
-- **Ricostruire un generatore da un TXT esistente**:
-  - Conta non solo posizioni e colori, ma anche l'ordine dei vertici, cioè diagonale e verso. Usa `confronta.mjs` quando tutto è deterministico e `gemelli.mjs` quando restano parti casuali.
-  - Le parti che sembrano casuali nascondono spesso regole: luce per lato (Nuraxi: coseno dell'angolo della faccia), misure in proporzione al raggio, orientamento rispetto alla porta.
-  - Misura lato per lato e corso per corso prima di affidarti al caso, e ricava dall'originale gli intervalli dei valori casuali, angolo per angolo.
 
 ## 2. Controlli geometrici
 
@@ -102,8 +98,6 @@ Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tool
 - `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
 - `tools/riconosci.mjs` — riconosce prismi, scatole, piramidi e poligoni nello stile di Vespro e Neravia e ne stampa i parametri.
-- `tools/somiglia.mjs` — confronta due modelli che devono somigliarsi senza essere identici: per cubi di spazio, numero di triangoli e distribuzione dei toni.
-- `tools/gemelli.mjs` — per un mondo ricostruito con altri valori casuali: verifica che i triangoli sui punti condivisi abbiano la stessa diagonale e lo stesso verso, che i colori fissi coincidano e che le differenze restino solo negli spigoli casuali.
 - `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`. `forme.js` è il vocabolario condiviso di Vespro e Neravia, che Nuraxi usa per anelli e solidi.
 
 Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.
