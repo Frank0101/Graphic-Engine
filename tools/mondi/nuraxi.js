@@ -402,11 +402,13 @@ const battered = (a, b) => (c) => {
 const plain = (a, b) => () => ({ mortar: [[a, b]], blocks: [[a, b]] });
 // Front wall, built from the middle outwards: blocks of 3.6 m beside the
 // gate, three of them raised outside, and of 4.2 m above it, six raised.
+// Courses 8 and 9 keep flush the blocks with the arrow slits.
 const gate = (raisedFront) => (c) => {
-  const [g, w] = c < 5 ? [3, 3.6] : [0, 4.2];
+  const [g, w] = c < 5 ? [3, 3.6] : [0, 4.2],
+    raised = c === 8 || c === 9 ? 1 : 3;
   const half = (d) => [
-    ...run(d * g, d * w, 3, raisedFront),
-    ...run(d * (g + 3 * w), d * w, 2, false),
+    ...run(d * g, d * w, raised, raisedFront),
+    ...run(d * (g + raised * w), d * w, 5 - raised, false),
   ];
   return {
     mortar: [
@@ -529,17 +531,16 @@ poly(
   [21, 10.8, 136 - 0.26 * 16.8],
 );
 
-// Arrow slits in the front wall.
-doubleSided(() => {
-  for (const x of [-15, -11, -7, 7, 11, 15])
-    poly(
-      0x1f1820,
-      [x - 0.34, 6.7, 85],
-      [x + 0.34, 6.7, 85],
-      [x + 0.34, 8.7, 85],
-      [x - 0.34, 8.7, 85],
-    );
-});
+// Arrow slits in the front wall, 5 cm out of it so that they are not lost
+// in the wall.
+for (const x of [-15, -11, -7, 7, 11, 15])
+  poly(
+    0x1f1820,
+    [x - 0.34, 6.7, 84.95],
+    [x + 0.34, 6.7, 84.95],
+    [x + 0.34, 8.7, 84.95],
+    [x - 0.34, 8.7, 84.95],
+  );
 
 // ── Braziers along the path and at the gate ─────────────────────────
 const flames = [0xf45823, 0xff9a28, 0xffdc69];

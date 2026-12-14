@@ -85,7 +85,7 @@ node tools/render.mjs docs/models/<FILE>.TXT /percorso/scratchpad/vista.png x y 
    ```bash
    node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
    ```
-7. Esegui `npm test`. Fai commit e push su `master` solo quando l'utente lo chiede, poi verifica che il deploy di GitHub Pages sia andato a buon fine con `gh run list`.
+7. Fai refactoring se serve ed esegui `npm test`. A mondo finito e verificato, fai commit e push su `master` senza chiedere conferma, poi verifica che il deploy di GitHub Pages sia andato a buon fine con `gh run list`.
 
 ## Strumenti
 
