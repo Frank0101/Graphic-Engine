@@ -8,20 +8,20 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 ## Specifiche tecniche
 
-| Caratteristica | Graphic Engine 6.1 · 2003 | Graphic Engine 6.4 · 2026 |
-| --- | --- | --- |
-| Ambiente | QBasic su DOS | JavaScript nel browser |
-| Risoluzione | Selezionabile da 320 × 200 a 1280 × 1024 | 1024 × 768 |
-| Modelli | File TXT con vertici, triangoli, colori RGB e flag di culling | Stesso formato |
-| Navigazione | Rotazione e traslazione del modello | Telecamera in prima persona |
-| Proiezione | Prospettica calcolata sulla CPU | Stessa formula, con coordinate 2D oltre i limiti degli interi a 16 bit |
-| Back-face culling | `PoliCull` sui vertici proiettati | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati |
-| Ordine di disegno | Algoritmo del pittore con insertion sort per profondità media | Algoritmo del pittore con albero BSP precalcolato |
-| Profondità visibile | Da 10 a 160 unità dalla telecamera | Da 1 a 320 unità dalla telecamera |
-| Clipping | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano |
-| Rendering | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature | Colori piatti con palette a 8 bit |
-| Rasterizzazione | Libreria `Future.Bi` | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas |
-| Z-buffer | Assente | Assente |
+| Caratteristica      | Graphic Engine 6.1 · 2003                                                | Graphic Engine 6.4 · 2026                                                     |
+| ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Ambiente            | QBasic su DOS                                                            | JavaScript nel browser                                                        |
+| Risoluzione         | Selezionabile da 320 × 200 a 1280 × 1024                                 | 1024 × 768                                                                    |
+| Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato                                                                |
+| Navigazione         | Rotazione e traslazione del modello                                      | Telecamera in prima persona                                                   |
+| Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D oltre i limiti degli interi a 16 bit        |
+| Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati             |
+| Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato                             |
+| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 320 unità dalla telecamera                                             |
+| Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                |
+| Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Colori piatti con palette a 8 bit                                             |
+| Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas |
+| Z-buffer            | Assente                                                                  | Assente                                                                       |
 
 ## Demo · Neravia
 
