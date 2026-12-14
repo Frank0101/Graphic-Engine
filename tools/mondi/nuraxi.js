@@ -2,7 +2,6 @@
 // Y up, the ground at y = -6. Rebuilt from NURAXI.TXT: the original script,
 // written in Python, is lost. Its triangles are drawn one by one, as it did.
 import { createModel } from "../modello.js";
-import { createShapes, deg, rect, ring as regular } from "./forme.js";
 import {
   montagne,
   stelle,
@@ -21,6 +20,37 @@ import {
 
 const model = createModel({ decimals: 3 });
 const { poly, disk, doubleSided, save } = model;
+
+// ── Shapes ──────────────────────────────────────────────────────────
+const deg = Math.PI / 180;
+// Painted light. A material has four tones, from the front around to the
+// left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
+const toneOf = (material, k, n) =>
+  Array.isArray(material) ? material[Math.floor((k * 4) / n)] : material;
+const lidOf = (material) => (Array.isArray(material) ? material[3] : material);
+// Regular n-gon around (x, z). The first edge faces -Z.
+function regular(x, z, r, y, n) {
+  return Array.from({ length: n }, (_, k) => {
+    const a = (-90 - 180 / n + (k * 360) / n) * deg;
+    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
+  });
+}
+// Rectangle with the same ordering as regular(…, 4).
+const rect = (x0, x1, z0, z1, y) => [
+  [x0, y, z0],
+  [x1, y, z0],
+  [x1, y, z1],
+  [x0, y, z1],
+];
+// Walls between two rings, then the top fanned from its second point.
+function solid(bottom, top, material, lid = true) {
+  const n = bottom.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    poly(toneOf(material, i, n), bottom[i], bottom[j], top[j], top[i]);
+  }
+  if (lid) poly(lidOf(material), ...top.slice(1), top[0]);
+}
 const tri = (col, a, b, c) => poly(col, a, b, c);
 
 // ── Sky ─────────────────────────────────────────────────────────────
@@ -523,7 +553,6 @@ const around = (x, z, r, y, n, a0) =>
     const a = (a0 + (360 * k) / n) * deg;
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
-const { solid } = createShapes(model);
 const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
 
 // ── Braziers along the path and at the gate ─────────────────────────

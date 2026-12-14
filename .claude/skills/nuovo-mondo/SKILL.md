@@ -34,9 +34,9 @@ console.log(
 );
 ```
 
-**Ogni mondo ha il suo vocabolario di forme.** `modello.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e qualche rettangolo, scatola e disco) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose`, `portal` e l'arco acuto `arch` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. `tools/mondi/forme.js` è il vocabolario dei vecchi mondi (prismi su anelli, tono `floor(4k/n)`): serve a Vespro, Neravia e Nuraxi e un mondo nuovo può ignorarlo. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
+**Ogni mondo ha il suo vocabolario di forme.** `modello.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e qualche rettangolo, scatola e disco) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose`, `portal` e l'arco acuto `arch` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. Tra mondi diversi non si condividono forme: se due mondi hanno qualcosa in comune, ognuno tiene la sua copia nel proprio generatore, così ciascuno resta libero di cambiare senza toccare gli altri. Vespro, Neravia e Nuraxi hanno per questo una copia ciascuno di prismi e anelli. In comune c'è solo `modello.js`. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
 
-Se modifichi `modello.js` o `forme.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
+Se modifichi `modello.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
 
 - **Dettagli casuali**: usa un generatore pseudo-casuale con un seme fisso, come in `nuraxi.js`, così il TXT è riproducibile. Mai `Math.random()`.
 - Per scrivere i triangoli con decimali a 3 cifre, come i modelli più vecchi, usa `createModel({ decimals: 3 })`.
@@ -96,6 +96,6 @@ Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tool
 - `tools/confronta.mjs` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
 - `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
-- `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`. `forme.js` è il vocabolario dei vecchi mondi.
+- `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`.
 
 Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.
