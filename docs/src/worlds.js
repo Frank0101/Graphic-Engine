@@ -14,6 +14,13 @@ export const worlds = [
     file: "VESPRO.TXT?v=4",
     spawn: { x: 0, y: 0.4, z: -60, yaw: 0, pitch: 0.17 },
   },
+  {
+    id: "arvera",
+    name: "Arvèra",
+    subtitle: "Il nuraghe delle ceneri",
+    file: "ARVERA.TXT",
+    spawn: { x: 0, y: 0.4, z: 10, yaw: 0, pitch: 0.17 },
+  },
 ];
 
 export function selectWorld(menu, load) {
