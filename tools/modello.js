@@ -2,6 +2,7 @@
 // metres, Y up. The TXT keeps the 2003 format, with Y down for the engine.
 import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/src/engine.js";
+import { solids } from "./solidi.js";
 
 export const tau = 2 * Math.PI;
 
@@ -80,6 +81,21 @@ export function createModel({ decimals = 4 } = {}) {
     const gone = new Set([...drop].flatMap((p) => p.faces));
     return faces.filter((f) => !gone.has(f));
   }
+  // A solid lying all inside another, closed one is never seen: left out.
+  function unseen(faces) {
+    const P = vertices.map((key) => {
+        const [x, y, z] = key.split(",").map(Number);
+        return [x, -y, z];
+      }),
+      F = faces.filter((f) => f[6] !== 2),
+      { root, hidden } = solids(P, F),
+      seen = new Set();
+    F.forEach((f, i) => {
+      if (!hidden(i)) seen.add(root(i));
+    });
+    const gone = new Set(F.filter((f, i) => !seen.has(root(i))));
+    return faces.filter((f) => !gone.has(f));
+  }
   // Faces drawn inside are visible from both sides (flag 2): surfaces without
   // thickness, such as banners, roofs, windows or the sky. Every one-sided
   // face belongs to a closed solid.
@@ -140,7 +156,7 @@ export function createModel({ decimals = 4 } = {}) {
   // Recover the 2003 initial visibility flags from the engine's own projection,
   // then write the TXT. Faces flagged 2 stay double-sided.
   function save(file, zoom = 520) {
-    const faces = inside();
+    const faces = unseen(inside());
     const header = [3, 1024, 768, zoom, 2, vertices.length, faces.length];
     const input = header.concat(
       vertices.join(",").split(",").map(Number),

@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rige
 
 ### Auréval · Ispirata a Notre-Dame de Paris
 
-[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/models/AUREVAL.TXT) · 59.954 vertici e 60.179 triangoli.
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/models/AUREVAL.TXT) · 59.954 vertici e 59.751 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 
@@ -47,11 +47,11 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/models/VESPRO.TXT) · 13.145 vertici e 12.661 triangoli, di cui 2.695 a due facce.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/models/VESPRO.TXT) · 13.145 vertici e 12.117 triangoli, di cui 2.695 a due facce.
 
 ### Neravia
 
-[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.515 vertici e 26.597 triangoli**. La suddivisione BSP genera 48.671 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.515 vertici e 26.277 triangoli**. La suddivisione BSP genera 46.465 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 

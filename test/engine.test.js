@@ -54,7 +54,7 @@ test("Neravia preserves subpixel coordinates through BSP projection", () => {
       .split(/[\s,]+/)
       .map(Number),
   );
-  assert.equal(tree.total, 48671);
+  assert.equal(tree.total, 46465);
   assert.ok(triangles.length > 0);
   assert.ok(
     triangles.every(
