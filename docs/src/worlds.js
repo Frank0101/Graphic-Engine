@@ -15,10 +15,10 @@ export const worlds = [
     spawn: { x: 0, y: 0.4, z: -60, yaw: 0, pitch: 0.17 },
   },
   {
-    id: "arvera",
-    name: "Arvèra",
+    id: "nuraxi",
+    name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "ARVERA.TXT",
+    file: "NURAXI.TXT",
     spawn: { x: 0, y: 0.4, z: 10, yaw: 0, pitch: 0.17 },
   },
 ];
@@ -27,7 +27,7 @@ export function selectWorld(menu, load) {
   let current, pending;
   const fromURL = () =>
     worlds.find(
-      (w) => w.id === new URL(location.href).searchParams.get("world"),
+      (w) => w.id === (new URL(location.href).searchParams.get("world") || "").replace(/^arvera$/, "nuraxi"),
     ) ?? worlds[0];
   const urlFor = (world) => {
     const url = new URL(location.href);

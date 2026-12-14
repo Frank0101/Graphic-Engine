@@ -29,11 +29,11 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 
 Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi una voce al [catalogo](docs/src/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito.
 
-### Arvèra
+### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=arvera) · [ARVERA.TXT](docs/models/ARVERA.TXT) · 18.126 vertici e 20.785 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/models/NURAXI.TXT) · 21.606 vertici e 23.025 triangoli.
 
-Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra le capanne circolari, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri.
+Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri.
 
 ### Vespro
 
