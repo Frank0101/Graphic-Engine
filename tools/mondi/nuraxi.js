@@ -265,23 +265,32 @@ const order = (A) =>
         [1, 1],
         [1, 0],
       ];
+// A stone flush with the wall, its bottom low and its top high, each from
+// the start of the stone to its end: stitched from one end to the other,
+// whatever the waves of its edges. A tells which side faces outwards.
+function flatStone(at, low, high, A, tone) {
+  const place = (chain) => {
+    const [a, b] = [chain[0][0], chain.at(-1)[0]];
+    return chain.map(([u]) => (u - a) / (b - a || 1));
+  };
+  const [pl, ph] = [place(low), place(high)],
+    [l, h] = [low, high].map((chain) => chain.map(([u, y]) => at(u, y))),
+    face = (p, q, r) => (A ? tri(tone, p, q, r) : tri(tone, p, r, q));
+  let i = 0,
+    j = 0;
+  while (i + 1 < l.length || j + 1 < h.length)
+    if (j + 1 >= h.length || (i + 1 < l.length && pl[i + 1] <= ph[j + 1]))
+      face(l[i], l[++i], h[j]);
+    else face(l[i], h[j + 1], h[j++]);
+}
 // A rough stone. ring holds the points of its edge in (u, y), corners the
 // places of its four corners there; the points between are corners of the
 // stones around it. Its face, set in from the corners and now and then
 // broken at one, rises to a boss on the bigger stones; bevels run down to
 // the edge. Facets and bevels are shaded by their place around it, lighter
-// on top. flat leaves it flush with the wall.
-function stone(at, ring, corners, A, tone, { depth, tilt = 0, flat = false }) {
+// on top.
+function stone(at, ring, corners, A, tone, { depth, tilt = 0 }) {
   const base = ring.map(([u, y]) => at(u, y));
-  // Flush stones nobody sees are fanned from a corner: fewer planes.
-  if (flat === "hidden") return poly(tone, ...base);
-  if (flat) {
-    const m = [0, 1, 2].map(
-      (k) => base.reduce((s, p) => s + p[k], 0) / base.length,
-    );
-    base.forEach((p, k) => tri(tone, m, p, base[(k + 1) % base.length]));
-    return;
-  }
   const places = order(A),
     corner = (i, j) =>
       ring[corners[places.findIndex(([a, b]) => a === i && b === j)]],
@@ -423,9 +432,7 @@ function masonry({
             kind === "dark"
               ? { tone: 0x0d1214, flat: true }
               : look((cuts[k][0] + cuts[k + 1][1]) / 2, ym),
-          tone = seen.tone,
-          // Openings stay closed round their edges; flush stones are hidden.
-          flat = seen.flat && kind !== "dark" ? "hidden" : seen.flat;
+          { tone, flat } = seen;
         let k1 = k + 1;
         if (flat && kind === "stones")
           while (
@@ -480,13 +487,23 @@ function masonry({
                 .filter((t) => t > j.t0 + 1e-9 && t < j.t1 - 1e-9)
                 .sort((p, q) => p - q)
                 .map(j.at);
+          const low = bottom ?? along(c, sb[0], eb[0]),
+            high = top ?? along(c + 1, et[0], st[0]);
+          if (flat)
+            return flatStone(
+              at,
+              [sb, ...low, eb],
+              [st, ...[...high].reverse(), et],
+              A,
+              shade,
+            );
           const parts = [
             [sb],
-            bottom ?? along(c, sb[0], eb[0]),
+            low,
             [eb],
             up(pr),
             [et],
-            top ?? along(c + 1, et[0], st[0]),
+            high,
             [st],
             up(pl).reverse(),
           ];
@@ -497,7 +514,7 @@ function masonry({
             ring = [ring[0], ...ring.slice(1).reverse()];
             corners = [0, n - corners[3], n - corners[2], n - corners[1]];
           }
-          stone(at, ring, corners, A, shade, { ...opts, flat });
+          stone(at, ring, corners, A, shade, opts);
         };
         if (!wedge) {
           piece(
