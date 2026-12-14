@@ -23,7 +23,17 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas |
 | Z-buffer            | Assente                                                                  | Assente                                                                       |
 
-## Demo · Neravia
+## Mondi
+
+Il selettore in alto apre il mondo scelto alla sua posizione iniziale. Ogni mondo ha un link diretto, ad esempio [Neravia](https://frank0101.github.io/Graphic-Engine/?world=neravia).
+
+Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi una voce al [catalogo](docs/src/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito.
+
+### Vespro
+
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/models/VESPRO.TXT) · 10.945 vertici e 9.985 triangoli.
+
+### Neravia
 
 [NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.479 vertici e 24.295 triangoli**. La suddivisione BSP genera 43.740 triangoli prima del culling e del clipping.
 

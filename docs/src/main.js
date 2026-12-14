@@ -1,3 +1,4 @@
+import { selectWorld } from "./worlds.js";
 import { phoneControls } from "./touch.js";
 import { RotateLight } from "./light.js";
 import { Engine, Depth } from "./engine.js";
@@ -58,12 +59,16 @@ function updateWalk(now) {
 }
 
 async function start() {
+  $("world").onfocus = () => held.clear();
+  const selected = selectWorld($("world"));
+  document.title = selected.name + " · " + selected.subtitle;
+  $("subtitle").textContent = selected.subtitle;
   const response = await fetch(
-    new URL("../models/NERAVIA.TXT", import.meta.url),
+    new URL("../models/" + selected.file, import.meta.url),
   );
-  if (!response.ok) throw Error("NERAVIA.TXT · HTTP " + response.status);
+  if (!response.ok) throw Error(selected.file + " · HTTP " + response.status);
   const city = await response.text();
-  walk = { x: 0, y: 0.4, z: 35, yaw: 0, pitch: 0.2, time: 0 };
+  walk = { ...selected.spawn, time: 0 };
   future = createFuture(cv, surface, statusGL, () => engine?.repaint());
   engine = Engine(
     city
@@ -139,6 +144,10 @@ function action(code, repeat = false) {
   }
 }
 window.onkeydown = (e) => {
+  if (e.target === $("world")) {
+    if (e.key === "Escape") e.target.blur();
+    return;
+  }
   if (!walk?.tree || e.ctrlKey || e.altKey || e.metaKey) return;
   if (modes[e.code] || ["KeyV", "KeyU", "KeyO", "Escape"].includes(e.code)) {
     action(e.code, e.repeat);

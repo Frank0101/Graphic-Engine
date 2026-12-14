@@ -28,9 +28,16 @@ header,
 footer {
   justify-content: space-between;
 }
-h1 {
+#world {
+  background: #0e0e19;
+  border: 1px solid #484459;
+  border-radius: 7px;
+  padding: 4px 6px;
+  max-width: 100%;
+  text-transform: uppercase;
+  cursor: pointer;
   font:
-    normal 27px Georgia,
+    normal 24px Georgia,
     serif;
   letter-spacing: 0.19em;
   margin: 0;
@@ -120,8 +127,9 @@ header div {
   gap: 8px;
   font-size: 12px;
 }
-.phone h1 {
-  font-size: 21px;
+.phone #world {
+  min-height: 44px;
+  font-size: 17px;
 }
 .phone #touch {
   display: grid;
@@ -209,7 +217,17 @@ header div {
     max-width: none;
     padding: 4px;
   }
-  .phone header,
+  .phone header {
+    position: absolute;
+    right: 6px;
+    top: 4px;
+    z-index: 1;
+  }
+  .phone #world {
+    font-size: 13px;
+    max-width: 135px;
+  }
+  .phone #subtitle,
   .phone footer {
     display: none;
   }
