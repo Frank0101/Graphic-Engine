@@ -23,8 +23,6 @@ const { poly, disk, doubleSided, save } = model;
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
 const tri = (col, a, b, c) => poly(col, a, b, c);
-// Quad from the corners a, b at the bottom and c, d at the top, fanned from a.
-const quad = (col, a, b, c, d) => poly(col, a, b, d, c);
 // Painted light. A material has four tones, from the front around to the
 // left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
 const toneOf = (material, k, n) =>
@@ -74,6 +72,36 @@ function toward(T, points) {
   return n.reduce((s, m, k) => s + m * (T[k] - a[k]), 0) < 0
     ? points
     : [...points].reverse();
+}
+// A convex polygon, with points along its straight edges if need be, turned
+// to show to an eye at T and fanned from its middle.
+function cap(tone, T, points) {
+  const n = [0, 0, 0];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  });
+  const ring =
+      n.reduce((s, m, k) => s + m * (T[k] - points[0][k]), 0) < 0
+        ? points
+        : [...points].reverse(),
+    m = [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / ring.length);
+  ring.forEach((p, i) => tri(tone, m, p, ring[(i + 1) % ring.length]));
+}
+// A strip round an axis between two closed rings of points [angle, point],
+// each sorted from its lowest angle, stitched round by angle and turned to
+// show to an eye at T.
+function band(tone, T, low, high) {
+  const close = (ring) => [...ring, [ring[0][0] + 360, ring[0][1]]],
+    [l, h] = [close(low), close(high)];
+  let i = 0,
+    j = 0;
+  while (i + 1 < l.length || j + 1 < h.length)
+    if (j + 1 >= h.length || (i + 1 < l.length && l[i + 1][0] <= h[j + 1][0]))
+      poly(tone(l[i][0]), ...toward(T, [l[i][1], l[++i][1], h[j][1]]));
+    else poly(tone(h[j][0]), ...toward(T, [l[i][1], h[j + 1][1], h[j++][1]]));
 }
 
 // ── Colours ─────────────────────────────────────────────────────────
@@ -544,6 +572,36 @@ function rubble({
       draw(polygon, look(c[0] / metre, c[1] / k).tone, false);
     else draw(polygon, fill, true);
   }
+  // The points along the edges of the face, as [u, y], for whatever closes
+  // the face there: bottom and top from the lowest u, start and end from
+  // the bottom.
+  const rings = all.map(sealed),
+    chain = (on, along) => {
+      const found = new Map();
+      for (const ring of rings)
+        for (const [X, Y] of ring)
+          if (on(X, Y)) {
+            const x = P ? ((((X - xa) % P) + P) % P) + xa : X;
+            found.set(`${x.toFixed(5)} ${Y.toFixed(5)}`, [x / metre, Y / k]);
+          }
+      return [...found.values()].sort((p, q) => p[along] - q[along]);
+    };
+  const within = (v, a, b) => v > a - 1e-6 && v < b + 1e-6;
+  return {
+    // The edges of the openings: their sides from the bottom, their top
+    // from the lowest u.
+    openings: rects
+      .filter(({ fill }) => fill === null)
+      .map(({ x0, x1, y0: h0, y1: h1 }) => ({
+        start: chain((X, Y) => Math.abs(X - x0) < 1e-6 && within(Y, h0, h1), 1),
+        end: chain((X, Y) => Math.abs(X - x1) < 1e-6 && within(Y, h0, h1), 1),
+        top: chain((X, Y) => Math.abs(Y - h1) < 1e-6 && within(X, x0, x1), 0),
+      })),
+    bottom: chain((X, Y) => Math.abs(Y - ya) < 1e-6, 0),
+    top: chain((X, Y) => Math.abs(Y - yb) < 1e-6, 0),
+    start: P ? [] : chain((X) => Math.abs(X - xa) < 1e-6, 1),
+    end: P ? [] : chain((X) => Math.abs(X - xb) < 1e-6, 1),
+  };
 }
 
 // The bastion round a courtyard: corner towers at x = ±27, z = 89 and 137,
@@ -607,7 +665,7 @@ function tower({ x, z, r0, top, n, door }) {
           ],
         ]
       : [];
-  rubble({
+  const edges = rubble({
     name: `tower ${x} ${z}`,
     at,
     u0: 0,
@@ -625,58 +683,75 @@ function tower({ x, z, r0, top, n, door }) {
     depth: [0.08, 0.4],
     tilt: (y) => (0.35 * 1.7 * r0 * ((y + 6) / (top + 6)) ** 0.7) / (top + 6),
   });
-  // Crown: corbels, a walkway 2 m wide and a parapet.
+  // Crown: a slab standing out 2 m on corbels, a parapet round it and the
+  // terrace inside, one closed solid with the stones under it.
   chance(`tower ${x} ${z} crown`);
-  const rt = R(top);
-  const rim = (a, y, r) => [
-    x + r * Math.cos(a * deg),
-    y,
-    z + r * Math.sin(a * deg),
-  ];
-  for (let k = 0; k < n; k++) {
-    const a0 = (180 / n) * (2 * k + 1),
-      a1 = a0 + 360 / n,
-      am = (a0 + a1) / 2,
-      w = (0.54 * 180) / n;
-    quad(
-      lit(roll(0x0f1e20, 21), light(am)),
-      rim(a0, top, rt),
-      rim(a1, top, rt),
-      rim(a0, top, rt + 2),
-      rim(a1, top, rt + 2),
-    );
-    quad(
-      lit(roll(0x566567, 21), light(am)),
-      rim(a0, top, rt + 2),
-      rim(a1, top, rt + 2),
-      rim(a0, top + 0.85, rt + 2),
-      rim(a1, top + 0.85, rt + 2),
-    );
-    quad(
-      lit(roll(0x303f41, 23), light(am)),
-      rim(a0, top + 0.85, rt + 2),
-      rim(a1, top + 0.85, rt + 2),
-      rim(a0, top + 2, rt + 1.85),
-      rim(a1, top + 2, rt + 1.85),
-    );
-    quad(
-      lit(roll(0x6e7d7f, 21), light(am)),
-      rim(a0, top + 2, rt + 1.85),
-      rim(a1, top + 2, rt + 1.85),
-      rim(a0, top + 2, rt + 1),
-      rim(a1, top + 2, rt + 1),
-    );
-    const c0 = rim(am - w, top - 1.55, rt + 0.24),
-      c1 = rim(am + w, top - 1.55, rt + 0.24),
-      d0 = rim(am - w, top, rt + 1.94),
-      d1 = rim(am + w, top, rt + 1.94);
-    poly(0x354446, c0, c1, d1, d0);
-    doubleSided(() => {
+  const rt = R(top),
+    rim = (a, y, r) => [
+      x + r * Math.cos(a * deg),
+      y,
+      z + r * Math.sin(a * deg),
+    ],
+    angles = Array.from({ length: n }, (_, k) => (180 / n) * (2 * k + 1)),
+    ring = (y, r) => angles.map((a) => [a, rim(a, y, r)]),
+    // The profile from the foot of the slab round to the terrace.
+    profile = [
+      [top, rt + 2],
+      [top + 0.85, rt + 2],
+      [top + 2, rt + 1.85],
+      [top + 2, rt + 1],
+      [top + 0.3, rt + 1],
+    ],
+    tones = [0x566567, 0x303f41, 0x6e7d7f, 0x3a4948],
+    shade = (base, range) => (a) => lit(roll(base, range), light(a));
+  band(
+    shade(0x1a2526, 14),
+    [x, top - 10, z],
+    edges.top.map(([a]) => [a, at(a, top)]),
+    ring(...profile[0]),
+  );
+  // Walking the profile the solid lies on the left: each face looks to
+  // the right of the way, seen from half a metre out.
+  profile.slice(1).forEach(([y, r], k) => {
+    const [y0, r0] = profile[k],
+      len = Math.hypot(y - y0, r - r0),
+      [ey, er] = [
+        (y + y0) / 2 - (0.5 * (r - r0)) / len,
+        (r + r0) / 2 + (0.5 * (y - y0)) / len,
+      ];
+    angles.forEach((a0) => {
+      const a1 = a0 + 360 / n,
+        am = a0 + 180 / n;
+      poly(
+        shade(tones[k], 21)(am),
+        ...toward(rim(am, ey, er), [
+          rim(a0, y0, r0),
+          rim(a1, y0, r0),
+          rim(a1, y, r),
+          rim(a0, y, r),
+        ]),
+      );
+    });
+  });
+  cap(
+    lit(0x1f2d2f, 0),
+    [x, top + 30, z],
+    angles.map((a) => rim(a, top + 0.3, rt + 1)),
+  );
+  // Corbels under the slab, thin enough to be drawn both ways.
+  doubleSided(() =>
+    angles.forEach((a0) => {
+      const am = a0 + 180 / n,
+        w = (0.54 * 180) / n,
+        c0 = rim(am - w, top - 1.55, rt + 0.24),
+        c1 = rim(am + w, top - 1.55, rt + 0.24),
+        d0 = rim(am - w, top, rt + 1.94),
+        d1 = rim(am + w, top, rt + 1.94);
+      poly(0x354446, c0, c1, d1, d0);
       tri(0x293639, c0, d0, rim(am - w, top, rt - 0.1));
       tri(0x293639, c1, d1, rim(am + w, top, rt - 0.1));
-      tri(0x202427, rim(a0, top, rt), rim(a1, top, rt), [x, top, z]);
-    });
-  }
+    }),
+  );
 }
 
 // The main tower, its walls 3.6 m thick round a chamber roofed by a
@@ -821,10 +896,10 @@ for (const [x, z] of corners)
       }
   });
 }
-// Two tunnels of slabs, as wide and high as the gate: one through the front
-// wall into the courtyard, one through the wall of the main tower into the
-// chamber. Each runs a little into the stones round it, and where they meet
-// they hide each other.
+// A tunnel of slabs as wide and high as the gate, through the wall of the
+// main tower into the chamber: closed itself, it runs a little into the
+// stones round the door, outside and in, and where they meet they hide
+// each other.
 function tunnel(z0, z1) {
   const w = entrance.half,
     W = w + 0.5,
@@ -875,7 +950,6 @@ function tunnel(z0, z1) {
   }
 }
 chance("tunnels");
-tunnel(84.9, 92.8);
 {
   const { z, lintel } = keep,
     w = entrance.half,
@@ -924,7 +998,7 @@ function wall({
         py < ttop &&
         Math.hypot(px - tx, pz - tz) < towerRadius(r0, ttop)(py) - 0.3,
     );
-  rubble({
+  const edges = rubble({
     name: `wall ${along} ${fixed}`,
     at,
     u0,
@@ -940,10 +1014,52 @@ function wall({
     // of u0 and u1.
     A: (along === "x" ? -1 : 1) * outward > 0,
   });
+  return { edges, at };
+}
+// A curtain wall between its two faces, closed by its top and by its ends
+// inside the towers, all through the corners of the stones on their edges.
+function curtain(tone, outer, inner) {
+  const place = (at, sides) =>
+      Object.fromEntries(
+        Object.entries(sides).map(([side, list]) => [
+          side,
+          list.map(([u, y]) => at(u, y)),
+        ]),
+      ),
+    [o, i] = [outer, inner].map(({ edges: { openings, ...sides }, at }) => ({
+      ...place(at, sides),
+      openings: openings.map((hole) => place(at, hole)),
+    })),
+    [first, last] = [outer.edges.top[0], outer.edges.top.at(-1)],
+    y = (first[1] - 6) / 2,
+    across = (a, b) => [...a, ...[...b].reverse()];
+  cap(tone, outer.at((first[0] + last[0]) / 2, 40, -5), across(o.top, i.top));
+  cap(0x283838, outer.at(first[0] - 20, y), across(o.start, i.start));
+  cap(0x283838, outer.at(last[0] + 20, y), across(o.end, i.end));
+  // The sides and the top of every opening, through the wall, seen from
+  // its middle.
+  o.openings.forEach((hole, k) => {
+    const other = i.openings[k],
+      middle = [0, 2].map(
+        (c) =>
+          (hole.top[0][c] +
+            hole.top.at(-1)[c] +
+            other.top[0][c] +
+            other.top.at(-1)[c]) /
+          4,
+      );
+    for (const side of ["start", "end"])
+      cap(
+        0x2c3433,
+        [middle[0], -2, middle[1]],
+        across(hole[side], other[side]),
+      );
+    cap(0x222a2a, [middle[0], -10, middle[1]], across(hole.top, other.top));
+  });
 }
 // Front wall round the gate, with three arrow slits on each side.
 const gate = [-3, 3, -6.1, 1.938, null];
-wall({
+const frontOut = wall({
   along: "x",
   fixed: 85,
   outward: -1,
@@ -961,7 +1077,7 @@ wall({
     ]),
   ],
 });
-wall({
+const frontIn = wall({
   along: "x",
   fixed: 92.6,
   outward: 1,
@@ -971,13 +1087,7 @@ wall({
   holes: [gate],
   tone: 0x283838,
 });
-quad(
-  0x47575a,
-  [-27, 11.464, 85],
-  [27, 11.464, 85],
-  [-27, 11.464, 92.6],
-  [27, 11.464, 92.6],
-);
+curtain(0x47575a, frontOut, frontIn);
 poly(
   0x29393c,
   [-5, 1.938, 82.8],
@@ -1004,66 +1114,59 @@ for (const [x0, x1, y0, y1, z0, z1] of [
     rough(tones[i], b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]);
   rough(tones[3], t[1], t[2], t[3], t[0]);
 }
-poly(
-  0xc4d6da,
-  [-0.16, 2.274, 82.76],
-  [0.16, 2.274, 82.76],
-  [0.16, 2.946, 82.76],
-  [-0.16, 2.946, 82.76],
+// The lamp, a flat plate: drawn both ways.
+doubleSided(() =>
+  poly(
+    0xc4d6da,
+    [-0.16, 2.274, 82.76],
+    [0.16, 2.274, 82.76],
+    [0.16, 2.946, 82.76],
+    [-0.16, 2.946, 82.76],
+  ),
 );
 // Side and back walls, their outer faces battered.
-for (const s of [-1, 1]) {
+for (const s of [-1, 1])
+  curtain(
+    0x4f5f62,
+    wall({
+      along: "z",
+      fixed: s * 34,
+      outward: s,
+      lean: 0.26,
+      u0: 89,
+      u1: 137,
+      top: 10.8,
+    }),
+    wall({
+      along: "z",
+      fixed: s * 24,
+      outward: -s,
+      u0: 89,
+      u1: 137,
+      top: 10.8,
+      tone: 0x283838,
+    }),
+  );
+curtain(
+  0x4f5f62,
   wall({
-    along: "z",
-    fixed: s * 34,
-    outward: s,
+    along: "x",
+    fixed: 148,
+    outward: 1,
     lean: 0.26,
-    u0: 89,
-    u1: 137,
+    u0: -27,
+    u1: 27,
     top: 10.8,
-  });
+  }),
   wall({
-    along: "z",
-    fixed: s * 24,
-    outward: -s,
-    u0: 89,
-    u1: 137,
+    along: "x",
+    fixed: 138,
+    outward: -1,
+    u0: -27,
+    u1: 27,
     top: 10.8,
     tone: 0x283838,
-  });
-  const o = s * (34 - 0.26 * 16.8),
-    top = [
-      [o, 10.8, 89],
-      [s * 24, 10.8, 89],
-      [s * 24, 10.8, 137],
-      [o, 10.8, 137],
-    ];
-  poly(0x4f5f62, top[0], ...(s < 0 ? top.slice(1) : top.slice(1).reverse()));
-}
-wall({
-  along: "x",
-  fixed: 148,
-  outward: 1,
-  lean: 0.26,
-  u0: -27,
-  u1: 27,
-  top: 10.8,
-});
-wall({
-  along: "x",
-  fixed: 138,
-  outward: -1,
-  u0: -27,
-  u1: 27,
-  top: 10.8,
-  tone: 0x283838,
-});
-poly(
-  0x4f5f62,
-  [-27, 10.8, 148 - 0.26 * 16.8],
-  [-27, 10.8, 138],
-  [27, 10.8, 138],
-  [27, 10.8, 148 - 0.26 * 16.8],
+  }),
 );
 
 // ── Braziers along the path and at the gate ─────────────────────────
@@ -1097,6 +1200,8 @@ for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
   square.forEach((p, i) =>
     tri(flames[colour], p, square[(i + 1) % 4], [x, tip, z]),
   );
+  // Its foot, inside the brazier, closes it.
+  cap(flames[colour], [x, base - 10, z], square);
 }
 doubleSided(() => {
   for (const [x, y, z0] of scintille) {
