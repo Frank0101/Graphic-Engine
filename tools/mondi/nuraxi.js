@@ -2,14 +2,19 @@
 // Y up, the ground at y = -6. Rebuilt from NURAXI.TXT: the original script,
 // written in Python, is lost. Its triangles are drawn one by one, as it did.
 import { createModel } from "../modello.js";
-import { deg } from "./forme.js";
+import { createShapes, deg, ring as regular } from "./forme.js";
 import {
   montagne,
   stelle,
   suolo,
   sentiero,
   capanne,
-  recinti,
+  rovine,
+  menhir as cromlech,
+  pietreFitte,
+  fiamme,
+  scintille,
+  erba,
 } from "./dati/nuraxi.js";
 
 const model = createModel({ decimals: 3 });
@@ -445,29 +450,6 @@ function brazier(x, z, y) {
     around(x, z, 1.2, y + 1, 7, -90),
     [0x352a33],
   );
-  for (let k = 0; k < 5; k++) {
-    const u = x + between(-0.45, 0.45),
-      v = z + between(-0.45, 0.45),
-      col = flames[Math.floor(random() * 3)];
-    const base = around(u, v, 0.51, y + 0.9, 4, 45);
-    base.forEach((p, i) =>
-      tri(col, p, base[(i + 1) % 4], [u, y + 0.9 + between(1.5, 3), v]),
-    );
-  }
-  doubleSided(() => {
-    for (let k = 0; k < 9; k++) {
-      const u = x + between(-1.2, 1.2),
-        v = z + between(-1.2, 1.2),
-        w = y + between(3, 7);
-      quad(
-        0xffaf3d,
-        [u - 0.04, w, v],
-        [u + 0.04, w, v],
-        [u - 0.04, w + 0.17, v],
-        [u + 0.04, w + 0.17, v],
-      );
-    }
-  });
 }
 for (const [x, z] of [
   [-5.8, 83],
@@ -475,6 +457,27 @@ for (const [x, z] of [
   [0, 111],
 ])
   brazier(x, z, -6);
+// Flames on the braziers, and sparks above them.
+for (const [x, z, base, tip, colour, lean, shift = 0] of fiamme) {
+  const square = around(x + shift, z, 0.5105, base, 4, 225).map(([u, y, v]) => [
+    u + (v < z ? lean / 2 : -lean / 2),
+    y,
+    v,
+  ]);
+  square.forEach((p, i) =>
+    tri(flames[colour], p, square[(i + 1) % 4], [x, tip, z]),
+  );
+}
+doubleSided(() => {
+  for (const [x, y, z] of scintille)
+    poly(
+      0xffaf3d,
+      [x, y, z],
+      [x + 0.08, y, z],
+      [x + 0.08, y + 0.17, z],
+      [x, y + 0.17, z],
+    );
+});
 for (const [x, z] of [
   [-10.95, 27],
   [-12.4, 53],
@@ -488,29 +491,16 @@ for (const [x, z] of [
 }
 
 // ── Standing stones ─────────────────────────────────────────────────
-function menhir(x, z, top) {
-  frustum(
-    around(x, z, 1.7, -6, 5, -90, 0.08),
-    around(x, z, 1.1, top, 5, -90, 0.12),
-    rock,
-  );
-}
-for (const s of [-1, 1])
-  for (let k = 0; k < 16; k++) {
-    const a = (90 - 22.5 * k) * deg;
-    menhir(
-      s * 36 + 9 * Math.cos(a),
-      -12.84 + 9 * Math.sin(a),
-      between(-3, -0.2),
-    );
-  }
-for (const [x, z, top] of [
-  [-30.87, 15.19, 10.23],
-  [-30.67, 57.19, 8.95],
-  [33.3, 15.19, 8.31],
-  [30.4, 57.19, 5.21],
-])
-  menhir(x, z, top);
+// Two circles of sixteen stones, 9 m across, and four tall stones.
+const { solid } = createShapes(model);
+cromlech.forEach((top, k) => {
+  const a = (90 - 22.5 * (k % 16)) * deg,
+    x = (k < 16 ? -36 : 36) + 9 * Math.cos(a),
+    z = -13 + 9 * Math.sin(a);
+  solid(regular(x, z, 1.7, -6, 5), regular(x, z, 1.105, top, 5), rock);
+});
+for (const [x, z, top] of pietreFitte)
+  solid(regular(x, z, 2, -6, 5), regular(x, z, 0.7, top, 5), rock);
 
 // ── Huts ────────────────────────────────────────────────────────────
 // Round stone hut of ten sides in five courses, the door in one side, a
@@ -611,71 +601,56 @@ function hut(x, z, r, top, a0, door) {
 for (const [x, z, r, top, a0, door] of capanne) hut(x, z, r, top, a0, door);
 
 // ── Ruined huts ─────────────────────────────────────────────────────
-// A ring of wall 1.25 m thick broken down to a ragged top, open at the door.
-for (const [x, z, r, n, low, high] of recinti) {
-  const step = 360 / (n + 1),
-    a0 = between(0, 360);
-  const p = (k, rr, y) => {
-    const a = (a0 + k * step) * deg;
-    return [x + rr * Math.cos(a), y, z + rr * Math.sin(a)];
+// A closed ring of wall broken down to a ragged top, its blocks meeting at
+// a seam with two ends.
+for (const [x, z, outer, inner, a0, tops, shades] of rovine) {
+  const n = shades.length;
+  const p = (k, r, y) => {
+    const a = (a0 + (360 * k) / n) * deg;
+    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   };
-  const tops = Array.from({ length: n + 1 }, () => between(low, high));
-  const R = r + 0.625,
-    I = r - 0.625;
-  for (let k = 0; k < n; k++) {
-    const tone = shade(0x3c2825, Math.floor(random() * 56)),
-      y0 = tops[k],
-      y1 = tops[k + 1];
-    quad(tone, p(k, R, -6), p(k + 1, R, -6), p(k, R, y0), p(k + 1, R, y1));
-    quad(
-      lit(tone, -17),
-      p(k + 1, I, -6),
-      p(k, I, -6),
-      p(k + 1, I, y1),
-      p(k, I, y0),
-    );
-    quad(
-      lit(tone, 24),
-      p(k, R, y0),
-      p(k + 1, R, y1),
-      p(k, I, y0),
-      p(k + 1, I, y1),
-    );
-    if (k === 0)
-      quad(lit(tone, -9), p(k, I, -6), p(k, R, -6), p(k, I, y0), p(k, R, y0));
-    if (k === n - 1)
-      quad(
-        lit(tone, -9),
-        p(k + 1, R, -6),
-        p(k + 1, I, -6),
-        p(k + 1, R, y1),
-        p(k + 1, I, y1),
-      );
-  }
+  shades.forEach((d, k) => {
+    const tone = shade(0x3c2825, d),
+      [o0, o1, i0, i1] = [
+        p(k, outer, -6),
+        p(k + 1, outer, -6),
+        p(k, inner, -6),
+        p(k + 1, inner, -6),
+      ],
+      [O0, O1, I0, I1] = [
+        p(k, outer, tops[k]),
+        p(k + 1, outer, tops[k + 1]),
+        p(k, inner, tops[k]),
+        p(k + 1, inner, tops[k + 1]),
+      ];
+    tri(tone, o0, o1, O1);
+    tri(tone, O1, O0, o0);
+    tri(shade(tone, -17), i1, i0, I0);
+    tri(shade(tone, -17), I0, I1, i1);
+    tri(shade(tone, 24), O0, O1, I1);
+    tri(shade(tone, 24), I1, I0, O0);
+    if (k === 0) {
+      tri(shade(tone, -9), o0, O0, I0);
+      tri(shade(tone, -9), I0, i0, o0);
+    }
+    if (k === n - 1) {
+      tri(shade(tone, -9), o1, i1, I1);
+      tri(shade(tone, -9), I1, O1, o1);
+    }
+  });
 }
 
 // ── Dry grass ───────────────────────────────────────────────────────
+// Tufts of two blades on a shared base.
 const straw = [0xdf9e43, 0xbc7837, 0x926031, 0x775337];
 doubleSided(() => {
-  for (let k = 0; k < 601; k++) {
-    const x = between(-86, 86),
-      z = between(-34, 164);
-    if (Math.abs(x) < 9 || (Math.abs(x) < 36 && z > 72 && z < 140)) continue;
-    const w = between(0.2, 0.6),
-      a = straw[Math.floor(random() * 4)],
-      b = straw[Math.floor(random() * 4)];
-    tri(
-      a,
+  for (const [x, z, w, slant, ax, ay, az, bx, by, bz, a, b] of erba) {
+    const base = [
       [x, -6, z],
-      [x + w, -6, z],
-      [x + w * 0.9, -6 + between(0.4, 1), z + 0.3],
-    );
-    tri(
-      b,
-      [x, -6, z],
-      [x + w, -6, z],
-      [x + w * 0.8, -6 + between(0.8, 1.75), z + 0.2],
-    );
+      [x + w, -6, z + slant],
+    ];
+    tri(straw[a], ...base, [ax, ay, az]);
+    tri(straw[b], ...base, [bx, by, bz]);
   }
 });
 
