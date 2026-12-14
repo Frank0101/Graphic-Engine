@@ -31,6 +31,8 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 **V** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
 
+Su smartphone i comandi touch compaiono sotto la scena. Tieni premute le frecce a sinistra per muoverti e quelle a destra per guardarti intorno. Puoi usare entrambi i pollici insieme. **Corri** attiva o disattiva la corsa. Con **Luce** o **Sfumature**, **Ruota luce** assegna le frecce di destra alla luce. Toccalo di nuovo per tornare alla visuale.
+
 ### Illuminazione
 
 | Tasto    | Funzione                                                                            |

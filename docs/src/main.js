@@ -1,3 +1,4 @@
+import { phoneControls } from "./touch.js";
 import { RotateLight } from "./light.js";
 import { Engine, Depth } from "./engine.js";
 import { buildBSP } from "./bsp.js";
@@ -11,12 +12,14 @@ let engine,
   walk,
   paused = false;
 const held = new Set();
+let touch;
+const pressed = (code) => held.has(code) || !!touch?.has(code);
 function updateWalk(now) {
   const w = walk,
     s = engine.state(),
     dt = w.time ? Math.max(0, Math.min(0.06, (now - w.time) / 1000)) : 0;
   w.time = now;
-  const axis = (a, b) => Number(held.has(a)) - Number(held.has(b));
+  const axis = (a, b) => Number(pressed(a)) - Number(pressed(b));
   w.yaw += axis("ArrowRight", "ArrowLeft") * dt * 1.55;
   w.pitch = Math.max(
     -1.45,
@@ -29,7 +32,7 @@ function updateWalk(now) {
   const f = axis("KeyW", "KeyS"),
     r = axis("KeyD", "KeyA"),
     step =
-      (dt * (held.has("ShiftLeft") || held.has("ShiftRight") ? 15 : 7)) /
+      (dt * (pressed("ShiftLeft") || pressed("ShiftRight") ? 15 : 7)) /
       Math.max(1, Math.hypot(f, r));
   w.x += (c * r + t * f) * step;
   w.z += (c * f - t * r) * step;
@@ -75,6 +78,9 @@ async function start() {
 
   walk.world = world;
   walk.tree = buildBSP(world, s);
+  touch = phoneControls(action);
+  if (touch)
+    new MutationObserver(syncTouch).observe(statusGL, { childList: true });
   showLight();
   updateWalk(performance.now());
   requestAnimationFrame(frame);
@@ -90,16 +96,21 @@ function resetFPS() {
   $("fps").textContent = paused ? "0 FPS" : "— FPS";
 }
 document.addEventListener("visibilitychange", resetFPS);
+function syncTouch() {
+  touch?.sync(engine.light, paused, statusGL.textContent);
+}
 function pause() {
   paused = !paused;
   resetFPS();
   held.clear();
   walk.time = 0;
+  syncTouch();
   $("pause").textContent = paused ? "In pausa · Esc per riprendere" : "";
 }
 
 const modes = { KeyZ: "VSolid", KeyX: "VLight", KeyC: "VShade" };
 function showLight() {
+  syncTouch();
   const { mode, LPow } = engine.light;
   for (const name of Object.values(modes)) {
     const active = name === mode;
@@ -108,32 +119,29 @@ function showLight() {
   }
   $("light").textContent = mode === "VSolid" ? "" : " · " + LPow;
 }
-window.onkeydown = (e) => {
-  if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.code === "KeyV" && walk.tree) {
-    if (!e.repeat) {
+function action(code, repeat = false) {
+  if (code === "KeyV") {
+    if (!repeat) {
       future.toggleRenderer();
       resetFPS();
     }
-    return;
-  }
-  if (
-    !paused &&
-    engine &&
-    (modes[e.code] || e.code === "KeyO" || e.code === "KeyU")
-  ) {
+  } else if (code === "Escape") {
+    if (!repeat) pause();
+  } else if (!paused) {
     const light = engine.light;
-    if (modes[e.code]) light.mode = modes[e.code];
+    if (modes[code]) light.mode = modes[code];
     else if (light.mode !== "VSolid")
       light.LPow = Math.max(
         0,
-        Math.min(200, light.LPow + (e.code === "KeyO" ? 5 : -5)),
+        Math.min(200, light.LPow + (code === "KeyO" ? 5 : -5)),
       );
     showLight();
-    return;
   }
-  if (e.key === "Escape") {
-    if (!e.repeat) pause();
+}
+window.onkeydown = (e) => {
+  if (!walk?.tree || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (modes[e.code] || ["KeyV", "KeyU", "KeyO", "Escape"].includes(e.code)) {
+    action(e.code, e.repeat);
     return;
   }
   if (

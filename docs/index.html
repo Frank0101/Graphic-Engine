@@ -21,6 +21,44 @@
         <canvas id="cv" aria-label="Neravia in prima persona"></canvas>
         <span id="fps">— FPS</span>
       </div>
+      <section id="touch" aria-label="Comandi touch">
+        <div class="pads">
+          <div>
+            <strong>Muoviti</strong>
+            <div
+              class="pad"
+              id="move"
+              role="group"
+              aria-label="Movimento"
+            ></div>
+          </div>
+          <div>
+            <strong id="lookTitle">Guarda</strong>
+            <div
+              class="pad"
+              id="look"
+              role="group"
+              aria-labelledby="lookTitle"
+            ></div>
+          </div>
+        </div>
+        <div class="row">
+          <button id="run" aria-pressed="false">Corri</button>
+          <button id="stop" data-code="Escape">Pausa</button>
+          <button id="renderer" data-code="KeyV">WebGL</button>
+        </div>
+        <div class="row">
+          <button data-mode="VSolid" data-code="KeyZ">Colori piatti</button>
+          <button data-mode="VLight" data-code="KeyX">Luce</button>
+          <button data-mode="VShade" data-code="KeyC">Sfumature</button>
+        </div>
+        <div class="row" id="lighting" hidden>
+          <button id="aim" aria-pressed="false">Ruota luce</button>
+          <button data-code="KeyU" aria-label="Riduci intensità">−</button>
+          <output id="power"></output>
+          <button data-code="KeyO" aria-label="Aumenta intensità">+</button>
+        </div>
+      </section>
       <footer>
         <p>
           <b>WASD</b>
