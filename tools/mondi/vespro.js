@@ -40,15 +40,23 @@ const rect = (x0, x1, z0, z1, y) => [
 ];
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
-function solid(bottom, top, material, lid = true) {
+function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
   const n = bottom.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     poly(toneOf(material, i, n), bottom[i], bottom[j], top[j], top[i]);
   }
   if (lid) poly(lidOf(material), ...top.slice(1), top[0]);
-  if (bottom[0][1] > -6) poly(toneOf(material, 0, n), ...bottom.toReversed());
+  if (base) poly(toneOf(material, 0, n), ...bottom.toReversed());
 }
+// One solid through rings stacked from the ground up, the walls between
+// each pair of their own material, closed on top.
+const stack = (rings, materials) =>
+  rings
+    .slice(1)
+    .forEach((top, k) =>
+      solid(rings[k], top, materials[k], k === rings.length - 2, false),
+    );
 const prism = (x, z, n, r0, r1, y0, y1, material, lid) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid);
 const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
@@ -260,7 +268,22 @@ function house(x0, z0, h, side, details) {
     z1 = z0 + 11,
     x = x0 + 5,
     top = h + 8;
-  box(x0, x1, z0, z1, -6, h, stone);
+  // Two bands step out of the walls, at the first floor and at the top.
+  const inner = (y) => rect(x0, x1, z0, z1, y),
+    outer = (y) => rect(x0 - 0.3, x1 + 0.3, z0 - 0.25, z1 + 0.25, y);
+  stack(
+    [
+      inner(-6),
+      inner(0),
+      outer(0),
+      outer(0.5),
+      inner(0.5),
+      inner(h),
+      outer(h),
+      outer(h + 0.5),
+    ],
+    [stone, trim, trim, trim, stone, trim, trim],
+  );
   // Gables and roof are thin, as the roofs of real houses.
   doubleSided(() => {
     poly(band, [x0, h, z0], [x1, h, z0], [x, top, z0]);
@@ -290,9 +313,7 @@ function house(x0, z0, h, side, details) {
     lancet(x + u, h - 5, z0 - 0.2, 1.14, 3.6, col);
   lancet(x, h + 0.6, z0 - 0.2, 1.5, 3.5, gold);
   for (const u of [x0 + 0.3, x1 - 0.3])
-    box(u - 0.275, u + 0.275, z0 - 0.45, z0 + 0.45, -6, h + 1, slate);
-  for (const y of [0, h])
-    box(x0 - 0.3, x1 + 0.3, z0 - 0.25, z1 + 0.25, y, y + 0.5, trim);
+    box(u - 0.275, u + 0.275, z0 - 0.45, z0, -6, h + 1, slate);
   const wall = side < 0 ? x1 + 0.08 : x0 - 0.08;
   for (const u of [-3, 0, 3]) {
     const a = [wall, 1, z0 + 5.5 + u - 0.54],

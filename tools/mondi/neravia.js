@@ -48,6 +48,14 @@ function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
 }
 const prism = (x, z, n, r0, r1, y0, y1, material, lid, base) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid, base);
+// One solid through rings stacked from the ground up, the walls between
+// each pair of their own material, closed on top.
+const stack = (rings, materials) =>
+  rings
+    .slice(1)
+    .forEach((top, k) =>
+      solid(rings[k], top, materials[k], k === rings.length - 2, false),
+    );
 const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
   solid(rect(x0, x1, z0, z1, y0), rect(x0, x1, z0, z1, y1), material, lid);
 // Its base is closed unless it stands on the ground or on walls going on
@@ -519,7 +527,16 @@ function house(x, z0, h, facade) {
     x1 = x + 5.5,
     z1 = z0 + 11,
     top = h + 7;
-  box(x0, x1, z0, z1, -6, h, facade);
+  // The cornice steps out of the top of the walls.
+  stack(
+    [
+      rect(x0, x1, z0, z1, -6),
+      rect(x0, x1, z0, z1, h - 0.6),
+      rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h - 0.6),
+      rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h),
+    ],
+    [facade, bronze, bronze],
+  );
   // Gables and roof are thin.
   doubleSided(() => {
     poly(facade[0], [x0, h, z0], [x1, h, z0], [x, top, z0]);
@@ -544,7 +561,7 @@ function house(x, z0, h, facade) {
       x + s * 5.15 - 0.325,
       x + s * 5.15 + 0.325,
       z0 - 0.3,
-      z0 + 0.3,
+      z0,
       -6,
       h,
       bronze,
@@ -565,7 +582,6 @@ function house(x, z0, h, facade) {
       });
     });
   }
-  box(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h - 0.6, h, bronze);
   arch(dark, x, -6, z0 - 0.11, 1.7, 5.8);
   window(x, h + 0.25, z0 - 0.15, 0.72, warm, 3.8);
   square(x + 2.97, z0 + 8.5, 0.75, h + 2, h + 7, masonry);

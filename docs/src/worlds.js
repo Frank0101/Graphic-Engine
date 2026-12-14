@@ -4,14 +4,14 @@ export const worlds = [
     id: "neravia",
     name: "Neravia",
     subtitle: "La città dell’eclissi",
-    file: "NERAVIA.TXT?v=5",
+    file: "NERAVIA.TXT?v=6",
     spawn: { x: 0, y: 0.4, z: 35, yaw: 0, pitch: 0.2 },
   },
   {
     id: "vespro",
     name: "Vespro",
     subtitle: "Il borgo dell’albero luminoso",
-    file: "VESPRO.TXT?v=7",
+    file: "VESPRO.TXT?v=8",
     spawn: { x: 0, y: 0.4, z: -60, yaw: 0, pitch: 0.17 },
   },
   {
