@@ -655,6 +655,8 @@ function tower({ x, z, r0, top, n, raised, door }) {
 const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 12, dome: 24 },
   entrance = { a: 270, half: 2.5 };
 entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 2.3)[1];
+// Below the top of the door, safe from rounding.
+const underDoor = (y) => y < entrance.top - 1e-6;
 // Seen from the passage and above the curtain walls, the stones stand out.
 tower({
   ...keep,
@@ -690,7 +692,6 @@ for (const s of [-1, 1]) {
 {
   const { x, z, inner, dome } = keep,
     centre = [x, -2, z],
-    door = Math.asin(entrance.half / inner) / deg,
     courses = stack([-6, entrance.top, dome], 1.5, 0.45),
     r = (y) => inner * Math.max(0, 1 - ((y + 6) / (dome + 6)) ** 2.3) ** 0.5;
   const at = (rr) => (a, y) => [
@@ -706,10 +707,11 @@ for (const s of [-1, 1]) {
       glow = Math.round(52 * (1 - (y0 + 6) / (dome + 6)) ** 1.6),
       w = ((y1 - y0) * between(1.4, 1.9)) / (Math.max(r0, 1) * deg),
       // Over the door a single lintel, round the opening below it.
-      lintel = Math.abs(y0 - entrance.top) < 1e-9,
-      gap = lintel ? Math.asin((entrance.half + 1.4) / r0) / deg : door,
-      a0 = y0 < entrance.top || lintel ? entrance.a + gap : between(0, 360),
-      e = (y0 < entrance.top || lintel ? entrance.a - gap : a0) + 360,
+      lintel = Math.abs(y0 - entrance.top) < 1e-6,
+      // The door keeps its width as the courses close in.
+      gap = Math.asin((entrance.half + (lintel ? 1.4 : 0)) / r0) / deg,
+      a0 = underDoor(y0) || lintel ? entrance.a + gap : between(0, 360),
+      e = (underDoor(y0) || lintel ? entrance.a - gap : a0) + 360,
       cuts = [
         ...joints(a0, e, w),
         ...(lintel ? [[e + 2 * gap, e + 2 * gap]] : []),
@@ -745,11 +747,20 @@ for (const s of [-1, 1]) {
         .map(([b]) => o0 + ((((b - o0) % 360) + 360) % 360))
         .filter((a) => a > o0 + 1e-6 && a < o1 - 1e-6)
         .sort((p, q) => p - q),
-      // A closed ring wraps round onto the joints of the next course.
+      // A closed ring wraps round onto the joints of the next course; round
+      // the door the ledge ends on the jambs of the course above.
       ring =
         o1 - o0 > 359.999 && inner.length
           ? [inner.at(-1) - 360, ...inner, inner[0] + 360]
-          : [o0, ...inner, o1];
+          : underDoor(next.y0)
+            ? [
+                next.cuts[0][0],
+                ...inner.filter(
+                  (a) => a > next.cuts[0][0] && a < next.cuts.at(-1)[0],
+                ),
+                next.cuts.at(-1)[0],
+              ]
+            : [o0, ...inner, o1];
     let i = 0,
       j = 0;
     const under = (a, b, q) =>
@@ -786,43 +797,52 @@ for (const s of [-1, 1]) {
       around(x, z, Math.max(0.35, r(courses.at(-1)[1])), dome, 9, 0),
     ),
   );
+  // The corridor: a box of slabs from just outside the tower to just
+  // inside the chamber, under the inner lintel; where it runs into the
+  // stones it covers the edges of the door.
   const R = towerRadius(keep.r0, keep.top),
     w = entrance.half,
-    // From 10 cm outside the tower, so that the jambs leave no crack.
-    out = (y) => z - Math.sqrt(R(y) ** 2 - w * w) - 0.1,
-    zi = z - Math.sqrt(inner ** 2 - w * w),
     y1 = entrance.top,
-    steps = 4;
+    zo = z - R(-6) - 0.3,
+    zl = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.3,
+    steps = 5,
+    slab = (zl - zo) / steps;
   chance("corridor");
+  // Under the inner lintel, as wide as it, a slab covers where its straight
+  // edge leaves the round of the ledges.
+  poly(
+    roll(0x222a2a, 14),
+    ...toward(centre, [
+      [-w - 1.5, y1 - 0.01, z - r(y1) - 0.2],
+      [w + 1.5, y1 - 0.01, z - r(y1) - 0.2],
+      [w + 1.5, y1 - 0.01, zl],
+      [-w - 1.5, y1 - 0.01, zl],
+    ]),
+  );
   for (let k = 0; k < steps; k++) {
-    const za = (y) => out(y) + ((zi - out(y)) * k) / steps,
-      zb = (y) => out(y) + ((zi - out(y)) * (k + 1)) / steps,
-      mid = [x, -2, (za(-6) + zb(-6)) / 2];
+    const za = zo + slab * k,
+      zb = za + slab,
+      mid = [x, -2, (za + zb) / 2];
     for (const s of [-1, 1])
       poly(
         roll(0x2c3433, 18),
         ...toward(mid, [
-          [s * w, -6, za(-6)],
-          [s * w, -6, zb(-6)],
-          [s * w, y1, zb(y1)],
-          [s * w, y1, za(y1)],
+          [s * w, -6, za],
+          [s * w, -6, zb],
+          [s * w, y1, zb],
+          [s * w, y1, za],
         ]),
       );
-  }
-  // The slabs overhead run on under the inner lintel, whose wide stone sits
-  // deeper in the round than the jambs.
-  const zl = z - r(y1) * Math.cos(Math.asin((w + 1.4) / r(y1))) + 0.02,
-    slab = (zl - out(y1)) / steps;
-  for (let k = 0; k < steps; k++)
     poly(
       roll(0x222a2a, 14),
-      ...toward(centre, [
-        [-w, y1, out(y1) + slab * k],
-        [w, y1, out(y1) + slab * k],
-        [w, y1, out(y1) + slab * (k + 1)],
-        [-w, y1, out(y1) + slab * (k + 1)],
+      ...toward(mid, [
+        [-w, y1, za],
+        [w, y1, za],
+        [w, y1, zb],
+        [-w, y1, zb],
       ]),
     );
+  }
 }
 
 // Curtain walls. A face lies along x or z with its outside towards outward;
