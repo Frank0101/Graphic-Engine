@@ -44,12 +44,11 @@ function updateWalk(now) {
     p.Y3D = Math.fround(y * u + d * v);
     p.Z3D = Math.fround(d * u - y * v - offset);
   }
-  const rx = axis("KeyI", "KeyK"),
-    ry = axis("KeyJ", "KeyL"),
-    rz = axis("KeyU", "KeyO");
-  if (engine.light.mode !== "VSolid" && (rx || ry || rz)) {
+  const rx = axis("KeyK", "KeyI"),
+    ry = axis("KeyL", "KeyJ");
+  if (engine.light.mode !== "VSolid" && (rx || ry)) {
     const angle = Math.min(45, Math.round(dt * 200));
-    RotateLight(engine.light, angle * rx, angle * ry, angle * rz);
+    RotateLight(engine.light, angle * rx, angle * ry, 0);
   }
   engine.frame();
 }
@@ -108,14 +107,14 @@ window.onkeydown = (e) => {
   if (
     !paused &&
     engine &&
-    (modes[e.code] || e.code === "KeyR" || e.code === "KeyF")
+    (modes[e.code] || e.code === "KeyO" || e.code === "KeyU")
   ) {
     const light = engine.light;
     if (modes[e.code]) light.mode = modes[e.code];
     else if (light.mode !== "VSolid")
       light.LPow = Math.max(
         0,
-        Math.min(200, light.LPow + (e.code === "KeyR" ? 5 : -5)),
+        Math.min(200, light.LPow + (e.code === "KeyO" ? 5 : -5)),
       );
     showLight();
     return;
@@ -130,8 +129,6 @@ window.onkeydown = (e) => {
       "KeyK",
       "KeyJ",
       "KeyL",
-      "KeyU",
-      "KeyO",
       "KeyW",
       "KeyA",
       "KeyS",

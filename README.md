@@ -31,13 +31,13 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 ### Illuminazione
 
-| Tasto                     | Funzione                                                                            |
-| ------------------------- | ----------------------------------------------------------------------------------- |
-| **C**                     | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
-| **V**                     | `VLight` · illuminazione per faccia                                                 |
-| **N**                     | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
-| **I/K**, **J/L**, **U/O** | Ruota la luce sugli assi X, Y e Z                                                   |
-| **F/R**                   | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
+| Tasto    | Funzione                                                                            |
+| -------- | ----------------------------------------------------------------------------------- |
+| **C**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **V**    | `VLight` · illuminazione per faccia                                                 |
+| **N**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
+| **IJKL** | Ruota la luce in verticale (I/K) e in orizzontale (J/L)                             |
+| **U/O**  | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
 La demo parte in **colori piatti**. Con **V** o **N** la luce è fissa nel mondo. Girando intorno a una torre, il lato illuminato resta lo stesso. I comandi di rotazione e intensità agiscono in entrambe le modalità illuminate.
 
