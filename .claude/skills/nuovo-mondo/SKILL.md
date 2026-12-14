@@ -98,7 +98,7 @@ Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tool
 - `tools/confronta.mjs` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
 - `tools/analizza.mjs` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/parte.mjs` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
-- `tools/chiuso.mjs` — verifica che i triangoli a una faccia compongano solidi chiusi e orientati: segnala bordi aperti (fessure), facce girate al contrario e spigoli condivisi da più di due triangoli.
+- `tools/chiuso.mjs` — verifica che i triangoli a una faccia compongano solidi chiusi e orientati: segnala bordi aperti (fessure), facce girate al contrario, spigoli condivisi da più di due triangoli e facce che stanno dentro un altro solido, nascoste da fuori e visibili da dentro: triangoli sprecati, a meno che i due solidi non debbano compenetrarsi.
 - `tools/mondi/` — un generatore per ogni mondo, con i dati casuali in `tools/mondi/dati/`.
 
 Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.

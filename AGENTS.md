@@ -39,7 +39,7 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 ## Verifiche e pubblicazione
 
 - `npm test` deve passare.
-- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard. Controlla con `node tools/chiuso.mjs MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato.
+- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard. Controlla con `node tools/chiuso.mjs MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato. Le facce «dentro» un altro solido sono sprecate, a meno che i due solidi non debbano compenetrarsi.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
   1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I modelli generati devono restare identici (`npm test` lo verifica).
