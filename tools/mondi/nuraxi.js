@@ -2,7 +2,7 @@
 // Y up, the ground at y = -6. Rebuilt from NURAXI.TXT: the original script,
 // written in Python, is lost. Its triangles are drawn one by one, as it did.
 import { createModel } from "../modello.js";
-import { createShapes, deg, ring as regular } from "./forme.js";
+import { createShapes, deg, rect, ring as regular } from "./forme.js";
 import {
   montagne,
   stelle,
@@ -11,6 +11,8 @@ import {
   capanne,
   rovine,
   menhir as cromlech,
+  braciereRotto,
+  passaggio,
   pietreFitte,
   fiamme,
   scintille,
@@ -141,46 +143,81 @@ function random() {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const between = (a, b) => a + (b - a) * random();
-// Shades cluster in the middle of their range, as in the original.
-const roll = (base, range) =>
-  shade(base, Math.floor(((random() + random()) / 2) * (range + 1)));
+// Shades spread evenly over their range, as in the original.
+const roll = (base, range) => shade(base, Math.floor(random() * (range + 1)));
 // Lighter or darker on every channel, within 0 and 255.
 const lit = (col, d) =>
   [16, 8, 0].reduce(
     (c, s) => c | (Math.max(0, Math.min(255, ((col >> s) & 255) + d)) << s),
     0,
   );
-// Quad drawn the way the original did: (a, b, c) then (d, c, b).
-const quad = (col, a, b, c, d) => poly(col, b, d, c, a);
+// Quad from the corners a, b at the bottom and c, d at the top, fanned from a.
+const quad = (col, a, b, c, d) => poly(col, a, b, d, c);
 
 // ── Nuraghe ─────────────────────────────────────────────────────────
-// Stone courses: a thin band of mortar, then a course of blocks. Raised
-// blocks stand out of the wall with four bevels, lit from above.
-const mortar = 0x021316,
-  block = 0x0c1d20;
-function course(at, a0, a1, yb, yt, raised) {
+// Stone courses: a thin band of mortar, then a course of blocks. A block
+// spans from s to e along its face and is drawn from its bottom corner at s,
+// along the bottom first (A) or up first (B), whichever faces outwards.
+const order = (A) =>
+  A
+    ? [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ]
+    : [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [1, 0],
+      ];
+const corners = (at, s, e, y0, y1, A) =>
+  order(A).map(([i, j]) => at(i ? e : s, j ? y1 : y0));
+// A raised block stands out of the wall: a front face, its corners set in
+// from the sides by a share of the width (side) and from the top and bottom
+// by 0.05 to 0.17 m, standing out by depth square to a wall battered by tilt,
+// and four bevels shaded by their place around it.
+function stone(at, s, e, ym, yt, A, front, { depth, side, tilt = 0 }) {
+  const out = order(A).map(([i, j]) => {
+    const u = i
+        ? e - (e - s) * between(...side)
+        : s + (e - s) * between(...side),
+      y = j ? yt - between(0.05, 0.17) : ym + between(0.05, 0.17),
+      t = between(...depth) / Math.hypot(1, tilt);
+    return at(u, y + t * tilt, t);
+  });
+  const wall = corners(at, s, e, ym, yt, A);
+  poly(front, ...out);
+  [-19, -9, 20, 8].forEach((d, i) => {
+    const j = (i + 1) % 4;
+    poly(lit(front, d), wall[i], wall[j], out[j], out[i]);
+  });
+}
+// One course of a tower side, light brighter or darker: mortar, then a
+// raised or flush block. A door leaves the side empty; a lintel above it has
+// no mortar.
+function course(at, a0, a1, yb, yt, kind, light, tilt) {
+  if (kind === "door") return;
   const ym = yb + 0.09 * (yt - yb);
-  quad(roll(mortar, 40), at(a0, yb), at(a1, yb), at(a0, ym), at(a1, ym));
-  if (!raised) {
-    quad(roll(block, 80), at(a0, ym), at(a1, ym), at(a0, yt), at(a1, yt));
-    return;
-  }
-  const front = roll(block + 0x0c0c0c, 80);
-  const da = (a1 - a0) * between(0.03, 0.08),
-    db = (a1 - a0) * between(0.03, 0.08);
-  const b0 = at(a0 + da, ym + between(0.05, 0.22), between(0, 0.24)),
-    b1 = at(a1 - db, ym + between(0.05, 0.22), between(0, 0.24)),
-    t0 = at(a0 + da, yt - between(0.01, 0.16), between(0.06, 0.3)),
-    t1 = at(a1 - db, yt - between(0.01, 0.16), between(0.06, 0.3));
-  quad(front, b0, b1, t0, t1);
-  quad(lit(front, -19), at(a0, ym), at(a1, ym), b0, b1);
-  quad(lit(front, 20), t0, t1, at(a0, yt), at(a1, yt));
-  quad(lit(front, 8), at(a0, ym), b0, at(a0, yt), t0);
-  quad(lit(front, -9), b1, at(a1, ym), t1, at(a1, yt));
+  if (kind !== "lintel")
+    poly(lit(roll(0x192a2d, 34), light), ...corners(at, a0, a1, yb, ym, true));
+  const block = lit(roll(0x344548, 31), light);
+  if (kind)
+    stone(at, a0, a1, ym, yt, true, block, {
+      depth: [0.04, 0.31],
+      side: [0.04, 0.125],
+      tilt,
+    });
+  else poly(block, ...corners(at, a0, a1, ym, yt, true));
 }
 // Round tower of n sides, battered up to top, its radius shrinking to 59.5%.
-// raised(course, side) tells which blocks stand out.
+// raised(course, side) tells which blocks stand out, or "door" and "lintel".
+// Every tower is lit from the same side, the sides facing 192 degrees the
+// brightest.
 function tower(x, z, r0, top, n, courses, raised) {
+  const light = (k) =>
+    Math.round(21 * Math.cos(((180 / n) * (2 * k + 2) - 192) * deg));
   const h = (top + 6) / courses,
     R = (y) => r0 * (1 - (0.405 * (y + 6)) / (top + 6));
   const at = (a, y, out = 0) => [
@@ -196,8 +233,10 @@ function tower(x, z, r0, top, n, courses, raised) {
         a0,
         a0 + 360 / n,
         -6 + c * h,
-        -5.99 + (c + 1) * h - 0.01,
+        -6 + (c + 1) * h,
         raised(c, k),
+        light(k),
+        (0.405 * r0) / (top + 6),
       );
     }
   // Crown: corbels, a walkway 2 m wide and a parapet.
@@ -211,53 +250,62 @@ function tower(x, z, r0, top, n, courses, raised) {
     const a0 = (180 / n) * (2 * k + 1),
       a1 = a0 + 360 / n,
       am = (a0 + a1) / 2,
-      w = 90 / n;
+      w = (0.54 * 180) / n;
     quad(
-      roll(0x021113, 36),
+      lit(roll(0x0f1e20, 21), light(k)),
       ring(a0, top, rt),
       ring(a1, top, rt),
       ring(a0, top, rt + 2),
       ring(a1, top, rt + 2),
     );
     quad(
-      roll(0x4a595b, 45),
+      lit(roll(0x566567, 21), light(k)),
       ring(a0, top, rt + 2),
       ring(a1, top, rt + 2),
       ring(a0, top + 0.85, rt + 2),
       ring(a1, top + 0.85, rt + 2),
     );
     quad(
-      roll(0x283739, 42),
+      lit(roll(0x303f41, 23), light(k)),
       ring(a0, top + 0.85, rt + 2),
       ring(a1, top + 0.85, rt + 2),
       ring(a0, top + 2, rt + 1.85),
       ring(a1, top + 2, rt + 1.85),
     );
     quad(
-      roll(0x627173, 44),
+      lit(roll(0x6e7d7f, 21), light(k)),
       ring(a0, top + 2, rt + 1.85),
       ring(a1, top + 2, rt + 1.85),
       ring(a0, top + 2, rt + 1),
       ring(a1, top + 2, rt + 1),
     );
-    const c0 = ring(am - w * 0.55, top - 1.55, rt + 0.24),
-      c1 = ring(am + w * 0.55, top - 1.55, rt + 0.24),
-      d0 = ring(am - w * 0.54, top, rt + 1.94),
-      d1 = ring(am + w * 0.54, top, rt + 1.94);
-    quad(0x354446, c0, c1, d0, d1);
+    const c0 = ring(am - w, top - 1.55, rt + 0.24),
+      c1 = ring(am + w, top - 1.55, rt + 0.24),
+      d0 = ring(am - w, top, rt + 1.94),
+      d1 = ring(am + w, top, rt + 1.94);
+    poly(0x354446, c0, c1, d1, d0);
     doubleSided(() => {
-      tri(0x293639, c0, d0, ring(am - w * 0.54, top, rt - 0.1));
-      tri(0x293639, c1, d1, ring(am + w * 0.54, top, rt - 0.1));
+      tri(0x293639, c0, d0, ring(am - w, top, rt - 0.1));
+      tri(0x293639, c1, d1, ring(am + w, top, rt - 0.1));
       tri(0x202427, ring(a0, top, rt), ring(a1, top, rt), [x, top, z]);
     });
   }
 }
-// Facing away from the centre of the nuraghe.
+// Facing away from the centre of the nuraghe, judged at the start of a side.
 const outward = (x, z, n) => (c, k) => {
-  const a = ((180 / n) * (2 * k + 2) * Math.PI) / 180;
+  const a = ((180 / n) * (2 * k + 1) * Math.PI) / 180;
   return Math.cos(a) * x + Math.sin(a) * (z - 107) > 0;
 };
-doubleSided(() => tower(0, 110, 16, 34, 20, 24, (c) => c < 6 || c > 10));
+// The main tower opens towards the gate in its side 14.
+doubleSided(() =>
+  tower(0, 110, 16, 34, 20, 24, (c, k) =>
+    k === 14 && c < 4
+      ? "door"
+      : k === 14 && c === 4
+        ? "lintel"
+        : c < 6 || c > 10,
+  ),
+);
 for (const s of [-1, 1]) {
   const front = outward(s * 21, 89, 16),
     back = outward(s * 21, 125, 16);
@@ -265,198 +313,237 @@ for (const s of [-1, 1]) {
   tower(s * 21, 125, 14, 18, 16, 14, (c, k) => c > 9 || back(c, k));
 }
 
-// Curtain walls: flush blocks of random length in staggered courses. A face
-// runs from p0 to p1 with the outside on the same side as the towers' walls,
-// leaning inwards by lean metres per metre. gap leaves an opening.
-function face(p0, p1, top, courses, lean, inward, gap, width) {
-  const h = (top + 6) / courses,
-    len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-  const at = (u, y) => {
-    const t = u / len,
-      off = lean * (y + 6);
-    return [
-      p0[0] + (p1[0] - p0[0]) * t + inward[0] * off,
-      y,
-      p0[1] + (p1[1] - p0[1]) * t + inward[1] * off,
-    ];
+// Curtain walls. A face lies along x or z with its outside towards outward;
+// battered faces lean inwards by lean metres per metre. layout(course) gives
+// the spans of mortar and the blocks, flush or raised, each as [s, e] along
+// the face. Inner faces are darker.
+function wall({
+  along,
+  fixed,
+  outward,
+  lean = 0,
+  top,
+  courses,
+  layout,
+  inner,
+}) {
+  const [joint, block, range] = inner
+    ? [0x112124, 0x243437, 20]
+    : [0x1a2a2d, 0x2d3d40, 21];
+  const h = (top + 6) / courses;
+  const at = (u, y, out = 0) => {
+    const w = fixed + outward * (out - lean * (y + 6));
+    return along === "x" ? [u, y, w] : [w, y, u];
   };
+  const facing = (s, e) =>
+    (along === "x" ? -1 : 1) * Math.sign(e - s) * outward > 0;
   for (let c = 0; c < courses; c++) {
     const yb = -6 + c * h,
       ym = yb + 0.075 * h,
       yt = yb + h;
-    const open = gap && yt <= gap[2] + 0.01;
-    const spans = open
-      ? [
-          [0, gap[0]],
-          [gap[1], len],
-        ]
-      : [[0, len]];
-    for (const [s0, s1] of spans) {
-      quad(0x1a2a2d, at(s0, yb), at(s1, yb), at(s0, ym), at(s1, ym));
-      for (let u = s0; u < s1 - 0.01; ) {
-        const v = width
-          ? Math.min(s1, u + width)
-          : Math.min(s1, u + between(3, 5.9) * (u === s0 && c % 2 ? 0.5 : 1));
-        quad(roll(0x1a2a2d, 50), at(u, ym), at(v, ym), at(u, yt), at(v, yt));
-        u = v;
-      }
-    }
+    const { mortar, blocks } = layout(c);
+    for (const [s, e] of mortar)
+      poly(joint, ...corners(at, s, e, yb, ym, facing(s, e)));
+    for (const [s, e, raised] of blocks)
+      if (raised)
+        stone(at, s, e, ym, yt, facing(s, e), roll(block, range), {
+          depth: [0.09, 0.33],
+          side: [0.035, 0.115],
+          tilt: lean,
+        });
+      else poly(roll(block, range), ...corners(at, s, e, ym, yt, facing(s, e)));
   }
 }
-// Front wall with the gate, between the two front towers.
-face([-21, 85], [21, 85], 11.464, 11, 0, [0, 1], [18, 24, 1.938], 3.6);
-face([21, 92.6], [-21, 92.6], 11.464, 11, 0, [0, -1], [18, 24, 1.938], 3.6);
+// Blocks of width w from s for n blocks, towards e, all flush or all raised.
+const run = (s, w, n, raised) =>
+  Array.from({ length: n }, (_, k) => [s + k * w, s + (k + 1) * w, raised]);
+// Battered curtain from a to b: nine blocks a course, the outer ones flush,
+// the courses staggered by 0.47 of a block.
+const battered = (a, b) => (c) => {
+  const w = (b - a) / 9;
+  return {
+    mortar: [[a, b]],
+    blocks:
+      c % 2
+        ? [
+            [a, a + 1.47 * w],
+            ...run(a + 1.47 * w, w, 6, true),
+            [a + 7.47 * w, a + 8.47 * w],
+            [a + 8.47 * w, b],
+          ]
+        : [[a, a + w], ...run(a + w, w, 7, true), [b - w, b]],
+  };
+};
+const plain = (a, b) => () => ({ mortar: [[a, b]], blocks: [[a, b]] });
+// Front wall, built from the middle outwards: blocks of 3.6 m beside the
+// gate, three of them raised outside, and of 4.2 m above it, six raised.
+const gate = (raisedFront) => (c) => {
+  const [g, w] = c < 5 ? [3, 3.6] : [0, 4.2];
+  const half = (d) => [
+    ...run(d * g, d * w, 3, raisedFront),
+    ...run(d * (g + 3 * w), d * w, 2, false),
+  ];
+  return {
+    mortar: [
+      [-g, -21],
+      [g, 21],
+    ],
+    blocks: [...half(-1), ...half(1)],
+  };
+};
+wall({
+  along: "x",
+  fixed: 85,
+  outward: -1,
+  top: 11.464,
+  courses: 11,
+  layout: gate(true),
+});
+wall({
+  along: "x",
+  fixed: 92.6,
+  outward: 1,
+  top: 11.464,
+  courses: 11,
+  layout: gate(false),
+});
 quad(
-  roll(0x1a2a2d, 30),
+  0x47575a,
   [-21, 11.464, 85],
   [21, 11.464, 85],
   [-21, 11.464, 92.6],
   [21, 11.464, 92.6],
 );
-for (const x of [-3, 3]) {
-  const side =
-    x < 0
-      ? [
-          [x, 92.6],
-          [x, 85],
-        ]
-      : [
-          [x, 85],
-          [x, 92.6],
-        ];
-  face(side[0], side[1], 1.938, 5, 0, [0, 0]);
-}
-quad(
+// The passage through the gate into the main tower, kept from the original.
+for (const [a, b, c, col] of passaggio.facce)
+  tri(col, passaggio.punti[a], passaggio.punti[b], passaggio.punti[c]);
+poly(
   0x29393c,
   [-5, 1.938, 82.8],
-  [5, 1.938, 82.8],
   [-5, 1.938, 85.2],
   [5, 1.938, 85.2],
+  [5, 1.938, 82.8],
 );
-quad(
-  roll(0x1a2a2d, 20),
-  [-3, 1.938, 85],
-  [3, 1.938, 85],
-  [-3, 1.938, 92.6],
-  [3, 1.938, 92.6],
-);
-// Jambs and lintel of the gate, and a lamp above it.
+// Jambs and lintel of the gate, the first half of every face roughly shaded,
+// and a lamp above.
+const rough = (col, a, b, c, d) => {
+  tri(lit(col, Math.round(between(-10, 10))), a, b, c);
+  tri(col, c, d, a);
+};
 for (const [x0, x1, y0, y1, z0, z1] of [
   [-4.36, -3, -6, 1.938, 83, 85],
   [3, 4.36, -6, 1.938, 83, 85],
   [-5, 5, 1.938, 3.282, 82.8, 85.2],
 ]) {
-  const p = (x, y, z) => [x, y, z];
-  const g = [0x56686c, 0x2e4044, 0x1e3034, 0x3c4e52];
-  quad(
-    roll(0x4d5f63, 18),
-    p(x0, y0, z0),
-    p(x1, y0, z0),
-    p(x0, y1, z0),
-    p(x1, y1, z0),
-  );
-  quad(g[0], p(x1, y0, z0), p(x1, y0, z1), p(x1, y1, z0), p(x1, y1, z1));
-  quad(g[1], p(x1, y0, z1), p(x0, y0, z1), p(x1, y1, z1), p(x0, y1, z1));
-  quad(g[2], p(x0, y0, z1), p(x0, y0, z0), p(x0, y1, z1), p(x0, y1, z0));
-  quad(g[3], p(x0, y1, z0), p(x1, y1, z0), p(x0, y1, z1), p(x1, y1, z1));
+  const tones = [0x56686c, 0x2e4044, 0x1e3034, 0x3c4e52],
+    b = rect(x0, x1, z0, z1, y0),
+    t = rect(x0, x1, z0, z1, y1);
+  for (let i = 0; i < 4; i++)
+    rough(tones[i], b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]);
+  rough(tones[3], t[1], t[2], t[3], t[0]);
 }
-quad(
+poly(
   0xc4d6da,
   [-0.16, 2.274, 82.76],
   [0.16, 2.274, 82.76],
-  [-0.16, 2.946, 82.76],
   [0.16, 2.946, 82.76],
+  [-0.16, 2.946, 82.76],
 );
 // Side and back walls, their outer faces battered.
 for (const s of [-1, 1]) {
-  face(
-    s < 0 ? [-28, 125] : [28, 89],
-    s < 0 ? [-28, 89] : [28, 125],
-    10.8,
-    10,
-    0.26,
-    [-s, 0],
-  );
-  face(
-    s < 0 ? [-18, 89] : [18, 125],
-    s < 0 ? [-18, 125] : [18, 89],
-    10.8,
-    10,
-    0,
-    [0, 0],
-  );
-  quad(
-    roll(0x1a2a2d, 30),
-    [s * 18, 10.8, 89],
-    [s * 23.63, 10.8, 89],
-    [s * 18, 10.8, 125],
-    [s * 23.63, 10.8, 125],
-  );
+  wall({
+    along: "z",
+    fixed: s * 28,
+    outward: s,
+    lean: 0.26,
+    top: 10.8,
+    courses: 10,
+    layout: battered(89, 125),
+  });
+  wall({
+    along: "z",
+    fixed: s * 18,
+    outward: -s,
+    top: 10.8,
+    courses: 10,
+    layout: plain(89, 125),
+    inner: true,
+  });
+  const o = s * (28 - 0.26 * 16.8),
+    top = [
+      [o, 10.8, 89],
+      [s * 18, 10.8, 89],
+      [s * 18, 10.8, 125],
+      [o, 10.8, 125],
+    ];
+  poly(0x4f5f62, top[0], ...(s < 0 ? top.slice(1) : top.slice(1).reverse()));
 }
-face([21, 136.228], [-21, 136.228], 10.8, 10, 0.26, [0, -1]);
-face([-21, 126], [21, 126], 10.8, 10, 0, [0, 0]);
-quad(
-  roll(0x1a2a2d, 30),
+wall({
+  along: "x",
+  fixed: 136,
+  outward: 1,
+  lean: 0.26,
+  top: 10.8,
+  courses: 10,
+  layout: battered(-21, 21),
+});
+wall({
+  along: "x",
+  fixed: 126,
+  outward: -1,
+  top: 10.8,
+  courses: 10,
+  layout: plain(-21, 21),
+  inner: true,
+});
+poly(
+  0x4f5f62,
+  [-21, 10.8, 136 - 0.26 * 16.8],
   [-21, 10.8, 126],
   [21, 10.8, 126],
-  [-21, 10.8, 131.86],
-  [21, 10.8, 131.86],
+  [21, 10.8, 136 - 0.26 * 16.8],
 );
 
 // Arrow slits in the front wall.
 doubleSided(() => {
   for (const x of [-15, -11, -7, 7, 11, 15])
-    quad(
+    poly(
       0x1f1820,
       [x - 0.34, 6.7, 85],
       [x + 0.34, 6.7, 85],
-      [x - 0.34, 8.7, 85],
       [x + 0.34, 8.7, 85],
+      [x - 0.34, 8.7, 85],
     );
 });
 
 // ── Shapes on rings ─────────────────────────────────────────────────
-// Ring of n points rotated by a0 degrees, slightly irregular if jitter.
-const around = (x, z, r, y, n, a0 = 0, jitter = 0) =>
+// Ring of n points starting at a0 degrees.
+const around = (x, z, r, y, n, a0) =>
   Array.from({ length: n }, (_, k) => {
-    const a = (a0 + (360 * k) / n) * deg,
-      rr = r * (1 + between(-jitter, jitter));
-    return [x + rr * Math.cos(a), y, z + rr * Math.sin(a)];
+    const a = (a0 + (360 * k) / n) * deg;
+    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
-// Walls between rings and a lid, toned by facing like the original.
-function frustum(bottom, top, tones, lid = true) {
-  const n = bottom.length;
-  for (let k = 0; k < n; k++) {
-    const j = (k + 1) % n;
-    quad(
-      tones[Math.floor((k * tones.length) / n) % tones.length],
-      bottom[k],
-      bottom[j],
-      top[k],
-      top[j],
-    );
-  }
-  if (lid)
-    for (let k = 1; k + 1 < n; k++)
-      tri(tones.at(-1), top[0], top[k], top[k + 1]);
-}
+const { solid } = createShapes(model);
 const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
 
 // ── Braziers along the path and at the gate ─────────────────────────
 const flames = [0xf45823, 0xff9a28, 0xffdc69];
-function brazier(x, z, y) {
-  frustum(
-    around(x, z, 0.9, y, 7, -90),
-    around(x, z, 1.2, y + 1, 7, -90),
-    [0x352a33],
+const brazier = (x, z, y, bend = (p) => p) =>
+  solid(
+    regular(x, z, 0.9, y, 7).map(bend),
+    regular(x, z, 1.215, y + 1, 7).map(bend),
+    0x352a33,
   );
-}
-for (const [x, z] of [
-  [-5.8, 83],
-  [5.8, 83],
-  [0, 111],
-])
-  brazier(x, z, -6);
+brazier(5.8, 83, -6);
+brazier(0, 111, -6);
+// The one left of the gate came out of the original bent and broken.
+for (const [a, b, c, col] of braciereRotto.facce)
+  tri(
+    col,
+    braciereRotto.punti[a],
+    braciereRotto.punti[b],
+    braciereRotto.punti[c],
+  );
 // Flames on the braziers, and sparks above them.
 for (const [x, z, base, tip, colour, lean, shift = 0] of fiamme) {
   const square = around(x + shift, z, 0.5105, base, 4, 225).map(([u, y, v]) => [
@@ -478,21 +565,29 @@ doubleSided(() => {
       [x, y + 0.17, z],
     );
 });
-for (const [x, z] of [
-  [-10.95, 27],
-  [-12.4, 53],
-  [-7.6, 73],
-  [1.05, 27],
-  [-0.4, 53],
-  [4.4, 73],
-]) {
-  frustum(around(x, z, 1, -6, 6, -120), around(x, z, 0.75, -4, 6, -120), rock);
-  brazier(x, z, -4);
-}
+// Pedestals in pairs beside the path, 12 m apart, bent with it: x moves by
+// slope and bend over the distance from the middle of each pedestal.
+for (const [z, x0, slope, bend] of [
+  [27, -10.9499, -0.22856, 0.0054],
+  [53, -12.4037, 0.13063, 0.00698],
+  [73, -7.603, 0.31477, 0.00208],
+])
+  for (const x of [x0, x0 + 12]) {
+    const bent = ([u, y, v]) => [
+      u + slope * (v - z) + bend * (v - z) ** 2,
+      y,
+      v,
+    ];
+    solid(
+      around(x, z, 1, -6, 6, -120).map(bent),
+      around(x, z, 0.75, -4, 6, -120).map(bent),
+      rock,
+    );
+    brazier(x, z, -4, bent);
+  }
 
 // ── Standing stones ─────────────────────────────────────────────────
 // Two circles of sixteen stones, 9 m across, and four tall stones.
-const { solid } = createShapes(model);
 cromlech.forEach((top, k) => {
   const a = (90 - 22.5 * (k % 16)) * deg,
     x = (k < 16 ? -36 : 36) + 9 * Math.cos(a),
@@ -503,69 +598,61 @@ for (const [x, z, top] of pietreFitte)
   solid(regular(x, z, 2, -6, 5), regular(x, z, 0.7, top, 5), rock);
 
 // ── Huts ────────────────────────────────────────────────────────────
-// Round stone hut of ten sides in five courses, the door in one side, a
-// conical thatch roof lighter towards the top and a chimney.
+// Round stone hut of ten sides in five courses, the door in the middle of
+// one side, a conical thatch roof lighter towards the top, a chimney and a
+// hearth. Roof, chimney and hearth turn with the door, at d degrees, and
+// each hut is lit from a quarter turn before it.
 function hut(x, z, r, top, a0, door) {
-  const n = 10,
+  const side = Math.round((door - a0 - 18) / 36),
+    d = a0 + 18 + 36 * side,
     h = (top + 6) / 5;
-  const at = (k, y, rr = r) => {
-    const a = (a0 + 36 * k) * deg;
-    return [x + rr * Math.cos(a), y, z + rr * Math.sin(a)];
-  };
-  const gap = Math.floor(((((door - a0) % 360) + 360) % 360) / 36);
-  const sides = Array.from({ length: n }, () => roll(0x4e342b, 56));
-  const tilt = [between(-0.4, 0.4), between(-0.4, 0.4)];
+  const light = (a, k) => Math.round(k * Math.cos((a - d + 90) * deg));
+  const at = (k, y) => around(x, z, r, y, 10, a0)[k % 10];
   doubleSided(() => {
     for (let c = 0; c < 5; c++)
-      for (let k = 0; k < n; k++)
-        if (k !== gap || c === 4)
-          quad(
-            lit(sides[k], Math.round(between(-8, 8))),
+      for (let k = 0; k < 10; k++)
+        if (c === 4 || (k - side) % 10)
+          poly(
+            lit(roll(0x61473e, 20), light(a0 + 36 * k + 18, 20)),
             at(k, -6 + c * h),
             at(k + 1, -6 + c * h),
-            at(k, -6 + (c + 1) * h),
             at(k + 1, -6 + (c + 1) * h),
+            at(k, -6 + (c + 1) * h),
           );
-    // Roof: four rings, the smallest a little off centre.
-    const roof = [1.18, 0.84, 0.5, 0.08];
-    const ring = (b, k) => {
-      const a = (a0 + 30 * k) * deg,
-        off = b === 3 ? tilt : [0, 0];
-      return [
-        x + off[0] + roof[b] * r * Math.cos(a),
-        top + 0.24 * r * b,
-        z + off[1] + roof[b] * r * Math.sin(a),
-      ];
-    };
-    for (let k = 0; k < 12; k++) {
-      const thatch = roll(0x712f0c, 80);
+    // Roof: four rings, the first side above the door.
+    const roof = [1.18, 0.84, 0.5, 0.08].map((f, b) =>
+      around(x, z, f * r, top + 0.24 * r * b, 14, d - 180 / 14),
+    );
+    for (let k = 0; k < 14; k++) {
+      const j = (k + 1) % 14,
+        l = light(d + (360 / 14) * k, 30);
       for (let b = 0; b < 3; b++)
-        quad(
-          lit(thatch, [0, 5, 15][b] + Math.round(between(-6, 6))),
-          ring(b, k),
-          ring(b, k + 1),
-          ring(b + 1, k),
-          ring(b + 1, k + 1),
+        poly(
+          lit(roll(0x874522, 30), l + [0, 7, 12][b]),
+          roof[b][k],
+          roof[b][j],
+          roof[b + 1][j],
+          roof[b + 1][k],
         );
     }
   });
   const peak = top + 0.72 * r;
-  frustum(
-    around(x + tilt[0], z + tilt[1], 0.65, peak - 0.3, 7, a0),
-    around(x + tilt[0], z + tilt[1], 0.65, peak + 0.75, 7, a0),
-    [0x402d30],
+  solid(
+    around(x, z, 0.65, peak - 0.04 * r, 7, d - 180 / 7),
+    around(x, z, 0.65, peak + 0.1 * r, 7, d - 180 / 7),
+    0x402d30,
   );
-  // Door: two jambs and a lintel, a glimmer of fire on the lintel.
-  const d = door * deg,
-    u = [Math.cos(d), Math.sin(d)],
-    t = [-Math.sin(d), Math.cos(d)];
+  // Door: two jambs at the edges of its side, 0.31 r from the middle, and a
+  // lintel, a glimmer of fire on the lintel.
+  const u = [Math.cos(d * deg), Math.sin(d * deg)],
+    t = [-Math.sin(d * deg), Math.cos(d * deg)];
   const local = (rad, tan, y) => [
     x + u[0] * rad + t[0] * tan,
     y,
     z + u[1] * rad + t[1] * tan,
   ];
   const slab = (r0, r1, t0, t1, y0, y1) =>
-    frustum(
+    solid(
       [
         local(r1, t0, y0),
         local(r1, t1, y0),
@@ -580,22 +667,23 @@ function hut(x, z, r, top, a0, door) {
       ],
       rock,
     );
-  slab(r - 1, r + 1, -3.69, -2.33, -6, top - h);
-  slab(r - 1, r + 1, 2.33, 3.69, -6, top - h);
-  slab(r - 1.2, r + 1.2, -4.33, 4.33, top - h, top - h + 1.6);
+  const w = 0.31 * r;
+  slab(r - 1, r + 1, -w - 1.36, -w, -6, top - h);
+  slab(r - 1, r + 1, w, w + 1.36, -6, top - h);
+  slab(r - 1.2, r + 1.2, -w - 2, w + 2, top - h, top - h + 1.6);
   doubleSided(() =>
-    quad(
+    poly(
       0xffc467,
       local(r + 1.24, -0.16, top - h + 0.4),
       local(r + 1.24, 0.16, top - h + 0.4),
-      local(r + 1.24, -0.16, top - h + 1.2),
       local(r + 1.24, 0.16, top - h + 1.2),
+      local(r + 1.24, -0.16, top - h + 1.2),
     ),
   );
-  frustum(
-    around(x + 0.2, z + 0.2, 0.6, -5.9, 9, 0),
-    around(x + 0.2, z + 0.2, 0.6, -4.4, 9, 0),
-    [0x39252a],
+  solid(
+    around(x, z, 0.38, -5.9, 9, d - 20),
+    around(x, z, 0.38, -4.4, 9, d - 20),
+    0x39252a,
   );
 }
 for (const [x, z, r, top, a0, door] of capanne) hut(x, z, r, top, a0, door);
