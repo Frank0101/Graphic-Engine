@@ -60,6 +60,33 @@ test("Neravia builds its BSP and projects integer screen coordinates", () => {
     triangles.every((t) => t.length === 7 && t.every(Number.isInteger)),
   );
 });
+test("Notre-Dame loads and renders with counts and indices beyond signed 16 bits", () => {
+  const input = readFileSync(
+    new URL("../docs/models/NOTREDAME.TXT", import.meta.url),
+    "utf8",
+  )
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  const { engine, tree, triangles } = scene(input);
+  const { NPunti, NPoligoni, Poligoni } = engine.state();
+  assert.ok(NPunti > 32767 && NPoligoni > 32767);
+  assert.ok(
+    Poligoni.some((p) => Math.max(p.Punto1, p.Punto2, p.Punto3) > 32767),
+  );
+  assert.ok(tree.total >= NPoligoni);
+  assert.ok(triangles.length > 0);
+});
+
+test("Reject invalid geometry before allocation or projection", () => {
+  const header = [3, 1024, 768, 520, 2];
+  assert.throws(() => scene([...header, 1000000000, 1]), /incompleto/);
+  assert.throws(
+    () => scene([...header, 1, 1, 0, 0, 5, 0, 0, 1, 255, 255, 255, 0]),
+    /Indice/,
+  );
+});
+
 test("A triangle crossing a depth plane is trimmed and triangulated", () => {
   function draw(z) {
     const header = [3, 1024, 768, 520, 2, 3, 1];

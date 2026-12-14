@@ -29,6 +29,14 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 
 Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi una voce al [catalogo](docs/src/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito.
 
+### Notre-Dame de Paris
+
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=notredame) · [NOTREDAME.TXT](docs/models/NOTREDAME.TXT) · 61.256 vertici e 59.254 triangoli.
+
+Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
+
+Per rigenerare il modello esegui `node tools/notredame.js`. Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici oltre il limite di 32.767 del tipo INTEGER di QBasic.
+
 ### Nuraxi
 
 [Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/models/NURAXI.TXT) · 26.942 vertici e 32.301 triangoli.

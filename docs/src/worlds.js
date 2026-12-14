@@ -21,6 +21,13 @@ export const worlds = [
     file: "NURAXI.TXT?v=6",
     spawn: { x: -5.5, y: 0.4, z: 30, yaw: 0.035, pitch: 0.16 },
   },
+  {
+    id: "notredame",
+    name: "Notre-Dame de Paris",
+    subtitle: "La cattedrale del sole",
+    file: "NOTREDAME.TXT?v=2",
+    spawn: { x: 0, y: -2, z: -68, yaw: 0, pitch: 0.37 },
+  },
 ];
 
 export function selectWorld(menu, load) {

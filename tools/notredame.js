@@ -1,0 +1,797 @@
+// Run with node tools/notredame.js. Architectural coordinates in metres, Y up.
+import { writeFileSync } from "node:fs";
+import { Engine } from "../docs/src/engine.js";
+const vertices = [],
+  faces = [],
+  ids = new Map(),
+  tau = 2 * Math.PI;
+const stone = 0xefcf94,
+  ivory = 0xffe8ac,
+  white = 0xfff5cf,
+  shade = 0xb99877,
+  recess = 0x705966,
+  deep = 0x302d43,
+  glass = 0x49617b,
+  lead = 0x53627a,
+  gold = 0xffc65a;
+let transform = (p) => p;
+function local(x, z, a, draw) {
+  const prev = transform,
+    c = Math.cos(a),
+    s = Math.sin(a);
+  transform = ([u, y, v]) => prev([x + c * u - s * v, y, z + s * u + c * v]);
+  draw();
+  transform = prev;
+}
+function vertex(p) {
+  const q = [...transform(p)];
+  q[1] *= -1;
+  const key = q.map((n) => +n.toFixed(4)).join(",");
+  if (!ids.has(key)) {
+    ids.set(key, vertices.length);
+    vertices.push(key);
+  }
+  return ids.get(key);
+}
+function poly(color, ...points) {
+  const indices = points.map(vertex);
+  for (let i = 2; i < indices.length; i++)
+    faces.push([
+      indices[0],
+      indices[i - 1],
+      indices[i],
+      color >> 16,
+      (color >> 8) & 255,
+      color & 255,
+      0,
+    ]);
+}
+function panel(x, y, z, w, h, col) {
+  poly(
+    col,
+    [x - w / 2, y, z],
+    [x + w / 2, y, z],
+    [x + w / 2, y + h, z],
+    [x - w / 2, y + h, z],
+  );
+}
+function box(
+  x,
+  y,
+  z,
+  w,
+  h,
+  d,
+  col = stone,
+  side = shade,
+  top = white,
+  openEnds = false,
+) {
+  const ring = (b) =>
+    [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([i, j]) => [x + (i * w) / 2, b, z + (j * d) / 2]);
+  const a = ring(y),
+    b = ring(y + h);
+  for (let i = 0; i < 4; i++) {
+    if (openEnds && i % 2 === 0) continue;
+    const j = (i + 1) % 4;
+    poly([col, side, col, side][i], a[i], a[j], b[j], b[i]);
+  }
+  poly(top, ...b);
+  poly(side, ...a.reverse());
+}
+function taper(x, y, z, r, h, end, col = ivory, n = 8) {
+  const pt = (i, b) => [
+    x + Math.cos((tau * i) / n) * (b ? end : r),
+    y + b * h,
+    z + Math.sin((tau * i) / n) * (b ? end : r),
+  ];
+  for (let i = 0; i < n; i++) {
+    const c = [shade, recess, shade, stone, ivory, col, col, shade][
+      Math.floor((i * 8) / n)
+    ];
+    const wall =
+      col === lead ? (i < n / 2 ? deep : i < n * 0.75 ? glass : lead) : c;
+    poly(
+      wall,
+      pt(i, 0),
+      pt(i + 1, 0),
+      pt(i + 1, 1),
+      ...(end ? [pt(i, 1)] : []),
+    );
+  }
+}
+function pinnacle(x, y, z, r, h) {
+  box(x, y, z, r * 1.4, h * 0.32, r * 1.4, ivory);
+  taper(x, y + h * 0.32, z, r * 1.25, h * 0.68, 0, ivory, 4);
+}
+// Recessed lancets with nested archivolts.
+function arch(x, y, z, w, h, col, n = 6) {
+  const r = w / 2,
+    b = y + h - Math.min(w * 0.79, h * 0.65);
+  const points = [
+    [x - r, y, z],
+    [x + r, y, z],
+  ];
+  for (let i = 0; i <= n; i++) {
+    const t = (2 * i) / n - 1;
+    points.push([
+      x - r * t,
+      b + (y + h - b) * Math.sqrt(1 - Math.abs(t) * 0.62 - t * t * 0.38),
+      z,
+    ]);
+  }
+  poly(col, ...points);
+}
+function lancet(x, y, z, w, h, outer = ivory, inner = deep) {
+  arch(x, y, z, w, h, outer);
+  arch(x, y + 0.08 * w, z - 0.025, w * 0.79, h - 0.23 * w, recess);
+  arch(x, y + 0.11 * w, z - 0.05, w * 0.59, h - 0.37 * w, inner);
+}
+function disk(x, y, z, r, col, n = 16) {
+  const p = (i) => [
+    x + r * Math.cos((i * tau) / n),
+    y + r * Math.sin((i * tau) / n),
+    z,
+  ];
+  for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
+}
+function rose(x, y, z, r) {
+  for (const [i, c] of [shade, white, stone, recess, ivory, deep].entries())
+    disk(x, y, z - i * 0.028, r * (1 - i * 0.035), c, 48);
+  for (let i = 0; i < 24; i++) {
+    const a = (tau * i) / 24;
+    const p = (u, v) => [
+      x + r * (u * Math.cos(a) - v * Math.sin(a)),
+      y + r * (u * Math.sin(a) + v * Math.cos(a)),
+      z - 0.18,
+    ];
+    poly(
+      i % 2 ? 0x627996 : 0x955c54,
+      p(0.23, 0),
+      p(0.58, -0.06),
+      p(0.76, 0),
+      p(0.58, 0.06),
+    );
+    poly(
+      stone,
+      p(0.17, -0.014),
+      p(0.83, -0.012),
+      p(0.83, 0.012),
+      p(0.17, 0.014),
+    );
+    const cx = x + r * 0.715 * Math.cos(a),
+      cy = y + r * 0.715 * Math.sin(a);
+    disk(cx, cy, z - 0.21, r * 0.096, ivory, 10);
+    disk(cx, cy, z - 0.22, r * 0.067, glass, 10);
+  }
+  disk(x, y, z - 0.23, r * 0.27, ivory);
+  disk(x, y, z - 0.24, r * 0.215, deep);
+  disk(x, y, z - 0.25, r * 0.13, gold);
+}
+function portal(x, w, h) {
+  const dw = w * 0.52;
+  for (let i = 0; i < 9; i++) {
+    const width = w - i * 0.69,
+      z = -0.08 - i * 0.045;
+    const color = [
+      shade,
+      ivory,
+      shade,
+      stone,
+      recess,
+      stone,
+      recess,
+      shade,
+      deep,
+    ][i];
+    arch(x, 5.35, z, width, h - i * 0.56 - 5, color, 12);
+    for (const s of [-1, 1]) {
+      const edge = (width - dw) / 2;
+      if (edge > 0) panel(x + (s * (dw + edge)) / 2, 0.35, z, edge, 5, color);
+    }
+  }
+  for (const s of [-1, 1]) {
+    // Heavy oak leaves folded back against the jambs.
+    local(x + (s * dw) / 2, 0, -s * 1.31, () => {
+      const u = (-s * dw) / 4;
+      box(u, 0.4, 0, dw / 2, 4.94, 0.17, 0x53333a, deep);
+      for (const v of [1, 2.8, 4.7])
+        box(u, v, 0, dw * 0.49, 0.12, 0.24, 0xb58149);
+      box(u, 0.5, 0, 0.12, 4.7, 0.23, 0x956147);
+    });
+    for (let k = 0; k < 4; k++) {
+      const u = x + s * (dw / 2 + 0.3 + k * 0.56);
+      box(u, 0.35, -0.66, 0.28, 6, 0.32, k % 2 ? stone : ivory);
+      pinnacle(u, 6.35, -0.66, 0.28, 1.25);
+    }
+  }
+  box(x, 5.24, -0.4, dw + 0.38, 0.2, 1.1, ivory);
+  for (let i = 0; i < 3; i++) {
+    const width = dw * (1 - i * 0.22);
+    panel(x, 5.46 + i * 1.1, -0.54, width, 0.17, ivory);
+    for (let k = -3 + i; k <= 3 - i; k++)
+      arch(x + k * 0.71, 5.67 + i * 1.1, -0.55, 0.53, 0.85, stone, 4);
+  }
+}
+// West front, gallery of kings and twin belfries.
+box(0, 5.4, 0.45, 41, 38.6, 0.9);
+for (const s of [-1, 1]) {
+  box(s * 6.983, 0, 0.45, 7.466, 5.4, 0.9);
+  box(s * 18.442, 0, 0.45, 4.116, 5.4, 0.9);
+  box(s * 19.3, 0, 6.45, 2.4, 44, 11.1);
+}
+box(0, 34, 6, 36.2, 10, 12);
+for (let i = 0; i < 4; i++)
+  box(
+    0,
+    i * 0.12,
+    -2 + i * 0.47,
+    47 - i,
+    0.12,
+    6 - i * 0.94,
+    shade,
+    shade,
+    ivory,
+  );
+portal(0, 12.5, 14);
+for (const s of [-1, 1]) portal(s * 13.55, 10.9, 12.8);
+for (const y of [14.5, 20.6, 36.8, 44]) {
+  box(0, y, -0.7, 41.6, 0.64, 1.65, ivory);
+  panel(0, y - 0.36, -0.06, 41, 0.36, recess);
+}
+for (let i = 0; i < 28; i++) {
+  const x = (i - 13.5) * 1.43;
+  lancet(x, 15.25, -0.15, 1.43, 5.17);
+  box(x, 15.5, -0.49, 0.76, 0.48, 0.76);
+  taper(x, 15.98, -0.45, 0.49, 2.5, 0.32, stone, 6);
+  taper(x, 18.48, -0.45, 0.32, 0.65, 0.27, ivory, 6);
+  taper(x, 19.13, -0.45, 0.33, 0.35, 0, ivory, 6);
+  box(x, 19, -0.65, 0.62, 0.13, 0.48, gold);
+  for (const sign of [-1, 1]) {
+    box(x + sign * 0.31, 17.07, -0.67, 0.17, 1.16, 0.31, ivory);
+    box(x + sign * 0.15, 16.03, -0.86, 0.09, 1.34, 0.09, shade);
+    disk(x + sign * 0.107, 18.82, -0.79, 0.049, recess, 6);
+  }
+  box(x, 18.63, -0.78, 0.085, 0.21, 0.11, ivory);
+}
+rose(0, 29, -0.19, 5.7);
+for (let i = -18; i <= 18; i++) {
+  const x = i * 1.07;
+  panel(x, 21.28, -0.85, 1.04, 1.28, recess);
+  for (const dx of [-0.24, 0.24])
+    arch(x + dx, 21.3, -0.87, 0.38, 1.15, stone, 4);
+}
+box(0, 22.45, -0.9, 40, 0.22, 0.65, white);
+for (const s of [-1, 1]) {
+  const x = s * 13.65;
+  arch(x, 21.6, -0.1, 10.6, 14.75, shade);
+  for (const d of [-2.15, 2.15]) {
+    lancet(x + d, 22, -0.19, 4.15, 10, ivory, glass);
+    panel(x + d, 22.6, -0.27, 0.18, 7.5, stone);
+  }
+  disk(x, 33, -0.21, 1.85, ivory);
+  disk(x, 33, -0.24, 1.47, deep);
+  for (let i = 0; i < 6; i++)
+    disk(
+      x + Math.cos((tau * i) / 6) * 0.91,
+      33 + Math.sin((tau * i) / 6) * 0.91,
+      -0.29,
+      0.44,
+      glass,
+      8,
+    );
+  box(x, 44, 6.8, 13.7, 24.6, 13.6);
+  for (let i = 0; i < 4; i++)
+    local(x, 6.8, (Math.PI * i) / 2, () => {
+      for (const u of [-2.63, 2.63]) {
+        lancet(u, 46, -6.91, 5.1, 20.5, stone);
+        for (const k of [-0.8, 0.8])
+          lancet(u + k, 47, -7.03, 1.55, 16.7, shade);
+        for (let j = 0; j < 12; j++)
+          panel(u, 48 + j * 0.94, -7.12, 2.96, 0.13, glass);
+        panel(u, 47, -7.15, 0.26, 15.9, ivory);
+      }
+      for (const u of [-6, 0, 6]) box(u, 44.5, -7, 0.75, 22, 0.85, ivory);
+      box(0, 66.6, -6.95, 14.3, 0.68, 1, ivory);
+      for (let j = -7; j <= 7; j++) {
+        const a = j * 0.87;
+        panel(a, 67.46, -6.91, 0.54, 0.82, recess);
+        disk(a, 67.87, -6.94, 0.23, stone, 6);
+        disk(a, 67.87, -6.96, 0.13, deep, 6);
+      }
+      for (const k of [-1, 1]) {
+        const a = 6.41 * k;
+        for (let j = 0; j < 6; j++) {
+          box(a, 45 + j * 3.55, -7.32, 0.87, 0.23, 1.03, white);
+          arch(a, 45.3 + j * 3.55, -7.45, 0.56, 2.94, shade, 4);
+        }
+      }
+      box(0, 68.48, -6.9, 14, 0.52, 0.78, white);
+    });
+}
+for (let i = -10; i <= 10; i++) {
+  const x = i * 1.88;
+  lancet(x, 37.6, -0.22, 1.91, 6.15);
+  box(x - 0.94, 37.5, -0.76, 0.25, 5, 0.56, white);
+}
+for (const x of [-19.75, -6.82, 6.82, 19.75]) {
+  for (const [y, h, w] of [
+    [0.45, 14, 1.88],
+    [15, 5.8, 1.53],
+    [21, 16, 1.46],
+    [37.4, 7, 1.17],
+  ]) {
+    box(x, y, -1, w, h, 2.3, ivory);
+    box(x, y + h - 0.36, -1, w + 0.4, 0.4, 2.6, white);
+    panel(x, y + 0.65, -2.17, w * 0.48, h - 1.47, shade);
+  }
+}
+// Nave, transept and radial chapels.
+function roof(x, y, z, w, h, d) {
+  const l = [x - w / 2, y, z],
+    r = [x + w / 2, y, z],
+    t = [x, y + h, z],
+    back = ([a, b, c]) => [a, b, c + d];
+  poly(lead, l, r, t);
+  poly(lead, back(r), back(l), back(t));
+  poly(glass, l, t, back(t), back(l));
+  poly(lead, t, r, back(r), back(t));
+  box(x, y + h, z + d / 2, 0.42, 0.44, d, gold);
+}
+for (const s of [-1, 1]) {
+  box(s * 7.8, 20, 56, 0.4, 14, 92, stone, shade, white, true);
+  box(s * 12.8, 14, 56, 0.4, 6, 92, stone, shade, white, true);
+}
+roof(0, 34, 11, 17, 11, 91);
+box(0, 0, 56, 36, 14, 92, stone, shade, white, true);
+for (const s of [-1, 1]) {
+  box(s * 10.25, 19.6, 56, 5.5, 0.4, 92);
+  box(s * 15.5, 13.7, 56, 5, 0.3, 92);
+}
+function flying(x, y, z) {
+  // Two curved stone ribs bridging the aisle.
+  for (const level of [0, 8]) {
+    for (let i = 0; i < 8; i++) {
+      const p = (k, dh, dz) => [
+        x,
+        y + level * 0.44 + (10 + level * 0.5) * Math.sqrt(1 - k / 8) + dh,
+        z - (13 * k) / 8 + dz,
+      ];
+      const a = p(i, 0, 0),
+        b = p(i + 1, 0, 0),
+        c = p(i + 1, 1.18, 0),
+        d = p(i, 1.18, 0);
+      const shift = (q) => [q[0] + 1.12, q[1], q[2]];
+      poly(ivory, a, b, c, d);
+      poly(shade, shift(d), shift(c), shift(b), shift(a));
+      poly(white, c, d, shift(d), shift(c));
+      poly(recess, a, b, shift(b), shift(a));
+    }
+  }
+}
+function bay(x) {
+  for (const [z, y, h, w] of [
+    [18, 1, 12, 6],
+    [13, 14, 5.5, 5],
+    [8, 21, 12.5, 6],
+  ]) {
+    lancet(x, y, -z - 0.06, w, h, ivory, glass);
+    for (const d of [-1, 0, 1])
+      panel(x + d, y + 0.7, -z - 0.14, 0.2, h * 0.62, stone);
+    box(x, y + h, -z, 8, 0.36, 0.8, ivory);
+  }
+  box(x - 3.5, 0, -20, 1.8, 15, 4, stone);
+  for (const y of [1, 8, 14.65, 18.65])
+    box(x - 3.5, y, -20, 2.1, 0.36, 4.3, ivory);
+  lancet(x - 3.5, 9, -22.04, 1.3, 5, ivory, shade);
+  for (const u of [-2, -1, 0, 1, 2]) pinnacle(x + u, 14.3, -18, 0.34, 1.7);
+  box(x - 3.5, 15, -20, 1.5, 4.2, 3, ivory);
+  pinnacle(x - 3.5, 19.2, -20, 1.08, 6);
+  flying(x - 4.06, 14, -8);
+}
+for (const s of [-1, 1])
+  local(0, 56, (s * Math.PI) / 2, () => {
+    for (const i of [-5, -4, -3, -2, 2, 3, 4, 5]) bay(i * 8);
+    box(0, 0, -21, 16, 34, 6, stone, shade, white, true);
+    panel(0, 0, -24, 16, 34, stone);
+    box(0, 14, -13, 16, 20, 10, stone, shade, white, true);
+    roof(0, 34, -24, 16, 11, 24);
+    rose(0, 24, -24.18, 7);
+    lancet(0, 0.1, -24.16, 10, 14);
+    for (const u of [-7, 7]) {
+      box(u, 0, -24, 1.6, 35, 2.4, ivory);
+      pinnacle(u, 35, -24, 1.3, 7);
+    }
+    for (let i = -5; i <= 5; i++) lancet(i * 1.14, 13, -24.3, 1.09, 4);
+    for (const sign of [-1, 1])
+      local(sign * 8, -18, (sign * Math.PI) / 2, () => {
+        for (const u of [-3, 0, 3]) {
+          lancet(u, 15, -0.08, 2.95, 15, ivory, glass);
+          box(u - 1.48, 0, -0.22, 0.4, 34, 0.6, ivory);
+        }
+      });
+    disk(0, 37, -24.15, 2.1, ivory);
+    disk(0, 37, -24.18, 1.75, deep);
+  });
+for (let i = -4; i <= 4; i++)
+  local(0, 102, Math.PI + (i * Math.PI) / 9, () => {
+    for (const [r, y, h] of [
+      [18, 0, 14],
+      [13, 14, 6],
+      [8, 20, 14],
+    ]) {
+      const w = 2 * r * Math.tan(Math.PI / 18);
+      panel(0, y, -r, w, h, stone);
+      lancet(0, y + 1, -r - 0.1, w * 0.87, h - 1.5, ivory, glass);
+      poly(
+        lead,
+        [-w / 2, y + h, -r],
+        [w / 2, y + h, -r],
+        [0, y + h + (r === 8 ? 11 : 4), 0],
+      );
+    }
+    box(0, 0, -20, 1.55, 19, 4);
+    pinnacle(0, 19, -20, 1, 6);
+    flying(-0.56, 14, -8);
+    for (const y of [1, 9, 15, 18.6]) box(0, y, -20, 1.86, 0.35, 4.3, ivory);
+    for (const u of [-2.55, 2.55]) pinnacle(u, 14, -18, 0.45, 2.7);
+  });
+for (const [y, r, h, e] of [
+  [42, 6, 7, 4],
+  [49, 4, 9, 3.3],
+  [58, 3.3, 6, 2.6],
+  [64, 2.6, 29, 0.12],
+])
+  taper(0, y, 56, r, h, e, lead);
+for (let i = 0; i < 8; i++)
+  local(0, 56, (i * tau) / 8, () => {
+    for (const [y, r, h] of [
+      [46, 5, 12],
+      [55, 3.7, 10],
+      [62, 2.8, 9],
+    ])
+      pinnacle(0, y, -r, 0.55, h);
+  });
+box(0, 92, 56, 0.3, 4, 0.3, gold);
+box(0, 94.5, 56, 2.5, 0.28, 0.3, gold);
+// Interior, from the western porch to the choir.
+const dusk = 0x53475a,
+  ash = 0x897077,
+  sand = 0xd7ad76,
+  brass = 0xe6ad55;
+function stained(x, y, z, w, h) {
+  lancet(x, y, z, w, h, sand, 0x31538c);
+  for (const s of [-1, 1]) {
+    const u = x + s * w * 0.145;
+    arch(
+      u,
+      y + w * 0.18,
+      z - 0.08,
+      w * 0.26,
+      h - w * 0.77,
+      s === 1 ? 0x538abd : 0x804369,
+    );
+    for (let i = 0; i < 4; i++) {
+      const v = y + w * 0.31 + (i * (h - w * 0.92)) / 4;
+      const r = w * 0.1;
+      poly(
+        [0xffbb63, 0xd85053, 0x86dbdb, 0xf6dbae][i],
+        [u - r, v, z - 0.11],
+        [u, v - r * 1.4, z - 0.11],
+        [u + r, v, z - 0.11],
+        [u, v + r * 1.4, z - 0.11],
+      );
+    }
+  }
+  disk(x, y + h - w * 0.46, z - 0.13, w * 0.105, gold, 8);
+}
+// A rib with a moulded underside and matching faces on both sides.
+function rib(width, base, rise, depth) {
+  const p = (i, y, z) => {
+    const t = i / 6 - 1;
+    return [
+      (t * width) / 2,
+      base + y + rise * Math.sqrt(1 - 0.55 * Math.abs(t) - 0.45 * t * t),
+      z,
+    ];
+  };
+  for (let i = 0; i < 12; i++) {
+    const a = p(i, 0, -depth),
+      b = p(i + 1, 0, -depth),
+      c = p(i + 1, 0.55, -depth),
+      d = p(i, 0.55, -depth);
+    const back = ([x, y]) => [x, y, depth];
+    poly(sand, a, b, c, d);
+    poly(ash, back(d), back(c), back(b), back(a));
+    poly(recess, b, a, back(a), back(b));
+    poly(ivory, d, c, back(c), back(d));
+  }
+}
+function pier(x, z) {
+  box(x, 0.42, z, 1.94, 0.5, 1.94, ash, dusk, sand);
+  for (const [y, r, h, e, col] of [
+    [0.92, 1.04, 0.52, 0.79, sand],
+    [1.44, 0.79, 7.4, 0.73, stone],
+    [8.84, 0.75, 0.63, 1.09, sand],
+    [9.47, 1.09, 0.23, 1.09, ivory],
+  ]) {
+    taper(x, y, z, r, h, e, col, 12);
+  }
+  for (const s of [-1, 1])
+    box(x + s * 0.43, 9.7, z, 0.28, 13.4, 0.48, sand, ash);
+  box(x, 9.7, z, 0.65, 13.35, 0.8, ash, recess);
+  box(x, 22.6, z, 1.66, 0.48, 1.6, sand, ash);
+}
+function paving(x, z, w, d, y, col) {
+  poly(
+    col,
+    [x - w / 2, y, z - d / 2],
+    [x + w / 2, y, z - d / 2],
+    [x + w / 2, y, z + d / 2],
+    [x - w / 2, y, z + d / 2],
+  );
+}
+paving(0, 51, 35.9, 102, 0.42, 0x817078);
+paving(0, 109, 26, 14, 0.42, 0x817078);
+paving(0, 49, 3.9, 98, 0.445, 0x812f41);
+for (const s of [-1, 1]) {
+  paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
+  box(s * 11.9, 13.1, 51, 11.8, 0.47, 102, ash, dusk);
+  box(s * 6.65, 14.33, 51, 1.2, 8.45, 102, ash, dusk);
+  for (const y of [14.1, 19.7, 22.3])
+    box(s * 6.65, y, 51, 1.7, 0.36, 102, sand, ash);
+  for (const [start, end] of [
+    [1, 48],
+    [64, 102],
+  ])
+    box(s * 17.83, 0, (start + end) / 2, 0.3, 13.5, end - start, ash, dusk);
+  local(s * 23.6, 56, (-s * Math.PI) / 2, () => {
+    panel(0, 0, 0, 16, 32, dusk);
+    rose(0, 9, -0.15, 3.8);
+    for (const u of [-5, 0, 5]) stained(u, 0.65, -0.12, 3, 4.8);
+  });
+  for (const z of [2, 12, 22, 32, 42, 52, 62, 72, 82, 92, 102])
+    pier(s * 6.5, z);
+  for (let z = 7; z < 102; z += 10) {
+    local(s * 6.5, z, (-s * Math.PI) / 2, () => {
+      rib(10, 9.55, 4.65, 0.5);
+      for (const u of [-3, 0, 3]) lancet(u, 15, -0.68, 2.75, 4.7, sand, deep);
+      panel(0, 22.65, 0.1, 10, 10, dusk);
+      stained(0, 23, -0.14, 5.8, 8.65);
+    });
+    local(s * 17.6, z, (-s * Math.PI) / 2, () => {
+      if (z < 48 || z > 64)
+        for (const u of [-2, 2]) stained(u, 1.22, 0, 3.45, 11);
+    });
+    for (const offset of [-2.3, 2.3]) {
+      if ((z > 46 && z < 70) || z > 86) continue;
+      const b = z + offset;
+      box(s * 3.87, 0.45, b, 3.4, 0.55, 0.68, 0x643f38, 0x362833, 0xae7547);
+      box(s * 3.87, 1, b - 0.3, 3.4, 0.59, 0.13, 0x533137, 0x372537, brass);
+      box(s * 3.87, 1.54, b - 0.3, 3.5, 0.08, 0.19, brass);
+    }
+  }
+}
+for (let z = 2; z <= 102; z += 10) {
+  local(0, z, 0, () => rib(13, 23, 8.6, 0.28));
+  if (z === 102) break;
+  for (const s of [-1, 1])
+    local(0, z + 5, s * Math.atan2(10, 13), () =>
+      rib(Math.hypot(13, 10), 23, 8.6, 0.14),
+    );
+  for (let i = 0; i < 12; i++) {
+    const p = (k, v) => {
+      const t = k / 6 - 1;
+      return [
+        t * 6.8,
+        23.2 + 8.95 * Math.sqrt(1 - 0.55 * Math.abs(t) - 0.45 * t * t),
+        v,
+      ];
+    };
+    poly(
+      i % 2 ? 0x635165 : 0x715e69,
+      p(i, z),
+      p(i, z + 10),
+      p(i + 1, z + 10),
+      p(i + 1, z),
+    );
+  }
+  taper(0, 30.95, z + 5, 0.52, 0.68, 0.24, gold);
+}
+local(0, 1.1, Math.PI, () => {
+  panel(0, 5.42, 0, 35.9, 28, dusk);
+  rose(0, 23, -0.15, 5.7);
+  for (let j = -5; j <= 5; j++) lancet(j * 1.09, 7, -0.2, 1, 8, brass, deep);
+});
+for (let i = -4; i <= 4; i++)
+  local(0, 102, (i * Math.PI) / 9, () => {
+    const w = 2 * 16.9 * Math.tan(Math.PI / 18);
+    panel(0, 0, 16.9, w + 0.03, 14, dusk);
+    stained(0, 1, 16.84, w * 0.9, 12);
+    panel(0, 13, 7.25, 2.59, 20, dusk);
+    stained(0, 15, 7.17, 2.43, 14);
+    box(0, 13, 12, 5.95, 0.4, 10, ash, dusk);
+  });
+box(0, 32.3, 103, 16, 0.4, 18, dusk, dusk);
+for (let i = 0; i < 3; i++)
+  box(0, 0.42 + i * 0.18, 92, 10 - i, 0.18, 8 - i, sand, ash, ivory);
+box(0, 0.96, 91, 4.4, 1.14, 1.4, ash, dusk);
+box(0, 2.1, 91, 5.3, 0.26, 2, ivory, sand, white);
+box(0, 0.54, 97, 0.36, 10, 0.4, gold, brass);
+box(0, 7.86, 97, 4.8, 0.35, 0.4, gold, brass);
+for (const s of [-1, 1])
+  for (const z of [12, 32, 52, 72, 89, 94]) {
+    const x = s * (z > 80 ? 3 : 5.33);
+    taper(x, 0.45, z, 0.52, 1.85, 0.11, brass);
+    box(x, 2.26, z, 1.44, 0.11, 0.18, brass);
+    for (const u of [-0.55, 0, 0.55]) {
+      box(x + u, 2.37, z, 0.13, 0.58, 0.13, white);
+      taper(x + u, 2.95, z, 0.12, 0.36, 0, gold, 6);
+    }
+  }
+// Quays and the parvis.
+poly(0xe3c69c, [-71, 0, -94], [71, 0, -94], [71, 0, 154], [-71, 0, 154]);
+for (const s of [-1, 1])
+  local(s * 71, 30, (s * Math.PI) / 2, () => panel(0, -2, 0, 248, 2, shade));
+local(0, 154, Math.PI, () => panel(0, -2, 0, 142, 2, shade));
+poly(
+  0x82a6af,
+  [-185, -3.6, -170],
+  [185, -3.6, -170],
+  [185, -3.6, 230],
+  [-185, -3.6, 230],
+);
+for (let i = -11; i <= 11; i++) {
+  panel(i * 6, -2, -94, 6, 2, shade);
+  const x = i * 6;
+  poly(
+    0xc4a884,
+    [x, 0.008, -93],
+    [x + 0.09, 0.008, -93],
+    [x + 0.09, 0.008, -3],
+    [x, 0.008, -3],
+  );
+}
+for (let i = 1; i < 24; i++) {
+  const z = -4 * i;
+  poly(
+    0xc4a884,
+    [-70, 0.018, z],
+    [70, 0.018, z],
+    [70, 0.018, z + 0.074],
+    [-70, 0.018, z + 0.074],
+  );
+}
+for (const s of [-1, 1]) {
+  box(s * 70, 0, 30, 1, 1.1, 247);
+  for (let i = -4; i <= 7; i++) {
+    const z = i * 16,
+      variant = (i + 6 + (s + 1)) % 4,
+      h = [13, 17, 15, 20][variant];
+    const plaster = [0xdab486, 0xf4dda9, 0xc79172, 0xeecda0][variant];
+    local(s * (104 + variant * 0.55), z, (-s * Math.PI) / 2, () => {
+      panel(0, -3.6, -11.5, 16, 3.6, shade);
+      paving(0, 0, 16, 23, 0, shade);
+      box(0, 0, 0, 15.98, h, 18, plaster, shade);
+      local(0, 0, Math.PI / 2, () => roof(0, h, -8, 19, 5 + variant, 16));
+      box(4, h + 2, 1, 1.42, 6 + variant, 1.6, 0xb67653, recess);
+      box(4, h + 7.8 + variant, 1, 1.72, 0.48, 1.9, ivory);
+      for (const x of [-5, 0, 5]) {
+        panel(x, h, -9.65, 2.55, 2.3, plaster);
+        roof(x, h + 2.3, -9.9, 3.1, 1.72, 4);
+        lancet(x, h + 0.05, -9.7, 1.72, 2, shade, glass);
+      }
+      for (let y = 0; y < h - 3; y += 4) {
+        panel(0, y, -9.12, 16, 0.29, ivory);
+        for (const x of [-6, -3, 0, 3, 6]) {
+          if (!y) {
+            lancet(x, 0.28, -9.09, 2.8, 3.67, shade, x ? deep : 0x6c3e3a);
+            continue;
+          }
+          panel(x, y + 0.62, -9.04, 1.9, 2.94, ivory);
+          panel(x, y + 0.79, -9.09, 1.57, 2.57, glass);
+          panel(x, y + 0.79, -9.13, 0.13, 2.57, stone);
+          panel(x, y + 2.51, -9.14, 1.57, 0.14, stone);
+          panel(x, y + 0.52, -9.28, 2.21, 0.19, stone);
+        }
+      }
+    });
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = s * (32 + i * 3.6),
+      z = -9 - i * 12;
+    box(x, 0, z, 2, 1.2, 2);
+    taper(x, 1.2, z, 0.36, 5, 0.19, lead);
+    box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone);
+    taper(x, 7.8, z, 1, 1.45, 0, lead, 4);
+    poly(
+      0xad9587,
+      [x - 1, 0.03, z - 1],
+      [x + 1, 0.03, z - 1],
+      [x + 7, 0.03, z + 3],
+      [x + 5, 0.03, z + 3],
+    );
+  }
+}
+// Back the segmented vault to cover subpixel gaps between BSP fragments.
+poly(
+  0x86abc0,
+  [-158, 126, -128],
+  [-158, 126, 188],
+  [158, 126, 188],
+  [158, 126, -128],
+);
+// Warm horizon, blue zenith and concentric aureole.
+const bands = [
+  [-30, 0xffde95],
+  [12, 0xffe59e],
+  [24, 0xffdf92],
+  [38, 0xffd68b],
+  [52, 0xf9cd91],
+  [68, 0xebc594],
+  [83, 0xd8bf9e],
+  [99, 0xbabdaf],
+  [113, 0x9eb7b9],
+  [125, 0x86abc0],
+];
+for (let i = 0; i < 24; i++)
+  local(0, 30, (i * tau) / 24, () => {
+    const w = 300 * Math.tan(Math.PI / 24);
+    for (let j = 1; j < bands.length; j++)
+      panel(
+        0,
+        bands[j - 1][0],
+        150,
+        w + 0.01,
+        bands[j][0] - bands[j - 1][0],
+        bands[j][1],
+      );
+    poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
+  });
+for (const [i, c] of [
+  0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
+].entries())
+  disk(-87, 85, 104 - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
+for (let i = 0; i < 30; i++) {
+  const x = Math.sin(i * 73) * 155,
+    y = 26 + ((i * 47) % 98),
+    z = 143 - i * 0.22,
+    w = 10 + ((i * 31) % 28);
+  if (Math.hypot(x + 79, y - 111) < 38) continue;
+  poly(
+    0xffedb2,
+    [x - w, y, z],
+    [x - w * 0.36, y - 1, z],
+    [x + w, y + 1, z],
+    [x + 0.4 * w, y + 2, z],
+    [x, y + 4, z],
+  );
+  poly(
+    0xfff5cf,
+    [x - w, y, z],
+    [x, y + 4, z],
+    [x + w * 0.4, y + 2, z],
+    [x - w * 0.14, y + 6, z],
+  );
+}
+// Recover the 2003 initial visibility flags from the engine's own projection.
+const header = [3, 1024, 768, 690, 2, vertices.length, faces.length];
+const input = header.concat(
+  vertices.join(",").split(",").map(Number),
+  faces.flat(),
+);
+const { Poligoni } = Engine(input, { video() {}, ChangePal() {} }, {}).state();
+faces.forEach((f, i) => {
+  if (f[0] !== Poligoni[i].Punto1) f[6] = 1;
+});
+writeFileSync(
+  new URL("../docs/models/NOTREDAME.TXT", import.meta.url),
+  [header.slice(0, 5), header.slice(5), ...vertices, ...faces].join("\n") +
+    "\n",
+);
+console.log(header);

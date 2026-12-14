@@ -11,6 +11,12 @@ export function roundEven(v) {
   const n = Math.floor(v);
   return v - n === 0.5 ? n + (n & 1) : Math.round(v);
 }
+function modelIndex(value, limit) {
+  const n = roundEven(value);
+  if (!Number.isSafeInteger(n) || n < 0 || n >= limit)
+    throw Error("Indice o dimensione del modello non validi");
+  return n;
+}
 function integer(v) {
   const n = roundEven(v);
   if (!Number.isFinite(n) || n < -32768 || n > 32767)
@@ -43,8 +49,10 @@ export function Engine(input, Future, walk) {
     DimViewY = integer(input[cursor++]);
     Zoom = integer(input[cursor++]);
     VMode = integer(input[cursor++]);
-    NPunti = integer(input[cursor++]);
-    NPoligoni = integer(input[cursor++]);
+    NPunti = modelIndex(input[cursor++], 2 ** 31);
+    NPoligoni = modelIndex(input[cursor++], 2 ** 31);
+    if (cursor + NPunti * 3 + NPoligoni * 7 > input.length)
+      throw Error("Modello incompleto");
     Punti = Array.from({ length: NPunti + 1 }, () => ({
       X3D: 0,
       Y3D: 0,
@@ -73,9 +81,9 @@ export function Engine(input, Future, walk) {
       Punti[N].Z3D = Math.fround(input[cursor++]);
     }
     for (N = 0; N <= NPoligoni - 1; N++) {
-      Poligoni[N].Punto1 = integer(input[cursor++]);
-      Poligoni[N].Punto2 = integer(input[cursor++]);
-      Poligoni[N].Punto3 = integer(input[cursor++]);
+      Poligoni[N].Punto1 = modelIndex(input[cursor++], NPunti);
+      Poligoni[N].Punto2 = modelIndex(input[cursor++], NPunti);
+      Poligoni[N].Punto3 = modelIndex(input[cursor++], NPunti);
       Poligoni[N].ColorR = integer(input[cursor++]);
       Poligoni[N].ColorG = integer(input[cursor++]);
       Poligoni[N].ColorB = integer(input[cursor++]);
