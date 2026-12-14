@@ -48,7 +48,8 @@ const rect = (x0, x1, z0, z1, y) => [
   [x1, y, z1],
   [x0, y, z1],
 ];
-// Walls between two rings, then the top fanned from its second point.
+// Walls between two rings, then the top fanned from its second point; the
+// bottom too, unless it stands on the ground, which closes it.
 function solid(bottom, top, material, lid = true) {
   const n = bottom.length;
   for (let i = 0; i < n; i++) {
@@ -56,6 +57,7 @@ function solid(bottom, top, material, lid = true) {
     poly(toneOf(material, i, n), bottom[i], bottom[j], top[j], top[i]);
   }
   if (lid) poly(lidOf(material), ...top.slice(1), top[0]);
+  if (bottom[0][1] > -6) poly(toneOf(material, 0, n), ...bottom.toReversed());
 }
 
 // The points of a convex polygon in the order that shows it to an eye at
@@ -157,23 +159,26 @@ sky.forEach((col, i) => {
 tri(0x10182b, [W, 152, S], [W, 152, N], [E, 152, N]);
 tri(0x10182b, [E, 152, N], [E, 152, S], [W, 152, S]);
 
-// The sun, setting behind the hills, and the first stars.
-for (const [r, z, col] of [
-  [23.76, 200, 0xed8955],
-  [22.44, 199, 0xffbd59],
-  [21.12, 198, 0xffed9c],
-  [19.14, 197, 0x612e43],
-  [18.48, 196, 0x231c32],
-])
-  disk(-88, 88, z, r, col, 60);
-for (const [x, y, w, h] of stelle)
-  poly(
-    0xffdb95,
-    [x, y, 194],
-    [x + w, y, 194],
-    [x + w, y + h, 194],
-    [x, y + h, 194],
-  );
+// The sun, setting behind the hills, and the first stars: flat as the
+// mountains, they are drawn on both sides.
+doubleSided(() => {
+  for (const [r, z, col] of [
+    [23.76, 200, 0xed8955],
+    [22.44, 199, 0xffbd59],
+    [21.12, 198, 0xffed9c],
+    [19.14, 197, 0x612e43],
+    [18.48, 196, 0x231c32],
+  ])
+    disk(-88, 88, z, r, col, 60);
+  for (const [x, y, w, h] of stelle)
+    poly(
+      0xffdb95,
+      [x, y, 194],
+      [x + w, y, 194],
+      [x + w, y + h, 194],
+      [x, y + h, 194],
+    );
+});
 
 // ── Mountains ───────────────────────────────────────────────────────
 // Three rows on each side, from the farthest. A ridge is 48 m wide.
@@ -182,22 +187,24 @@ const rows = [
   [0x472b3f, 0x573b4f],
   [0x232031, 0x333041],
 ];
-montagne.forEach(([plane, offset, h], n) => {
-  const side = Math.floor(n / 57),
-    [a, b] = rows[Math.floor((n % 57) / 19)],
-    u = (side % 2 ? -85 : -154) + 14 * (n % 19);
-  const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, plane]);
-  const [l, m, r] = [u, u + 24, u + 48].map((v) => at(v, -8)),
-    peak = at(u + 24 + offset, h);
-  // The far sides are drawn the other way round.
-  if (side < 2) {
-    tri(a, l, m, peak);
-    tri(b, m, r, peak);
-  } else {
-    tri(a, m, l, peak);
-    tri(b, r, m, peak);
-  }
-});
+doubleSided(() =>
+  montagne.forEach(([plane, offset, h], n) => {
+    const side = Math.floor(n / 57),
+      [a, b] = rows[Math.floor((n % 57) / 19)],
+      u = (side % 2 ? -85 : -154) + 14 * (n % 19);
+    const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, plane]);
+    const [l, m, r] = [u, u + 24, u + 48].map((v) => at(v, -8)),
+      peak = at(u + 24 + offset, h);
+    // The far sides are drawn the other way round.
+    if (side < 2) {
+      tri(a, l, m, peak);
+      tri(b, m, r, peak);
+    } else {
+      tri(a, m, l, peak);
+      tri(b, r, m, peak);
+    }
+  }),
+);
 
 // ── Ground ──────────────────────────────────────────────────────────
 tri(0x403338, [W, -6.1, S], [E, -6.1, S], [E, -6.1, N]);
@@ -1332,7 +1339,7 @@ function hut(x, z, r, top, a0, door) {
     ),
   );
   solid(
-    around(x, z, 0.38, -5.9, 9, d - 20),
+    around(x, z, 0.38, -6, 9, d - 20),
     around(x, z, 0.38, -4.4, 9, d - 20),
     0x39252a,
   );

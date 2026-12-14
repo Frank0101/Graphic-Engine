@@ -45,7 +45,7 @@ Se modifichi `modello.js`, verifica che i generatori esistenti producano lo stes
 - `poly()` divide i poligoni a ventaglio dal primo vertice, quindi ogni poligono deve essere **convesso**.
 - L'ordine dei vertici decide la faccia visibile. Mantieni lo stesso verso di `box()`: la faccia superiore è `(x-,z-) → (x+,z-) → (x+,z+) → (x-,z+)`, e la faccia opposta usa l'ordine inverso.
 - **Flag di culling**: non scriverli a mano. `save()` li ricava dal motore stesso: carica il modello con `Engine()` e imposta `1` dove `PoliCull(1)` avrebbe scambiato i vertici.
-- Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo solo per superfici senza spessore visibili da entrambi i lati, come stendardi, vele o fogliame sottile. L'obiettivo è stare sotto il 5% dei triangoli. Pareti, pavimenti, finestre e decorazioni appoggiate restano a una faccia.
+- Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo per le superfici senza spessore: stendardi, vele, fogliame, tetti di paglia, e gli sfondi piatti come stelle, sole e montagne. Tutto ciò che ha uno spessore è un solido chiuso a una faccia.
 - Gli elementi appoggiati a una parete (finestre, rosoni, decorazioni) vanno staccati di qualche centimetro (`0.02`–`0.15`). Due superfici complanari si contendono l'ordine di disegno.
 - Lo sfondo va modellato: `CLS` pulisce lo schermo di nero, quindi cielo, sole, stelle e orizzonte sono triangoli (vedi `bands` in `aureval.js`). Il cielo deve avvolgere tutto il mondo e stare entro la distanza visibile di 320.
 - Le intestazioni usano `3,1024,768,<Zoom>,2`. Lo zoom è una scelta del mondo: 690 per Auréval, 520 per gli altri.
