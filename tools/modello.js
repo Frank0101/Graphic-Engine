@@ -63,7 +63,7 @@ export function createModel({ decimals = 4 } = {}) {
   }
   // Where two solids touch face to face, the two faces lie inside: they
   // are left out, and the solids close up into one.
-  function inside() {
+  function touching() {
     const drop = new Set();
     for (const list of polygons.values())
       for (let i = 0; i < list.length; i++)
@@ -156,7 +156,7 @@ export function createModel({ decimals = 4 } = {}) {
   // Recover the 2003 initial visibility flags from the engine's own projection,
   // then write the TXT. Faces flagged 2 stay double-sided.
   function save(file, zoom = 520) {
-    const faces = unseen(inside());
+    const faces = unseen(touching());
     const header = [3, 1024, 768, zoom, 2, vertices.length, faces.length];
     const input = header.concat(
       vertices.join(",").split(",").map(Number),

@@ -25,7 +25,7 @@ const F = lines
   .map((l) => l.split(",").map(Number))
   .filter((f) => f[6] !== 2);
 const [x0, x1, z0, z1] = box.length ? box.map(Number) : [-1e9, 1e9, -1e9, 1e9];
-const inside = (i) =>
+const inBox = (i) =>
   P[i][0] >= x0 && P[i][0] <= x1 && P[i][2] >= z0 && P[i][2] <= z1;
 const ground = (i) => low(P[i]);
 
@@ -42,7 +42,7 @@ for (const f of F)
 const found = { aperti: [], invertiti: [], condivisi: [], dentro: [] };
 for (const [key, ways] of edges) {
   const [a, b] = key.split(" ").map(Number);
-  if (!inside(a) || !inside(b) || (ground(a) && ground(b))) continue;
+  if (!inBox(a) || !inBox(b) || (ground(a) && ground(b))) continue;
   const where = [a, b].map((i) => P[i].map((v) => v.toFixed(2)).join(" "));
   if (ways.length === 1) found.aperti.push(where);
   else if (ways.length > 2) found.condivisi.push(where);
@@ -51,7 +51,7 @@ for (const [key, ways] of edges) {
 
 const { hidden } = solids(P, F);
 F.forEach((f, i) => {
-  if (!f.slice(0, 3).every(inside) || !hidden(i)) return;
+  if (!f.slice(0, 3).every(inBox) || !hidden(i)) return;
   found.dentro.push(
     f.slice(0, 2).map((k) => P[k].map((v) => v.toFixed(2)).join(" ")),
   );
