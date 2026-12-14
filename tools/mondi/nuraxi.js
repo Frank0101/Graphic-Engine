@@ -361,10 +361,14 @@ function layCourse(at, cuts, y0, y1, A, look, { merge = Infinity, ...opts }) {
 // out; where nobody sees them they stay flush. The main tower opens towards
 // the gate under a lintel, with a small relieving window above it.
 const towerCourses = (top) => coursesOf(-6, top, 2.4, 0.95);
+// Radius of a tower at height y: nearly upright at the foot, leaning in
+// more and more towards the top like the tholos inside, down to 59.5%.
+const towerRadius = (r0, top) => (y) =>
+  r0 * (1 - 0.405 * ((y + 6) / (top + 6)) ** 1.7);
 function tower({ x, z, r0, top, n, raised, door }) {
   const light = (a) => Math.round(21 * Math.cos((a - 192) * deg));
-  const R = (y) => r0 * (1 - (0.405 * (y + 6)) / (top + 6)),
-    tilt = (0.405 * r0) / (top + 6);
+  const R = towerRadius(r0, top),
+    tilt = (y) => (0.405 * 1.7 * r0 * ((y + 6) / (top + 6)) ** 0.7) / (top + 6);
   const at = (a, y, out = 0) => [
     x + (R(y) + out) * Math.cos(a * deg),
     y,
@@ -406,12 +410,29 @@ function tower({ x, z, r0, top, n, raised, door }) {
           : joints(s, e, w);
       layCourse(at, cuts, y0, y1, true, look, {
         depth: [0.06, 0.38],
-        tilt,
+        tilt: tilt(ym),
         merge: 15,
       });
     }
     for (const [s, e] of shut)
       poly(0x0d1214, ...corners(at, s, e, y0, y1, true));
+    // A dark core behind the stones that are seen: the stones are flat
+    // chords of the circle, and between courses their joints do not meet.
+    const widest = Math.max(
+        ...spans.flatMap(([s, e]) =>
+          spans.length > 1 && s === spans[1][0] ? [e - s] : [w * 1.6],
+        ),
+      ),
+      sink = (y) => R(y) * (1 - Math.cos((widest * deg) / 2)) + 0.04,
+      inside = (a, y) => at(a, y, -sink(y)),
+      [s, e] = door && c <= last ? spans[0] : [0, 360],
+      parts = Math.ceil((e - s) / 30);
+    for (let k = 0; k < parts; k++) {
+      const a0 = s + ((e - s) * k) / parts,
+        a1 = s + ((e - s) * (k + 1)) / parts;
+      if (raised(ym, a0) || raised(ym, a1))
+        poly(0x111819, ...corners(inside, a0, a1, y0, y1, true));
+    }
   });
   // Crown: corbels, a walkway 2 m wide and a parapet.
   chance(`tower ${x} ${z} crown`);
@@ -471,8 +492,8 @@ function tower({ x, z, r0, top, n, raised, door }) {
 // a false dome of courses each standing out over the one below, closing at
 // the top. The fire on the floor lights the lowest courses.
 const keep = { x: 0, z: 110, r0: 16, top: 34, inner: 7.6, dome: 20 },
-  entrance = { a: 270, half: 1.65 };
-entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 0.6)[1];
+  entrance = { a: 270, half: 2.3 };
+entrance.top = towerCourses(keep.top).find(([, y1]) => y1 >= 1.8)[1];
 // Seen from the passage and above the curtain walls, the stones stand out.
 tower({
   ...keep,
@@ -557,7 +578,7 @@ for (const s of [-1, 1]) {
       around(x, z, Math.max(0.35, r(courses.at(-1)[1])), dome, 9, 0),
     ),
   );
-  const R = (y) => keep.r0 * (1 - (0.405 * (y + 6)) / (keep.top + 6)),
+  const R = towerRadius(keep.r0, keep.top),
     w = entrance.half,
     out = (y) => z - Math.sqrt(R(y) ** 2 - w * w),
     zi = z - Math.sqrt(inner ** 2 - w * w),
@@ -605,6 +626,11 @@ function wall({ along, fixed, outward, lean = 0, breaks, spans, inner }) {
   stack(breaks, 2.3, 0.95).forEach(([y0, y1], c) => {
     chance(`wall ${along} ${fixed} course ${c}`);
     for (const [s, e, slit] of spans(y0, y1)) {
+      // A dark backing shows in the joints where the courses meet.
+      poly(
+        0x111819,
+        ...corners((u, y) => at(u, y, -0.05), s, e, y0, y1, facing(s, e)),
+      );
       if (slit) {
         poly(0x0d1214, ...corners(at, s, e, y0, y1, facing(s, e)));
         continue;
