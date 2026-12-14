@@ -14,7 +14,7 @@ void main(){
 varying mediump vec3 colour;
 void main(){gl_FragColor=vec4(colour,1.0);}`;
   let device = null,
-    useGL = true;
+    preferGL = true;
   function initGL() {
     const gl = surface.getContext("webgl", {
       alpha: false,
@@ -92,22 +92,26 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     };
   }
 
+  function showRenderer() {
+    statusGL.textContent = !device
+      ? "Canvas software · WebGL non disponibile"
+      : preferGL
+        ? "WebGL"
+        : "Canvas software";
+  }
+
   function bootGL() {
     try {
       device = initGL();
-      useGL = true;
-      statusGL.textContent = "";
     } catch (e) {
       device = null;
-      useGL = false;
-      statusGL.textContent = "WebGL non disponibile · rendering software";
     }
+    showRenderer();
   }
   bootGL();
   surface.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     device = null;
-    useGL = false;
     surface.hidden = true;
     statusGL.textContent = "WebGL sospeso · rendering software";
     repaint();
@@ -205,6 +209,12 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     }
   }
   return {
+    toggleRenderer() {
+      if (!device) return;
+      preferGL = !preferGL;
+      showRenderer();
+      repaint();
+    },
     video(width, height) {
       cv.width = w = width;
       cv.height = h = height;
@@ -216,7 +226,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     },
 
     CLS() {
-      gpu = useGL && !!device;
+      gpu = preferGL && !!device;
       if (gpu) device.begin();
       else words.fill(little ? 0xff000000 : 255);
     },

@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id),
   surface = $("surface"),
   statusGL = $("glstatus");
 let engine,
+  future,
   walk,
   paused = false;
 const held = new Set();
@@ -60,7 +61,7 @@ async function start() {
   if (!response.ok) throw Error("NERAVIA.TXT · HTTP " + response.status);
   const city = await response.text();
   walk = { x: 0, y: 0.4, z: 35, yaw: 0, pitch: 0.2, time: 0 };
-  const future = createFuture(cv, surface, statusGL, () => engine?.repaint());
+  future = createFuture(cv, surface, statusGL, () => engine?.repaint());
   engine = Engine(
     city
       .trim()
@@ -104,6 +105,13 @@ function showLight() {
 }
 window.onkeydown = (e) => {
   if (!walk || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === "KeyG" && walk.tree) {
+    if (!e.repeat) {
+      future.toggleRenderer();
+      resetFPS();
+    }
+    return;
+  }
   if (
     !paused &&
     engine &&

@@ -29,6 +29,8 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
+**G** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
+
 ### Illuminazione
 
 | Tasto    | Funzione                                                                            |
