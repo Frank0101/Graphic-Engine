@@ -201,7 +201,7 @@ const transeptRose = (z) => rose(0, 24, z, 7);
 westRose(-0.19);
 for (let i = -18; i <= 18; i++) {
   const x = i * 1.07;
-  panel(x, 21.28, -0.85, 1.04, 1.28, recess);
+  panel(x, 21.28, -0.45, 1.04, 1.28, recess);
   for (const dx of [-0.24, 0.24])
     arch(x + dx, 21.3, -0.87, 0.38, 1.15, stone, 4);
 }
@@ -247,7 +247,7 @@ for (const s of [-1, 1]) {
         const a = 6.41 * k;
         for (let j = 0; j < 6; j++) {
           box(a, 45 + j * 3.55, -7.32, 0.87, 0.23, 1.03, white);
-          arch(a, 45.3 + j * 3.55, -7.45, 0.56, 2.94, shade, 4);
+          arch(a, 45.3 + j * 3.55, -7.2, 0.56, 2.94, shade, 4);
         }
       }
       box(0, 68.48, -6.9, 14, 0.52, 0.78, white);
@@ -282,6 +282,86 @@ function roof(x, y, z, w, h, d) {
   poly(lead, t, r, back(r), back(t));
   poly(lead, l, back(l), back(r), r);
   box(x, y + h, z + d / 2, 0.42, 0.44, d, gold);
+}
+// A polygon seen from outside along out, whichever way its points turn.
+function outward(col, out, ...points) {
+  const [a, b, c] = points,
+    u = b.map((v, k) => v - a[k]),
+    w = c.map((v, k) => v - a[k]),
+    n = [
+      u[1] * w[2] - u[2] * w[1],
+      u[2] * w[0] - u[0] * w[2],
+      u[0] * w[1] - u[1] * w[0],
+    ];
+  poly(
+    col,
+    ...(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0
+      ? points.reverse()
+      : points),
+  );
+}
+// A house on the quay, facing -Z, and its roof as one solid: walls up to
+// h, eaves half a metre out over the front and the back, and the ridge
+// rise above them. Nothing is left inside, between the walls and the roof.
+function house(h, rise, plaster) {
+  const x = 7.99,
+    wall = 9,
+    eave = 9.5,
+    top = h + rise;
+  outward(
+    shade,
+    [0, -1, 0],
+    [-x, 0, -wall],
+    [x, 0, -wall],
+    [x, 0, wall],
+    [-x, 0, wall],
+  );
+  for (const s of [-1, 1]) {
+    outward(
+      plaster,
+      [0, 0, s],
+      [-x, 0, s * wall],
+      [x, 0, s * wall],
+      [x, h, s * wall],
+      [-x, h, s * wall],
+    );
+    outward(
+      shade,
+      [s, 0, 0],
+      [s * x, 0, -wall],
+      [s * x, 0, wall],
+      [s * x, h, wall],
+      [s * x, h, -wall],
+    );
+    // The gable, on the plane of the side wall.
+    outward(
+      lead,
+      [s, 0, 0],
+      [s * x, top, 0],
+      [s * x, h, -eave],
+      [s * x, h, -wall],
+      [s * x, h, wall],
+      [s * x, h, eave],
+    );
+    // Under the eave, and the slope above it.
+    outward(
+      lead,
+      [0, -1, 0],
+      [-x, h, s * eave],
+      [x, h, s * eave],
+      [x, h, s * wall],
+      [-x, h, s * wall],
+    );
+    outward(
+      s < 0 ? glass : lead,
+      [0, 1, s],
+      [-x, h, s * eave],
+      [x, h, s * eave],
+      [x, top, 0],
+      [-x, top, 0],
+    );
+  }
+  box(0, top, 0, 16, 0.44, 0.42, shade, gold);
 }
 // The walls of the nave and the roofs of the aisles are thin shells, open
 // where they meet: drawn on both sides.
@@ -522,10 +602,10 @@ for (const s of [-1, 1]) {
     [0, 48],
     [64, 102],
   ])
-    local(0, (start + end) / 2, (-s * Math.PI) / 2, () =>
+    local(0, (start + end) / 2, (-s * Math.PI) / 2, () => {
+      const span = end - start,
+        r = span / 2;
       doubleSided(() => {
-        const span = end - start,
-          r = span / 2;
         poly(dusk, [-r, 13.1, 6], [-r, 13.1, 18], [r, 13.1, 18], [r, 13.1, 6]);
         panel(0, 13.1, 6.05, span, 7.6, dusk);
         panel(0, 20.7, 6.6, span, 15.3, dusk);
@@ -536,10 +616,11 @@ for (const s of [-1, 1]) {
           [r, 20.7, 6.6],
           [r, 20.7, 6.05],
         );
-        for (const y of [13.8, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
-        panel(0, 0, 17.68, span, 13.5, dusk);
-      }),
-    );
+      });
+      // Flat against the walls: save() turns them to the side that shows.
+      for (const y of [13.8, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
+      panel(0, 0, 17.68, span, 13.5, dusk);
+    });
   local(0, 56, (-s * Math.PI) / 2, () => {
     for (const x of bayCenters)
       for (const [r, y, h, w] of bayWindows) {
@@ -688,12 +769,15 @@ for (const s of [-1, 1])
 box(0, -3.7, 30, 142, 3.7, 248, shade, shade, 0xe3c69c);
 for (const s of [-1, 1])
   box(s * 105, -3.7, 24, 25, 3.7, 192, shade, shade, shade);
-poly(
-  0x82a6af,
-  [-185, -3.6, -170],
-  [185, -3.6, -170],
-  [185, -3.6, 230],
-  [-185, -3.6, 230],
+// The river, seen only from above.
+background(() =>
+  poly(
+    0x82a6af,
+    [-185, -3.6, -170],
+    [185, -3.6, -170],
+    [185, -3.6, 230],
+    [-185, -3.6, 230],
+  ),
 );
 for (let i = -11; i <= 11; i++) {
   const x = i * 6;
@@ -723,8 +807,7 @@ for (const s of [-1, 1]) {
       h = [13, 17, 15, 20][variant];
     const plaster = [0xdab486, 0xf4dda9, 0xc79172, 0xeecda0][variant];
     local(s * (104 + variant * 0.55), z, (-s * Math.PI) / 2, () => {
-      box(0, 0, 0, 15.98, h, 18, plaster, shade);
-      local(0, 0, Math.PI / 2, () => roof(0, h, -8, 19, 5 + variant, 16));
+      house(h, 5 + variant, plaster);
       box(4, h + 2, 1, 1.42, 6 + variant, 1.6, 0xb67653, recess);
       box(4, h + 7.8 + variant, 1, 1.72, 0.48, 1.9, ivory);
       for (const x of [-5, 0, 5]) {
@@ -766,12 +849,14 @@ for (const s of [-1, 1]) {
   }
 }
 // Back the segmented vault to cover subpixel gaps between BSP fragments.
-poly(
-  0x86abc0,
-  [-158, 126, -128],
-  [-158, 126, 188],
-  [158, 126, 188],
-  [158, 126, -128],
+background(() =>
+  poly(
+    0x86abc0,
+    [-158, 126, -128],
+    [-158, 126, 188],
+    [158, 126, 188],
+    [158, 126, -128],
+  ),
 );
 // Warm horizon, blue zenith and concentric aureole.
 const bands = [

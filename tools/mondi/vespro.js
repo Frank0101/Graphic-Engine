@@ -199,9 +199,7 @@ function tower(x, z, r, h) {
   prism(x, z, 6, r, r * 0.87, -6, h, stone);
   prism(x, z, 6, r * 1.1, r * 1.1, h - 1, h + 0.6, trim);
   const top = h + 0.6 + r * 3.8;
-  doubleSided(() =>
-    pyramid(ring(x, z, r * 1.22, h + 0.6, 6), [x, top, z], slate),
-  );
+  pyramid(ring(x, z, r * 1.22, h + 0.6, 6), [x, top, z], slate);
   pyramid(ring(x, z, r * 0.12, top - 0.6, 4), [x, top + 3.4, z], gold);
   for (const s of [-1, 1])
     lancet(x + s * r * 0.31, h - 7, z - r * 0.89, r * 0.24, 4.8, gold);
@@ -368,19 +366,18 @@ for (const s of [-1, 1]) {
     box(x - 3.65, x + 3.65, -12.25, -5.75, y, y + 0.35, trim);
 }
 // Banners on the bridge towers.
+// Flat: save() decides which pieces are drawn on both sides.
 function banner(x) {
-  doubleSided(() => {
-    flatZ(0x982534, x - 1.5, x + 1.5, 4, 14, -13);
-    poly(0x982534, [x - 1.5, 4, -13], [x + 1.5, 4, -13], [x, 1, -13]);
-    flatZ(gold, x - 0.09, x + 0.09, 4, 12, -13.4);
-    disk(x, 9, -13.5, 0.84, gold, 8);
-    disk(x, 9, -13.6, 0.58, 0x982534, 8);
-    flatZ(0xffeb98, x - 0.11, x + 0.11, 5, 13, -13.8);
-    disk(x, 10, -13.9, 0.88, gold, 8);
-    disk(x, 10, -14, 0.61, 0x8c192e, 8);
-    for (const u of [-1.28, 1.28])
-      flatZ(gold, x + u - 0.048, x + u + 0.048, 4, 14, -13.8);
-  });
+  flatZ(0x982534, x - 1.5, x + 1.5, 4, 14, -13);
+  poly(0x982534, [x + 1.5, 4, -13], [x - 1.5, 4, -13], [x, 1, -13]);
+  flatZ(gold, x - 0.09, x + 0.09, 4, 12, -13.4);
+  disk(x, 9, -13.5, 0.84, gold, 8);
+  disk(x, 9, -13.6, 0.58, 0x982534, 8);
+  flatZ(0xffeb98, x - 0.11, x + 0.11, 5, 13, -13.8);
+  disk(x, 10, -13.9, 0.88, gold, 8);
+  disk(x, 10, -14, 0.61, 0x8c192e, 8);
+  for (const u of [-1.28, 1.28])
+    flatZ(gold, x + u - 0.048, x + u + 0.048, 4, 14, -13.8);
 }
 banner(-8.9);
 banner(8.9);
@@ -390,7 +387,7 @@ prism(-5, 9, 10, 3.5, 3.5, -6, -4, stone);
 prism(-5, 9, 10, 3.8, 3.8, -4, -3.4, trim);
 prism(-5, 9, 10, 3.1, 3.1, -3.4, -3.32, dark);
 for (const x of [-8, -2]) box(x - 0.275, x + 0.275, 8.725, 9.275, -4, 1, trim);
-doubleSided(() => pyramid(ring(-5, 9, 5, 1, 6), [-5, 5, 9], slate));
+pyramid(ring(-5, 9, 5, 1, 6), [-5, 5, 9], slate);
 
 // ── Street lamps ────────────────────────────────────────────────────
 for (let z = -41; z <= 11; z += 13)
@@ -425,19 +422,19 @@ for (const r of rami) {
   poly(bark[0], b[2], b[1], b[0]);
   poly(bark[0], ...t);
 }
+// Leaves and fireflies are flat: save() draws them on both sides, unless
+// something covers one side, and leaves out those inside a crown.
 const leafTones = [0xcf5f20, 0xed8628, gold, 0xffeb98];
-doubleSided(() => {
-  for (const [ax, cx, y, tip, z, tone] of foglie)
-    poly(
-      leafTones[tone],
-      [ax, y + 0.25, z],
-      [(ax + cx) / 2, tip, z - 1],
-      [cx, y - 0.25, z],
-    );
-  // Fireflies over the street.
-  for (const [x, y, z, size] of lucciole)
-    poly(gold, [x, y, z], [x + size, y, z], [x + size / 2, y + size, z]);
-});
+for (const [ax, cx, y, tip, z, tone] of foglie)
+  poly(
+    leafTones[tone],
+    [ax, y + 0.25, z],
+    [(ax + cx) / 2, tip, z - 1],
+    [cx, y - 0.25, z],
+  );
+// Fireflies over the street.
+for (const [x, y, z, size] of lucciole)
+  poly(gold, [x, y, z], [x + size, y, z], [x + size / 2, y + size, z]);
 
 // ── Vegetation and stones ───────────────────────────────────────────
 for (const [x, z, r, y, h] of cipressi)
@@ -448,18 +445,21 @@ for (const [x, z, r, y, h] of cespugli)
   pyramid(ring(x, z, r, y, 7), [x, h, z], shrub);
 for (const [x0, x1, z0, z1, y0, y1] of sassi)
   box(x0, x1, z0, z1, y0, y1, stone);
-// Distant trees: a large silhouette and a small one 0.2 m nearer.
-doubleSided(() => {
+// Distant trees: a large silhouette and a small one 0.2 m nearer, both
+// facing the village, on the side of the gap.
+background(() => {
   for (const [axis, u, gap, v, large, small] of sagome) {
     const at = (plane, along, y) =>
-      axis === "x" ? [plane, y, along] : [along, y, plane];
-    poly(0x1a1a2d, at(u, v - 6, -6), at(u, v + 6, -6), at(u, v, large));
-    poly(
-      0x1a1a2d,
-      at(u + gap, v - 3, -6),
-      at(u + gap, v + 3, -6),
-      at(u + gap, v, small),
-    );
+        axis === "x" ? [plane, y, along] : [along, y, plane],
+      // Drawn in this order, the triangle faces +X, or -Z.
+      facing = axis === "x" ? 1 : -1,
+      tree = (...points) =>
+        poly(
+          0x1a1a2d,
+          ...(Math.sign(gap) === facing ? points : points.reverse()),
+        );
+    tree(at(u, v - 6, -6), at(u, v + 6, -6), at(u, v, large));
+    tree(at(u + gap, v - 3, -6), at(u + gap, v + 3, -6), at(u + gap, v, small));
   }
 });
 
@@ -522,9 +522,7 @@ for (const s of [-1, 1]) {
   walls(back(x, z, 3.8, -6, 6), back(x, z, 3.3, 14, 6), stone);
   for (const y of [-5, 8, 14])
     walls(back(x, z, 4, y, 6), back(x, z, 4, y + 0.7, 6), [trim, band]);
-  doubleSided(() =>
-    cone(back(x, z, 4.2, 14.7, 6), [x, 26.7, z], slate.slice(0, 3)),
-  );
+  cone(back(x, z, 4.2, 14.7, 6), [x, 26.7, z], slate.slice(0, 3));
   cone(back(x, z, 0.4, 26.7, 6), [x, 29.7, z], [gold]);
   // Half of the arch over the road, mirrored on the right.
   const arc = (k, r) => {

@@ -3,15 +3,23 @@
 // D the double-sided ones.
 //  - hidden(i): face i lies inside another solid, closed all round or on
 //    the ground only, where it is never seen from outside;
+//  - buried(t, n, own, sides) and covered(t, n, self, own): the same tests
+//    for any triangle t, also double-sided, on the given sides of n;
+//  - pieces(skip): the double-sided triangles in pieces joined by their
+//    edges, leaving out those in skip;
 //  - loose(s): solid s is a flat piece with open edges;
 //  - laid(s): solid s is a flat piece laid on something, with a surface
-//    right behind it, as a window on a wall: never seen from behind, it
-//    needs no thickness.
+//    right behind it, as a window on a wall, or sunk into a solid behind:
+//    never seen from behind, it needs no thickness;
+//  - turned(s): solid s is a flat piece laid on something in front of it,
+//    drawn the wrong way round: never seen from the front, it is laid once
+//    turned.
 
 // The ground of every world lies at y = -6; paths and stones just over it.
 export const ground = (p) => p[1] < -5.9;
 
-export function solids(P, F, D = []) {
+// cover: more triangles, such as the background, that only cover others.
+export function solids(P, F, D = [], cover = []) {
   const parent = F.map((_, i) => i);
   const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
   const walks = new Map();
@@ -46,8 +54,8 @@ export function solids(P, F, D = []) {
     volume.set(root(i), (volume.get(root(i)) ?? 0) + v);
   });
   const host = (s) => volume.get(s) < 0 && !open.has(s);
-  // The right-hand normal of each face, of length 1.
-  const normals = corners.map(([a, b, c]) => {
+  // The right-hand normal of a triangle, of length 1.
+  const normal = ([a, b, c]) => {
     const u = b.map((v, k) => v - a[k]),
       w = c.map((v, k) => v - a[k]),
       n = [
@@ -57,7 +65,8 @@ export function solids(P, F, D = []) {
       ],
       l = Math.hypot(...n);
     return l < 1e-12 ? null : n.map((v) => v / l);
-  });
+  };
+  const normals = corners.map(normal);
   // Points over a face, on a grid of the given step that shrinks by 2%
   // towards the centre, keeping the corners a little inside.
   function* grid([a, b, c], step) {
@@ -114,19 +123,27 @@ export function solids(P, F, D = []) {
     }
     return [...crossings.values()].some((k) => k % 2);
   }
-  // A face is hidden when every point of a grid of 50 cm over it, half a
-  // centimetre out of the face, lies inside another solid.
+  // Triangle t is buried when every point of a grid of 50 cm over it, half
+  // a centimetre off it on each of the given sides of n, lies inside a
+  // solid other than own.
+  function buried(t, n, own, sides) {
+    for (const q of grid(t, 0.5))
+      for (const side of sides) {
+        const p = q.map(
+          (v, k) => v + side * 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k],
+        );
+        if (!inside(p, own)) return false;
+      }
+    return true;
+  }
+  // A face is hidden when it is buried on its outer side.
   function hidden(i) {
     const n = normals[i];
     if (!n || corners[i].every(ground)) return false;
-    for (const q of grid(corners[i], 0.5)) {
-      const p = q.map((v, k) => v - 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k]);
-      if (!inside(p, root(i))) return false;
-    }
-    return true;
+    return buried(corners[i], n, root(i), [-1]);
   }
   // Every triangle, one- and double-sided, binned by cubes of 2 m.
-  const all = [...corners, ...D],
+  const all = [...corners, ...D, ...cover],
     cubes = new Map(),
     cube = (p) => p.map((v) => Math.floor(v / 2));
   all.forEach((t, i) => {
@@ -165,13 +182,20 @@ export function solids(P, F, D = []) {
     const t = (e2[0] * g[0] + e2[1] * g[1] + e2[2] * g[2]) / det;
     return t >= 0 && t <= 1;
   }
-  // A face is laid when, from every point of a grid of 1 m over it, a
-  // segment of 50 cm going behind it meets another triangle. With Y up,
-  // the right-hand normal points behind a one-sided face.
-  function behind(i) {
-    const n = normals[i];
-    if (!n) return true;
-    for (const p of grid(corners[i], 1)) {
+  // Triangle t, number self among the one- and double-sided ones, is
+  // covered along n when, from every point of a grid of 1 m over it, a
+  // segment of 50 cm going that way meets another triangle. Given the solid
+  // own of t, a point just off t that way inside another solid counts too.
+  function covered(t, n, self, own) {
+    for (const p of grid(t, 1)) {
+      if (
+        own !== undefined &&
+        inside(
+          p.map((v, k) => v + 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k]),
+          own,
+        )
+      )
+        continue;
       const from = p.map((v, k) => v + 0.001 * n[k]),
         to = p.map((v, k) => v + 0.5 * n[k]),
         [lo, hi] = [from, to].map(cube),
@@ -181,7 +205,7 @@ export function solids(P, F, D = []) {
         for (let y = Math.min(lo[1], hi[1]); y <= Math.max(lo[1], hi[1]); y++)
           for (let z = Math.min(lo[2], hi[2]); z <= Math.max(lo[2], hi[2]); z++)
             for (const j of cubes.get(`${x} ${y} ${z}`) ?? [])
-              if (j !== i && !seen.has(j)) {
+              if (j !== self && !seen.has(j)) {
                 seen.add(j);
                 if (crosses(from, to, all[j])) found = true;
               }
@@ -189,6 +213,12 @@ export function solids(P, F, D = []) {
     }
     return true;
   }
+  // Whether nothing is seen of face i from the side of n: a surface right
+  // there, or a solid it is sunk into.
+  const shut = (i, n) => covered(corners[i], n, i, root(i));
+  // A face is laid when it is shut behind. With Y up, the right-hand
+  // normal points behind a one-sided face.
+  const behind = (i) => !normals[i] || shut(i, normals[i]);
   // The faces of each solid, and whether it is flat: all its faces on one
   // plane, turned the same way.
   const members = new Map();
@@ -213,6 +243,94 @@ export function solids(P, F, D = []) {
   }
   // A flat piece with open edges: laid on something, or a billboard.
   const loose = (s) => open.has(s) && flat(s),
-    laid = (s) => loose(s) && members.get(s).every((i) => behind(i));
-  return { root, hidden, members, loose, laid };
+    laid = (s) => loose(s) && members.get(s).every((i) => behind(i)),
+    turned = (s) =>
+      loose(s) &&
+      members.get(s).every(
+        (i) =>
+          !normals[i] ||
+          shut(
+            i,
+            normals[i].map((v) => -v),
+          ),
+      );
+  // The double-sided triangles in pieces joined by their edges, each with
+  // whether it is closed, whether it lies in solids on both sides, and,
+  // for a flat piece, the side nothing of it is seen from, if any.
+  function pieces(skip = new Set()) {
+    const parent = D.map((_, i) => i),
+      top = (i) => (parent[i] === i ? i : (parent[i] = top(parent[i]))),
+      walked = new Map();
+    D.forEach((t, i) => {
+      if (skip.has(i)) return;
+      for (let k = 0; k < 3; k++) {
+        const [a, b] = [t[k], t[(k + 1) % 3]].map((p) => p.join(" ")),
+          key = a < b ? `${a}|${b}` : `${b}|${a}`;
+        if (walked.has(key)) parent[top(i)] = top(walked.get(key)[0]);
+        else walked.set(key, []);
+        walked.get(key).push(i);
+      }
+    });
+    const open = new Set();
+    for (const list of walked.values())
+      if (list.length !== 2) open.add(top(list[0]));
+    const groups = new Map();
+    D.forEach((_, i) => {
+      if (skip.has(i)) return;
+      if (!groups.has(top(i))) groups.set(top(i), []);
+      groups.get(top(i)).push(i);
+    });
+    return [...groups].map(([g, list]) => {
+      const n0 = list.map((i) => normal(D[i])).find(Boolean),
+        a = D[list[0]][0],
+        dot = (u, v) => u.reduce((s, x, k) => s + x * v[k], 0),
+        flat =
+          n0 &&
+          list.every((i) => {
+            const n = normal(D[i]);
+            return (
+              !n ||
+              (Math.abs(dot(n, n0)) > 0.9999 &&
+                D[i].every(
+                  (p) =>
+                    Math.abs(
+                      dot(
+                        p.map((v, k) => v - a[k]),
+                        n0,
+                      ),
+                    ) < 0.001,
+                ))
+            );
+          });
+      return {
+        list,
+        closed: !open.has(g),
+        sunk:
+          !!n0 &&
+          list.every((i) => {
+            const n = normal(D[i]);
+            return !n || buried(D[i], n, -1, [-1, 1]);
+          }),
+        shut: flat
+          ? ([1, -1]
+              .map((side) => n0.map((v) => side * v))
+              .find((n) =>
+                list.every((i) => covered(D[i], n, corners.length + i, -1)),
+              ) ?? null)
+          : null,
+      };
+    });
+  }
+  return {
+    pieces,
+    root,
+    hidden,
+    members,
+    loose,
+    laid,
+    turned,
+    normal,
+    buried,
+    covered,
+  };
 }

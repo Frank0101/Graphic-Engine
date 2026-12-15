@@ -12,6 +12,13 @@
 //  - faces inside another solid, closed all round or on the ground only:
 //    hidden from outside and seen from inside it, they are wasted, unless
 //    the two solids are meant to go into each other or only touch there.
+// and, for the pieces of double-sided triangles joined by their edges:
+//  - closed pieces: a volume, to be drawn as a one-sided solid;
+//  - pieces inside a solid on both sides: wasted;
+//  - flat pieces with a surface behind every point on one side, or sunk
+//    into a solid on that side: they can be one-sided, facing the other
+//    way;
+//  - all the others: billboards and thin shells, each to be explained.
 import { readFileSync } from "node:fs";
 import { solids, ground as low } from "./solidi.js";
 
@@ -24,8 +31,9 @@ const P = lines.slice(2, 2 + nv).map((l) => {
 });
 const all = lines.slice(2 + nv).map((l) => l.split(",").map(Number)),
   F = all.filter((f) => f[6] !== 2),
-  D = all.filter((f) => f[6] === 2).map((f) => f.slice(0, 3).map((i) => P[i]));
-const { root, hidden, laid } = solids(P, F, D);
+  twoSided = all.filter((f) => f[6] === 2),
+  D = twoSided.map((f) => f.slice(0, 3).map((i) => P[i]));
+const { root, hidden, laid, pieces: twoSidedPieces } = solids(P, F, D);
 const [x0, x1, z0, z1] = box.length ? box.map(Number) : [-1e9, 1e9, -1e9, 1e9];
 const inBox = (i) =>
   P[i][0] >= x0 && P[i][0] <= x1 && P[i][2] >= z0 && P[i][2] <= z1;
@@ -48,6 +56,10 @@ const found = {
   invertiti: [],
   condivisi: [],
   dentro: [],
+  "doppi chiusi": [],
+  "doppi dentro": [],
+  "doppi appoggiati": [],
+  doppi: [],
 };
 const pieces = new Map();
 for (const [key, { ways, face }] of edges) {
@@ -68,6 +80,23 @@ F.forEach((f, i) => {
     f.slice(0, 2).map((k) => P[k].map((v) => v.toFixed(2)).join(" ")),
   );
 });
+// The double-sided triangles, in pieces joined by their edges.
+for (const { list, closed, sunk, shut } of twoSidedPieces()) {
+  if (!list.every((i) => twoSided[i].slice(0, 3).every(inBox))) continue;
+  const kind = closed
+    ? "doppi chiusi"
+    : sunk
+      ? "doppi dentro"
+      : shut
+        ? "doppi appoggiati"
+        : "doppi";
+  for (const i of list)
+    found[kind].push(
+      twoSided[i]
+        .slice(0, 2)
+        .map((k) => P[k].map((v) => v.toFixed(2)).join(" ")),
+    );
+}
 for (const [name, list] of Object.entries(found)) {
   console.log(`${name}: ${list.length}`);
   // Grouped by cubes of 8 m round their middle, the biggest first.

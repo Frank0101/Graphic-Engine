@@ -475,15 +475,19 @@ for (const s of [-1, 1]) {
     pinnacle(s * 20.2, 18.6, z + 2.55, 0.5, 5.2);
     pinnacle(s * 12.1, 21.2, z + 2.55, 0.42, 4.4);
     local(s * 26.42, z, (s * Math.PI) / 2, () => {
-      coloredWindow(0, 3, -0.03, 3.25, 11.8);
+      // The last bay ends at the corner: no window would fit the wall.
+      if (k < 12) coloredWindow(0, 3, -0.03, 3.25, 11.8);
       for (const y of [2.65, 15.3]) stringcourse(0, y, -0.15, 4.98, 0.32);
     });
   }
 }
 gable(0, 21.8, 85.25, 11.4, 11.1);
+// Lancets under the gable, each one kept within its slopes.
 for (let i = -4; i <= 4; i++) {
-  const x = i * 1.1;
-  lancet(x, 23.13, 85.19, 0.78, 5.2 - 0.8 * Math.abs(i), dusk);
+  const x = i * 1.1,
+    room = 11.1 * (1 - (Math.abs(x) + 0.39) / 5.7) - 1.33 - 0.25,
+    h = Math.min(5.2 - 0.8 * Math.abs(i), room);
+  if (h > 1) lancet(x, 23.13, 85.19, 0.78, h, dusk);
 }
 for (const s of [-1, 1])
   for (const x of [5.18, 7.2, 11, 13.65]) {
@@ -578,13 +582,14 @@ function manor(x, y, z, w, d, h, style, angle = 0) {
     for (const s of [-1, 1])
       for (const u of [-1, 0, 1]) {
         local((s * w) / 2, u * d * 0.29, (s * Math.PI) / 2, () => {
+          // The upper window stays below the eave, on the wall.
           for (let j = 1; j <= 2; j++)
             lancet(
               0,
               y + h * (0.2 + 0.29 * j),
               -0.045,
               1.85,
-              2.65,
+              Math.min(2.65, h * 0.2),
               j % 2 ? dusk : blue,
             );
         });

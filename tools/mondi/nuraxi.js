@@ -1121,15 +1121,13 @@ for (const [x0, x1, y0, y1, z0, z1] of [
     rough(tones[i], b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]);
   rough(tones[3], t[1], t[2], t[3], t[0]);
 }
-// The lamp, a flat plate: drawn both ways.
-doubleSided(() =>
-  poly(
-    0xc4d6da,
-    [-0.16, 2.274, 82.76],
-    [0.16, 2.274, 82.76],
-    [0.16, 2.946, 82.76],
-    [-0.16, 2.946, 82.76],
-  ),
+// The lamp, a flat plate.
+poly(
+  0xc4d6da,
+  [-0.16, 2.274, 82.76],
+  [0.16, 2.274, 82.76],
+  [0.16, 2.946, 82.76],
+  [-0.16, 2.946, 82.76],
 );
 // Side and back walls, their outer faces battered.
 for (const s of [-1, 1])
@@ -1210,18 +1208,17 @@ for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
   // Its foot, inside the brazier, closes it.
   cap(flames[colour], [x, base - 10, z], square);
 }
-doubleSided(() => {
-  for (const [x, y, z0] of scintille) {
-    const z = moved(x, z0);
-    poly(
-      0xffaf3d,
-      [x, y, z],
-      [x + 0.08, y, z],
-      [x + 0.08, y + 0.17, z],
-      [x, y + 0.17, z],
-    );
-  }
-});
+// Sparks, flat: save() leaves out those inside a solid.
+for (const [x, y, z0] of scintille) {
+  const z = moved(x, z0);
+  poly(
+    0xffaf3d,
+    [x, y, z],
+    [x + 0.08, y, z],
+    [x + 0.08, y + 0.17, z],
+    [x, y + 0.17, z],
+  );
+}
 // Pedestals in pairs beside the path, 12 m apart, bent with it: x moves by
 // slope and bend over the distance from the middle of each pedestal.
 for (const [z, x0, slope, bend] of [
@@ -1329,14 +1326,12 @@ function hut(x, z, r, top, a0, door) {
   slab(r - 1, r + 1, -w - 1.36, -w, -6, top - h);
   slab(r - 1, r + 1, w, w + 1.36, -6, top - h);
   slab(r - 1.2, r + 1.2, -w - 2, w + 2, top - h, top - h + 1.6);
-  doubleSided(() =>
-    poly(
-      0xffc467,
-      local(r + 1.24, -0.16, top - h + 0.4),
-      local(r + 1.24, 0.16, top - h + 0.4),
-      local(r + 1.24, 0.16, top - h + 1.2),
-      local(r + 1.24, -0.16, top - h + 1.2),
-    ),
+  poly(
+    0xffc467,
+    local(r + 1.24, -0.16, top - h + 0.4),
+    local(r + 1.24, 0.16, top - h + 0.4),
+    local(r + 1.24, 0.16, top - h + 1.2),
+    local(r + 1.24, -0.16, top - h + 1.2),
   );
   solid(
     around(x, z, 0.38, -6, 9, d - 20),

@@ -198,9 +198,7 @@ function lamp(x, z) {
   square(x, z, 0.32, -4.2, -0.8, slate);
   square(x, z, 0.825, -0.8, -0.4, bronze);
   square(x, z, 0.43, -0.4, 1.6, glass);
-  doubleSided(() =>
-    pyramid(ring(x, z, Math.SQRT2, 1.6, 4), [x, 3.3, z], slate),
-  );
+  pyramid(ring(x, z, Math.SQRT2, 1.6, 4), [x, 3.3, z], slate);
   pyramid(ring(x, z, 0.15, 3.3, 4), [x, 4.3, z], gold);
 }
 for (const z of [5, 25, 45, 61, 85, 107, 131, 153])
@@ -254,12 +252,10 @@ function tower(x, z, h, top, tone, banner) {
       const u = x + s * 0.9 * h,
         v = z + t * 0.9 * h;
       square(u, v, 0.75, top, top + 3, masonry);
-      doubleSided(() =>
-        pyramid(
-          ring(u, v, 0.94 * Math.SQRT2, top + 3, 4),
-          [u, top + 9, v],
-          slate,
-        ),
+      pyramid(
+        ring(u, v, 0.94 * Math.SQRT2, top + 3, 4),
+        [u, top + 9, v],
+        slate,
       );
     }
   }
@@ -267,15 +263,15 @@ function tower(x, z, h, top, tone, banner) {
   pyramid(ring(x, z, eaves * Math.SQRT2, top, 4), [x, roof, z], slate, !flush);
   pyramid(ring(x, z, 0.5, roof, 4), [x, roof + 5, z], gold);
   diamond(warm, x, roof + 3, z - 0.4, 1, 2);
-  if (banner) doubleSided(() => flag(x, z - h));
+  if (banner) flag(x, z - h);
 }
 // Banner hanging on a wall facing -Z at z, its tip at height y.
 function flag(x, z, y = 0, col = 0xaa3042) {
   flatZ(col, x - 1.65, x + 1.65, y + 3, y + 13, z - 0.3);
   poly(
     col,
-    [x - 1.65, y + 3, z - 0.3],
     [x + 1.65, y + 3, z - 0.3],
+    [x - 1.65, y + 3, z - 0.3],
     [x, y, z - 0.3],
   );
   for (const u of [-1.48, 1.48])
@@ -429,9 +425,7 @@ rose(0, 25, 163, 8);
 // The nave: pillars, transverse ribs, the roof and the apse wall.
 for (const x of [-8, -13, -18, -23, 8, 13, 18, 23]) {
   box(x - 0.7, x + 0.7, 175.5, 196.5, -6, 14, bronze);
-  doubleSided(() =>
-    pyramid(ring(x, 186, Math.SQRT2, 14, 4), [x, 19, 186], slate),
-  );
+  pyramid(ring(x, 186, Math.SQRT2, 14, 4), [x, 19, 186], slate);
 }
 for (const x of [-12, -8, -4, 4, 8, 12]) window(x, -2, 198, 1.4, glass, 19);
 box(-25, 25, 198.5, 201.5, -6, 26, stone);
@@ -442,10 +436,16 @@ for (const z of [173, 181, 189, 196]) {
     square(x, z, 0.85, -2, -1.45, bronze);
     square(x, z, 1, 14, 14.8, gold);
   }
-  doubleSided(() => {
-    for (const s of [-1, 1])
-      poly(bronze, [s * 6, 14, z], [0, 20, z], [0, 21, z], [s * 6, 15, z]);
-  });
+  // Both halves face the same way, as one flat piece.
+  for (const s of [-1, 1]) {
+    const points = [
+      [s * 6, 14, z],
+      [0, 20, z],
+      [0, 21, z],
+      [s * 6, 15, z],
+    ];
+    poly(bronze, ...(s < 0 ? points.reverse() : points));
+  }
 }
 doubleSided(() => {
   for (const s of [-1, 1])
@@ -466,9 +466,7 @@ box(-4, 4, 193, 197, -6, -5.45, masonry);
 box(-3, 3, 193.5, 196.5, -5.45, -4.9, masonry);
 box(-2, 2, 194, 196, -4.9, -4.35, masonry);
 prism(0, 195, 6, 1.5, 0.9, -4.35, -1.35, bronze);
-doubleSided(() =>
-  poly(glass, [-1.1, 0, 195], [0, 2.3, 195], [1.1, 0, 195], [0, -2.3, 195]),
-);
+poly(glass, [-1.1, 0, 195], [0, 2.3, 195], [1.1, 0, 195], [0, -2.3, 195]);
 
 // ── Pavilion on the cross canal ─────────────────────────────────────
 {
@@ -491,10 +489,8 @@ doubleSided(() =>
   poly(masonry[3], ...ring(x, z, 12, 17, 12).toReversed());
   pyramid(ring(x, z, 9.6, 24, 12), [x, 31, z], slate, false);
   pyramid(ring(x, z, 0.8, 31, 6), [x, 39, z], gold);
-  doubleSided(() => {
-    disk(x, 5, z - 1, 5, 0x248b94, 24);
-    disk(x, 5, z - 1.1, 4.6, glass, 24);
-  });
+  disk(x, 5, z - 1, 5, 0x248b94, 24);
+  disk(x, 5, z - 1.1, 4.6, glass, 24);
 }
 
 // ── Sailing boats on the cross canal ────────────────────────────────
@@ -504,11 +500,9 @@ const hull = (x, z, rx, rz, y) =>
 for (const x of [22, 43, 64]) {
   solid(hull(x, 130, 9, 2, -6), hull(x, 130, 12.15, 2.7, -3), slate);
   square(x, 130, 0.275, -3, 18, bronze);
-  doubleSided(() => {
-    poly(0xe6bc89, [x - 0.4, 17, 130], [x - 8, 1, 130], [x - 0.4, 1, 130]);
-    poly(0xaa3042, [x + 0.4, 17, 130], [x + 8, 1, 130], [x + 0.4, 1, 130]);
-    flag(x, 130.1, 1, 0x742235);
-  });
+  poly(0xe6bc89, [x - 0.4, 17, 130], [x - 8, 1, 130], [x - 0.4, 1, 130]);
+  poly(0xaa3042, [x + 0.4, 17, 130], [x + 8, 1, 130], [x + 0.4, 1, 130]);
+  flag(x, 130.1, 1, 0x742235);
 }
 
 // ── Houses ──────────────────────────────────────────────────────────

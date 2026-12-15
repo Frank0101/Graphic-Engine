@@ -85,33 +85,63 @@ export function createModel({ decimals = 4 } = {}) {
     const gone = new Set([...drop].flatMap((p) => p.faces));
     return faces.filter((f) => !gone.has(f));
   }
-  // A solid lying all inside another, closed one is never seen: left out.
+  // A solid lying all inside another, closed one is never seen: left out,
+  // and so is a double-sided triangle inside one.
   // A flat piece is drawn on both sides, unless it is laid on something
-  // that hides it from behind, as a window on a wall.
+  // that hides it from behind, as a window on a wall, or in front, when it
+  // is turned round.
   function unseen(faces) {
     const P = vertices.map((key) => {
         const [x, y, z] = key.split(",").map(Number);
         return [x, -y, z];
       }),
       F = faces.filter((f) => f[6] !== 2 && !backgroundFaces.has(f)),
-      D = faces
-        .filter((f) => f[6] === 2)
-        .map((f) => f.slice(0, 3).map((i) => P[i])),
-      { root, hidden, members, loose, laid } = solids(P, F, D),
+      twoSided = faces.filter((f) => f[6] === 2),
+      corners = (f) => f.slice(0, 3).map((i) => P[i]),
+      D = twoSided.map(corners),
+      // The background is no solid, but it covers what lies against it.
+      cover = faces.filter((f) => backgroundFaces.has(f)).map(corners),
+      { root, hidden, members, loose, laid, turned, normal, buried, pieces } =
+        solids(P, F, D, cover),
       seen = new Set();
     F.forEach((f, i) => {
       if (!hidden(i)) seen.add(root(i));
     });
     for (const [s, list] of members)
-      if (seen.has(s) && loose(s) && !laid(s))
-        for (const i of list) F[i][6] = 2;
+      if (seen.has(s) && loose(s) && !laid(s)) {
+        const round = turned(s);
+        for (const i of list)
+          if (round) [F[i][1], F[i][2]] = [F[i][2], F[i][1]];
+          else F[i][6] = 2;
+      }
     const gone = new Set(F.filter((f, i) => !seen.has(root(i))));
+    // A double-sided triangle inside a solid on both sides is never seen.
+    const sunk = new Set();
+    twoSided.forEach((f, i) => {
+      const n = normal(D[i]);
+      if (n && buried(D[i], n, -1, [-1, 1])) {
+        gone.add(f);
+        sunk.add(i);
+      }
+    });
+    // A flat double-sided piece never seen from one side is laid on it:
+    // one-sided, its right-hand normal pointing to that side.
+    for (const { list, shut } of pieces(sunk))
+      if (shut)
+        for (const i of list) {
+          const f = twoSided[i],
+            n = normal(D[i]);
+          if (n && n.reduce((s, v, k) => s + v * shut[k], 0) < 0)
+            [f[1], f[2]] = [f[2], f[1]];
+          f[6] = 0;
+        }
     return faces.filter((f) => !gone.has(f));
   }
   // Faces drawn inside are visible from both sides (flag 2): surfaces without
   // thickness made of pieces on different planes, such as banners, roofs or
   // hills. Every one-sided face belongs to a closed solid, or to a flat
-  // piece, which save() leaves one-sided only when it is laid on something.
+  // piece, which save() leaves one-sided only when it is laid on something;
+  // a flat piece drawn inside and laid on one side is made one-sided too.
   function doubleSided(draw) {
     const prev = culling;
     culling = 2;

@@ -525,16 +525,20 @@ oval([-6.8, -0.04, 6.9], [1.31, 0.52, 0.88], stones, 9, 5, 1.8);
 frog(-6.8, 6.84, 0.445, 0.52, 1);
 
 function fern(x, z, size, phase) {
+  // A point of frond j, t along it and w across.
+  const frond = (j) => {
+    const a = phase + (j * tau) / 6,
+      c = Math.cos(a),
+      s = Math.sin(a);
+    return (t, w) => [
+      x + size * (c * t - s * w),
+      -0.08 + size * (1.75 * t - 1.28 * t * t),
+      z + size * (s * t + c * w),
+    ];
+  };
   doubleSided(() => {
     for (let j = 0; j < 6; j++) {
-      const a = phase + (j * tau) / 6,
-        c = Math.cos(a),
-        s = Math.sin(a);
-      const at = (t, w) => [
-        x + size * (c * t - s * w),
-        -0.08 + size * (1.75 * t - 1.28 * t * t),
-        z + size * (s * t + c * w),
-      ];
+      const at = frond(j);
       for (let k = 1; k < 5; k++) {
         const t = k / 5;
         for (const dir of [-1, 1]) {
@@ -547,9 +551,13 @@ function fern(x, z, size, phase) {
           );
         }
       }
-      poly(0x789457, at(0.73, -0.042), at(1, 0), at(0.73, 0.042));
     }
   });
+  // The tip of each frond is flat: save() turns it to the side that shows.
+  for (let j = 0; j < 6; j++) {
+    const at = frond(j);
+    poly(0x789457, at(0.73, -0.042), at(1, 0), at(0.73, 0.042));
+  }
 }
 for (const [x, z, r, a] of [
   [-2.75, -0.67, 1.05, 0],
