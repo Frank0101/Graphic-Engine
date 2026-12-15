@@ -12,9 +12,11 @@ export function createModel({ decimals = 4 } = {}) {
     faces = [],
     ids = new Map(),
     // One-sided polygons by their corners, to find those that face each other.
-    polygons = new Map();
+    polygons = new Map(),
+    backgroundFaces = new Set();
   let transform = (p) => p,
-    culling = 0;
+    culling = 0,
+    isBackground = false;
 
   // Draw in a frame translated to (x, z) and turned by a around Y.
   function local(x, z, a, draw) {
@@ -55,7 +57,9 @@ export function createModel({ decimals = 4 } = {}) {
         culling,
       ]);
     }
-    if (culling !== 2 && faces.length > first) {
+    if (isBackground) {
+      for (let i = first; i < faces.length; i++) backgroundFaces.add(faces[i]);
+    } else if (culling !== 2 && faces.length > first) {
       const key = [...indices].sort((a, b) => a - b).join(" ");
       if (!polygons.has(key)) polygons.set(key, []);
       polygons.get(key).push({ indices, faces: faces.slice(first) });
@@ -89,7 +93,7 @@ export function createModel({ decimals = 4 } = {}) {
         const [x, y, z] = key.split(",").map(Number);
         return [x, -y, z];
       }),
-      F = faces.filter((f) => f[6] !== 2),
+      F = faces.filter((f) => f[6] !== 2 && !backgroundFaces.has(f)),
       D = faces
         .filter((f) => f[6] === 2)
         .map((f) => f.slice(0, 3).map((i) => P[i])),
@@ -113,6 +117,16 @@ export function createModel({ decimals = 4 } = {}) {
     culling = 2;
     draw();
     culling = prev;
+  }
+  // Distant silhouettes and celestial details intentionally face the playable area.
+  function background(draw) {
+    const prev = isBackground;
+    isBackground = true;
+    try {
+      draw();
+    } finally {
+      isBackground = prev;
+    }
   }
   // Vertical rectangle facing -Z, centred on x.
   function panel(x, y, z, w, h, col) {
@@ -188,6 +202,7 @@ export function createModel({ decimals = 4 } = {}) {
   }
 
   return {
+    background,
     local,
     doubleSided,
     poly,

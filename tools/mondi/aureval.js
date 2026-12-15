@@ -1,7 +1,16 @@
 // Run with node tools/mondi/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
 import { createModel, tau } from "../modello.js";
-const { local, poly, panel, paving, disk, doubleSided, save, ...model } =
-  createModel();
+const {
+  local,
+  poly,
+  panel,
+  paving,
+  disk,
+  doubleSided,
+  background,
+  save,
+  ...model
+} = createModel();
 const stone = 0xefcf94,
   ivory = 0xffe8ac,
   white = 0xfff5cf,
@@ -790,23 +799,23 @@ for (let i = 0; i < 24; i++)
         0,
         bands[j - 1][0],
         150,
-        w + 0.01,
+        w,
         bands[j][0] - bands[j - 1][0],
         bands[j][1],
       );
     poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
   });
-for (const [i, c] of [
-  0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
-].entries())
-  disk(-87, 85, 104 - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
-for (let i = 0; i < 30; i++) {
-  const x = Math.sin(i * 73) * 155,
-    y = 26 + ((i * 47) % 98),
-    z = 143 - i * 0.22,
-    w = 10 + ((i * 31) % 28);
-  if (Math.hypot(x + 79, y - 111) < 38) continue;
-  doubleSided(() => {
+background(() => {
+  for (const [i, c] of [
+    0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
+  ].entries())
+    disk(-87, 85, 104 - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
+  for (let i = 0; i < 30; i++) {
+    const x = Math.sin(i * 73) * 155,
+      y = 26 + ((i * 47) % 98),
+      z = 143 - i * 0.22,
+      w = 10 + ((i * 31) % 28);
+    if (Math.hypot(x + 79, y - 111) < 38) continue;
     poly(
       0xffedb2,
       [x - w, y, z],
@@ -815,15 +824,15 @@ for (let i = 0; i < 30; i++) {
       [x + 0.4 * w, y + 2, z],
       [x, y + 4, z],
     );
+    poly(0xfff5cf, [x - w, y, z], [x, y + 4, z], [x - w * 0.14, y + 6, z]);
     poly(
       0xfff5cf,
-      [x - w, y, z],
       [x, y + 4, z],
       [x + w * 0.4, y + 2, z],
       [x - w * 0.14, y + 6, z],
     );
-  });
-}
+  }
+});
 console.log(
   save(
     process.argv[2] ??

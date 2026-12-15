@@ -15,7 +15,7 @@ import {
 } from "./dati/vespro.js";
 
 const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, save } = model;
+const { poly, disk, doubleSided, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -118,11 +118,13 @@ for (let i = 0; i + 1 < skyBands.length; i++) {
 poly(0x0d1223, [W, 137, S], [W, 137, N], [E, 137, N], [E, 137, S]);
 
 // The setting sun behind the tree.
-disk(-37, 85, 76, 19, 0xefa257, 36);
-disk(-37, 84.4, 75, 17.6, 0xffcf76, 36);
+background(() => {
+  disk(-37, 85, 76, 19, 0xefa257, 36);
+  disk(-37, 84.4, 75, 17.6, 0xffcf76, 36);
+});
 
 // ── Hills ───────────────────────────────────────────────────────────
-// Two-faced ridges in two rows, cut by the sky box. The base bends 0.3 m
+// Inward-facing ridges in two rows, cut by the sky box. The base bends 0.3 m
 // towards the village under the peak.
 const far = [0x46344b, 0x644052],
   near = [0x2a263c, 0x373046];
@@ -133,7 +135,7 @@ const clamp = ([x, y, z]) => [
 ];
 function hill([a, b], left, middle, right, peak, flip = false) {
   [left, middle, right] = [left, middle, right].map(clamp);
-  doubleSided(() => {
+  background(() => {
     if (flip) {
       poly(a, left, peak, middle);
       poly(b, middle, peak, right);
@@ -462,9 +464,9 @@ doubleSided(() => {
 });
 
 // ── Stars ───────────────────────────────────────────────────────────
-// Flat on the sky, drawn on both sides.
+// Flat on the sky, facing the village.
 const starTones = [0x90839c, 0xe8c997, 0xba9988, 0xb4a2a0];
-doubleSided(() => {
+background(() => {
   for (const [axis, plane, cu, cw, hu, hw, tone] of stelle) {
     const at = (u, w) =>
       axis === "x"

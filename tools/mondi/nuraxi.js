@@ -18,7 +18,7 @@ import {
 } from "./dati/nuraxi.js";
 
 const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, save } = model;
+const { poly, disk, doubleSided, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -159,9 +159,8 @@ sky.forEach((col, i) => {
 tri(0x10182b, [W, 152, S], [W, 152, N], [E, 152, N]);
 tri(0x10182b, [E, 152, N], [E, 152, S], [W, 152, S]);
 
-// The sun, setting behind the hills, and the first stars: flat as the
-// mountains, they are drawn on both sides.
-doubleSided(() => {
+// The sun and the stars face the village.
+background(() => {
   for (const [r, z, col] of [
     [23.76, 200, 0xed8955],
     [22.44, 199, 0xffbd59],
@@ -187,7 +186,7 @@ const rows = [
   [0x472b3f, 0x573b4f],
   [0x232031, 0x333041],
 ];
-doubleSided(() =>
+background(() =>
   montagne.forEach(([plane, offset, h], n) => {
     const side = Math.floor(n / 57),
       [a, b] = rows[Math.floor((n % 57) / 19)],

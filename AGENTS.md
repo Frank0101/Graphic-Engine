@@ -38,6 +38,8 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 
 ## Verifiche e pubblicazione
 
+- I cieli guardano verso l'interno. Sole, stelle, nuvole e sagome distanti sono a una faccia, orientata verso la zona esplorabile. I bordi liberi delle sagome sono intenzionali.
+
 - `npm test` deve passare.
 - I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard; un pezzo piatto appoggiato a una superficie, come una finestra su un muro, può restare a una faccia. Controlla con `node tools/chiuso.mjs MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato. Le facce «dentro» un altro solido sono sprecate, a meno che i due solidi non debbano compenetrarsi.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.

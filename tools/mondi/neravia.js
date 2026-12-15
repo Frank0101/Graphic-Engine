@@ -12,7 +12,7 @@ import {
 } from "./dati/neravia.js";
 
 const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, save } = model;
+const { poly, disk, doubleSided, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -74,21 +74,24 @@ const flatZ = (col, x0, x1, y0, y1, z) =>
   poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
 
 // ── Sky ─────────────────────────────────────────────────────────────
-// Four walls in bands of 12 m, from the dusk on the horizon to the night.
+// A closed box seen from inside, in bands of 12 m, from the dusk on the
+// horizon to the night.
 const dusk = [
   0xffc57c, 0xf99b68, 0xea7061, 0xd35860, 0xae425b, 0x873653, 0x673253,
   0x4d2b4c, 0x3a2546, 0x29213c, 0x211f38, 0x191c36, 0x141931, 0x11162a,
 ];
-doubleSided(() => {
-  for (let i = 0; i < 23; i++) {
-    const col = dusk[i] ?? 0x0b1123,
-      a = -27 + 12 * i,
-      b = a + 12;
-    poly(col, [-158, a, -49], [158, a, -49], [158, b, -49], [-158, b, -49]);
-    poly(col, [-158, a, -49], [-158, a, 255], [-158, b, 255], [-158, b, -49]);
-    poly(col, [-158, a, 253], [158, a, 253], [158, b, 253], [-158, b, 253]);
-    poly(col, [158, a, -49], [158, a, 255], [158, b, 255], [158, b, -49]);
-  }
+const [W, E, S, N] = [-158, 158, -49, 253];
+for (let i = 0; i < 23; i++) {
+  const col = dusk[i] ?? 0x0b1123,
+    a = -27 + 12 * i,
+    b = a + 12;
+  poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+  poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+  poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+  poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+}
+poly(0x0b1123, [W, 249, S], [W, 249, N], [E, 249, N], [E, 249, S]);
+background(() => {
   // The eclipse: halos around a dark moon.
   for (const [r, z, col] of [
     [35, 247, 0xc85050],
@@ -102,16 +105,24 @@ doubleSided(() => {
     poly(
       0xffe49a,
       [x - w, y, 240],
-      [x, y + up, 240],
-      [x + w, y, 240],
       [x, y - down, 240],
+      [x + w, y, 240],
+      [x, y + up, 240],
     );
   // Mountains in front of the city and behind the cathedral.
   montagne.forEach(([offset, h], i) => {
     const x = -165 + 10 * (i % 31),
       z = i < 31 ? -43 : 233;
-    poly(0x492941, [x, -11, z], [x + 15, -11, z], [x + offset, h, z]);
-    poly(0x71354b, [x + 15, -11, z], [x + 29, -11, z], [x + offset, h, z]);
+    const ridge = (color, a, b) => {
+      const points = [
+        [a, -11, z],
+        [b, -11, z],
+        [x + offset, h, z],
+      ];
+      poly(color, ...(i < 31 ? points.reverse() : points));
+    };
+    ridge(0x492941, x, x + 15);
+    ridge(0x71354b, x + 15, x + 29);
   });
 });
 
