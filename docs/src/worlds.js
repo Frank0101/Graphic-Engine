@@ -28,6 +28,13 @@ export const worlds = [
     file: "AUREVAL.TXT?v=5",
     spawn: { x: 0, y: -2, z: -68, yaw: 0, pitch: 0.37 },
   },
+  {
+    id: "orizzonte",
+    name: "Oltre l’orizzonte",
+    subtitle: "Nebulose e anelli attorno al buco nero",
+    file: "ORIZZONTE.TXT?v=1",
+    spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
+  },
 ];
 
 // Links published before a world was renamed keep working.
