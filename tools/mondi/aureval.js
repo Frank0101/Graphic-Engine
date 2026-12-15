@@ -158,9 +158,11 @@ for (const s of [-1, 1]) {
   box(s * 6.983, 0, 0.45, 7.466, 5.4, 0.9);
   // A centimetre inside the corner, so as not to meet the front on an edge.
   box(s * 18.437, 0, 0.45, 4.106, 5.4, 0.9);
-  box(s * 19.3, 0, 6.45, 2.4, 44, 11.1);
+  box(s * 19.3, 0, 6.45, 2.4, 13.2, 11.1);
+  // The tower is solid from the vault of the aisle to the belfry.
+  box(s * 13.65, 13.2, 6.8, 13.7, 30.8, 13.6);
 }
-box(0, 36, 6, 36.2, 8, 12);
+box(0, 36, 6, 13.6, 8, 12);
 for (let i = 0; i < 4; i++)
   box(
     0,
@@ -504,7 +506,7 @@ paving(0, 109, 26, 14, 0.42, 0x817078);
 paving(0, 49, 3.9, 98, 0.445, 0x812f41);
 for (const s of [-1, 1]) {
   paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
-  // Blind stone bays inside the solid bases of the west towers.
+  // Blind stone bays inside the bases of the west towers.
   local(s * 17.63, 6.5, (-s * Math.PI) / 2, () => {
     panel(0, 0.4, 0, 11, 12.75, ash);
     for (const u of [-2.6, 2.6]) {
@@ -681,14 +683,11 @@ for (const s of [-1, 1])
       taper(x + u, 2.95, z, 0.12, 0.36, 0, gold, 6);
     }
   }
-// Quays and the parvis, thin.
-doubleSided(() => {
-  poly(0xe3c69c, [-71, 0, -94], [71, 0, -94], [71, 0, 154], [-71, 0, 154]);
-  for (const s of [-1, 1])
-    local(s * 71, 30, (s * Math.PI) / 2, () => panel(0, -2, 0, 248, 2, shade));
-  local(0, 154, Math.PI, () => panel(0, -2, 0, 142, 2, shade));
-  for (let i = -11; i <= 11; i++) panel(i * 6, -2, -94, 6, 2, shade);
-});
+// The island of the parvis and the quays of the two banks, solid down
+// into the river.
+box(0, -3.7, 30, 142, 3.7, 248, shade, shade, 0xe3c69c);
+for (const s of [-1, 1])
+  box(s * 105, -3.7, 24, 25, 3.7, 192, shade, shade, shade);
 poly(
   0x82a6af,
   [-185, -3.6, -170],
@@ -724,17 +723,13 @@ for (const s of [-1, 1]) {
       h = [13, 17, 15, 20][variant];
     const plaster = [0xdab486, 0xf4dda9, 0xc79172, 0xeecda0][variant];
     local(s * (104 + variant * 0.55), z, (-s * Math.PI) / 2, () => {
-      // The quay before the house, thin.
-      doubleSided(() => {
-        panel(0, -3.6, -11.5, 16, 3.6, shade);
-        paving(0, 0, 16, 23, 0, shade);
-      });
       box(0, 0, 0, 15.98, h, 18, plaster, shade);
       local(0, 0, Math.PI / 2, () => roof(0, h, -8, 19, 5 + variant, 16));
       box(4, h + 2, 1, 1.42, 6 + variant, 1.6, 0xb67653, recess);
       box(4, h + 7.8 + variant, 1, 1.72, 0.48, 1.9, ivory);
       for (const x of [-5, 0, 5]) {
-        panel(x, h, -9.65, 2.55, 2.3, plaster);
+        // The dormer, solid back into the roof.
+        box(x, h, -8.15, 2.55, 2.3, 3, plaster, shade);
         roof(x, h + 2.3, -9.9, 3.1, 1.72, 4);
         lancet(x, h + 0.05, -9.7, 1.72, 2, shade, glass);
       }
