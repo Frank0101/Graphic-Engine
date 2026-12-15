@@ -17,7 +17,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D decimali (`SINGLE` invece di `INTEGER`)     |
 | Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati             |
 | Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato                             |
-| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 320 unità dalla telecamera                                             |
+| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 640 unità dalla telecamera                                             |
 | Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                |
 | Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Colori piatti, illuminazione per faccia e sfumature per vertice               |
 | Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas |
@@ -30,6 +30,12 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi una voce al [catalogo](docs/src/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito.
 
 Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rigenerarlo esegui `node tools/mondi/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/confronta.mjs`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
+
+### Albaris
+
+[La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/models/ALBARIS.TXT) · 413.659 vertici e 507.542 triangoli. Il BSP conta 1.118.282 frammenti.
+
+Una città originale su terrazze. Dalla terrazza d’arrivo un viadotto porta alla cattedrale tra due quartieri a quote diverse; la cattedrale, con la sua foresta di guglie e il tiburio, si ispira al Duomo di Milano. Oltre la porta posteriore un secondo viadotto sale all’altopiano del palazzo, con la rotonda, il cortile porticato e i giardini. Intorno scendono altre terrazze di case e campanili, una cinta di torri, la città alta e la città bassa, con statue sui parapetti e nelle piazze. Per rigenerare il mondo esegui `node tools/mondi/albaris.js`.
 
 ### Ninfea
 

@@ -6,7 +6,8 @@
 import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
 import { cameraRotation } from "./trig.js";
 export const Depth = 60;
-const ZMax = 320 - Depth;
+// The 2003 engine saw 320 units ahead; the larger worlds need twice as far.
+const ZMax = 640 - Depth;
 export function roundEven(v) {
   if (typeof v === "boolean") return v ? -1 : 0;
   const n = Math.floor(v);

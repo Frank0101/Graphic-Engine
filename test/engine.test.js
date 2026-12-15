@@ -103,7 +103,7 @@ test("A triangle crossing a depth plane is trimmed and triangulated", () => {
   }
   assert.equal(draw(2), 1);
   assert.equal(draw(0), 2);
-  assert.equal(draw(400), 2);
+  assert.equal(draw(800), 2);
 });
 
 test("VLight keeps the source normal on both halves of a clipped face", () => {

@@ -42,6 +42,13 @@ export const worlds = [
     file: "NINFEA.TXT?v=2",
     spawn: { x: 0, y: -1.62, z: -4, yaw: 0, pitch: -0.09 },
   },
+  {
+    id: "albaris",
+    name: "Albaris",
+    subtitle: "La città delle guglie dorate",
+    file: "ALBARIS.TXT?v=1",
+    spawn: { x: 0, y: -1.68, z: -6, yaw: 0, pitch: 0.19 },
+  },
 ];
 
 // Links published before a world was renamed keep working.
