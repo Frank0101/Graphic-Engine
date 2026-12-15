@@ -129,12 +129,20 @@ function discPoint(center, angle, radius, tilt, twist) {
     b * Math.cos(tilt),
   ]);
 }
-function rings(center, radii, tilt, twist, segments, shade) {
+function rings(
+  center,
+  radii,
+  tilt,
+  twist,
+  segments,
+  shade,
+  project = discPoint,
+) {
   for (let j = 0; j + 1 < radii.length; j++)
     for (let i = 0; i < segments; i++) {
       const a = (i * tau) / segments,
         b = ((i + 1) * tau) / segments;
-      const at = (angle, r) => discPoint(center, angle, r, tilt, twist);
+      const at = (angle, r) => project(center, angle, r, tilt, twist);
       const color = shade(j, (a + b) / 2);
       if (color !== undefined)
         poly(
@@ -166,6 +174,20 @@ function plasma(heat) {
   return rgb(1.28 * heat ** 0.55, 1.16 * heat ** 0.91, 1.06 * heat ** 1.52);
 }
 
+// Lift the far side of the same disc into the primary lensed image.
+// A smooth blend at the ansae joins the raised surface to the near side.
+function lensedDisc(center, angle, radius, tilt, twist) {
+  const p = discPoint(center, angle, radius, tilt, twist);
+  const farSide = Math.max(0, Math.sin(angle));
+  const blend = farSide ** 1.2;
+  const radial = (radius - 22.1) / 39.3;
+  const lift = (23.9 + 12 * radial) * (1 - radial ** 2) ** 3;
+  p[1] += blend * lift;
+  // Compress the apparent depth of light bent around the shadow.
+  p[2] -= blend * (radius - (7 + 14 * radial));
+  return p;
+}
+
 doubleSided(() => {
   const heat = [
     0.83, 1, 0.67, 0.86, 0.52, 0.61, 0.37, 0.41, 0.24, 0.17, 0.11, 0.067, 0.035,
@@ -175,54 +197,49 @@ doubleSided(() => {
     22.1, 23.1, 24.3, 25.8, 27.4, 29.5, 32, 34.8, 38, 41.5, 45.4, 49.4, 53.4,
     57.4, 61.4,
   ];
-  rings(horizon, edge, 0.055, -0.042, 160, (j, a) => {
-    const ripple =
-      0.77 +
-      0.15 * Math.sin(13 * a + j * 0.44) +
-      0.08 * Math.sin(31 * a - j * 0.72);
-    const boost = 0.33 + 0.67 * ((1 - Math.cos(a + 0.3)) / 2);
-    return plasma(heat[j] * ripple * boost);
-  });
+  rings(
+    horizon,
+    edge,
+    0.055,
+    -0.042,
+    160,
+    (j, a) => {
+      const ripple =
+        0.77 +
+        0.15 * Math.sin(13 * a + j * 0.44) +
+        0.08 * Math.sin(31 * a - j * 0.72);
+      const boost = 0.33 + 0.67 * ((1 - Math.cos(a + 0.3)) / 2);
+      return plasma(heat[j] * ripple * boost);
+    },
+    lensedDisc,
+  );
 });
 
-// Sculpted light paths around the silhouette, fixed in world space.
-// The folds suggest lensing while staying ordinary polygons in the TXT.
+// A separate, faint image of the underside appears below the shadow.
 background(() => {
-  for (const sign of [1, -1]) {
-    const glow =
-      sign > 0
-        ? [
-            0.16, 0.95, 0.38, 0.78, 0.53, 0.65, 0.38, 0.26, 0.18, 0.1, 0.049,
-            0.023,
-          ]
-        : [0.22, 0.76, 0.28, 0.46, 0.21, 0.09, 0.036, 0.014];
-    const segments = 144;
-    for (let i = 0; i < segments; i++) {
-      function at(segment, strip) {
-        const angle = (segment * Math.PI) / segments;
-        const flare = Math.sin(angle) ** 0.58;
-        const side = Math.cos(angle);
-        const width =
-          (sign > 0 ? 8.2 : 2.8) * (0.25 + 0.75 * flare) * (1 - 0.24 * side);
-        const x = (22.9 + width * strip) * side;
-        const y = sign * (22.6 + width * strip) * Math.sin(angle);
-        return [x, y - 0.042 * x, 98 + 4 * flare];
-      }
-      const a = ((i + 0.5) * Math.PI) / segments;
-      const boost = 0.34 + (0.66 * (1 - Math.cos(a))) / 2;
-      for (let j = 0; j < glow.length; j++) {
-        const q = (j / glow.length) ** 1.3,
-          r = ((j + 1) / glow.length) ** 1.3;
-        const face = [at(i, q), at(i, r), at(i + 1, r), at(i + 1, q)];
-        const ripple =
-          0.84 +
-          0.12 * Math.sin(a * 36 + j * 0.64) +
-          0.04 * Math.cos(a * 49 - j * 0.8);
-        poly(
-          plasma(glow[j] * boost * ripple),
-          ...(sign > 0 ? face : face.reverse()),
-        );
-      }
+  const glow = [0.22, 0.76, 0.28, 0.46, 0.21, 0.09, 0.036, 0.014];
+  const segments = 144;
+  for (let i = 0; i < segments; i++) {
+    function at(segment, strip) {
+      const angle = (segment * Math.PI) / segments;
+      const flare = Math.sin(angle) ** 0.58;
+      const side = Math.cos(angle);
+      const width = 2.8 * (0.25 + 0.75 * flare) * (1 - 0.24 * side);
+      const x = (22.9 + width * strip) * side;
+      const y = -(22.6 + width * strip) * Math.sin(angle);
+      return [x, y - 0.042 * x, horizon[2] + 10 * flare];
+    }
+    const a = ((i + 0.5) * Math.PI) / segments;
+    const boost = 0.34 + (0.66 * (1 - Math.cos(a))) / 2;
+    for (let j = 0; j < glow.length; j++) {
+      const q = (j / glow.length) ** 1.3,
+        r = ((j + 1) / glow.length) ** 1.3;
+      const face = [at(i, q), at(i, r), at(i + 1, r), at(i + 1, q)];
+      const ripple =
+        0.84 +
+        0.12 * Math.sin(a * 36 + j * 0.64) +
+        0.04 * Math.cos(a * 49 - j * 0.8);
+      poly(plasma(glow[j] * boost * ripple), ...face.reverse());
     }
   }
 });

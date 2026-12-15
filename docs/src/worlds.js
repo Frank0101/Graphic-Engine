@@ -32,7 +32,7 @@ export const worlds = [
     id: "orizzonte",
     name: "Oltre l’orizzonte",
     subtitle: "Nebulose e anelli attorno al buco nero",
-    file: "ORIZZONTE.TXT?v=2",
+    file: "ORIZZONTE.TXT?v=3",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
   },
 ];
