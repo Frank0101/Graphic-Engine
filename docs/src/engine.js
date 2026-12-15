@@ -245,7 +245,7 @@ export function Engine(input, Future, walk) {
   let orderedBSP = null;
   function BSPBuffer() {
     const tree = walk.tree;
-    const { planes, index, tri, xyz, order, xy } = tree;
+    const { planes, index, tri, boxes, xyz, order, xy } = tree;
     cutBatch.length = 0;
     if (!camera) {
       camera = Punti.slice(0, NPunti);
@@ -291,15 +291,61 @@ export function Engine(input, Future, walk) {
       p.Y2D = xy[k + 1] = Zoom * (p.Y3D / depth) + CentroY;
     }
 
+    // The view seen from the camera: the depth range and the four screen
+    // edges, as planes through world space. A point is inside a plane when
+    // n · (point - camera) + offset >= 0.
+    const across = [c, 0, -t],
+      up = [v * t, u, v * c],
+      ahead = [u * t, -v, u * c],
+      edge = (screen, centre, size, sign) =>
+        screen.map((a, i) => sign * (Zoom * a + (centre - size) * ahead[i])),
+      view = [
+        [ahead, -1],
+        [ahead.map((a) => -a), ZMax + Depth],
+        [edge(across, CentroX, 0, 1), 0],
+        [edge(across, CentroX, DimViewX, -1), 0],
+        [edge(up, CentroY, 0, 1), 0],
+        [edge(up, CentroY, DimViewY, -1), 0],
+      ].map(([n, offset]) => {
+        // A centimetre of margin keeps rounding on the safe side.
+        const l = Math.hypot(...n);
+        return [...n.map((a) => a / l), offset / l + 0.01];
+      });
+    // Whether the box of node k lies wholly outside the view, and which
+    // planes it still crosses: a subtree inside a plane needs no test on it.
+    let crossed = 0;
+    function outsideView(k, mask) {
+      const b = k * 1.5;
+      crossed = mask;
+      for (let j = 0; j < 6; j++) {
+        if (!(mask & (1 << j))) continue;
+        const [nx, ny, nz, offset] = view[j],
+          near =
+            nx * (boxes[b + (nx > 0 ? 0 : 3)] - X) +
+            ny * (boxes[b + (ny > 0 ? 1 : 4)] - Y) +
+            nz * (boxes[b + (nz > 0 ? 2 : 5)] - Z) +
+            offset,
+          far =
+            nx * (boxes[b + (nx > 0 ? 3 : 0)] - X) +
+            ny * (boxes[b + (ny > 0 ? 4 : 1)] - Y) +
+            nz * (boxes[b + (nz > 0 ? 5 : 2)] - Z) +
+            offset;
+        if (far < 0) return true;
+        if (near >= 0) crossed &= ~(1 << j);
+      }
+      return false;
+    }
+
     // Visit the far subtree first. The nearest fragment paints last.
-    function visit(k) {
-      if (k < 0) return;
+    function visit(k, mask) {
+      if (k < 0 || (mask && outsideView(k, mask))) return;
+      mask = crossed;
       const b =
         planes[k] * X + planes[k + 1] * Y + planes[k + 2] * Z + planes[k + 3] >=
         0
           ? 1
           : 0;
-      visit(index[k + b]);
+      visit(index[k + b], mask);
       for (let i = index[k + 2]; i < index[k + 3]; i += 4) {
         const f = Poligoni[tri[i]];
         if (f.OutRng) {
@@ -326,9 +372,9 @@ export function Engine(input, Future, walk) {
           continue;
         order[NPoliBuff++] = i;
       }
-      visit(index[k + 1 - b]);
+      visit(index[k + 1 - b], mask);
     }
-    if (tree.nodes) visit(0);
+    if (tree.nodes) visit(0, 63);
   }
 
   const light = createLight();

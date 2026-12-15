@@ -148,7 +148,9 @@ export function buildBSP(world, state) {
   // Pack the tree once for cache-friendly traversal. Only indices survive the build.
   const planes = new Float64Array(nodes * 4),
     index = new Int32Array(nodes * 4),
-    tri = new Int32Array(total * 4);
+    tri = new Int32Array(total * 4),
+    // The box round each subtree: min x, y, z, then max x, y, z.
+    boxes = new Float64Array(nodes * 6);
   let cursor = 0,
     slot = 0;
   function pack(node) {
@@ -167,6 +169,20 @@ export function buildBSP(world, state) {
     index[k + 3] = cursor;
     index[k] = pack(node.plus);
     index[k + 1] = pack(node.minus);
+    const box = boxes.subarray(k * 1.5, k * 1.5 + 6);
+    box.fill(Infinity, 0, 3).fill(-Infinity, 3);
+    for (const f of node.here)
+      for (const id of f.idx)
+        for (let a = 0; a < 3; a++) {
+          box[a] = Math.min(box[a], v[id][a]);
+          box[a + 3] = Math.max(box[a + 3], v[id][a]);
+        }
+    for (const child of [index[k], index[k + 1]])
+      if (child >= 0)
+        for (let a = 0; a < 3; a++) {
+          box[a] = Math.min(box[a], boxes[child * 1.5 + a]);
+          box[a + 3] = Math.max(box[a + 3], boxes[child * 1.5 + a + 3]);
+        }
     return k;
   }
   pack(root);
@@ -176,6 +192,7 @@ export function buildBSP(world, state) {
     planes,
     index,
     tri,
+    boxes,
     xyz,
     total,
     nodes,
