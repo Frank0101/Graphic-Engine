@@ -1,6 +1,6 @@
-// Run with node tools/mondi/vespro.js [output.TXT]. Coordinates in metres, Y up.
+// Run with node tools/worlds/vespro.js [output.TXT]. Coordinates in metres, Y up.
 // The ground lies at y = -6. Rebuilt from VESPRO.TXT: the original script is lost.
-import { createModel } from "../modello.js";
+import { createModel } from "../model.js";
 import {
   colline,
   selciato,
@@ -12,7 +12,7 @@ import {
   cespugli,
   sassi,
   stelle,
-} from "./dati/vespro.js";
+} from "./data/vespro.js";
 
 const model = createModel({ decimals: 3 });
 const { poly, disk, doubleSided, background, save } = model;

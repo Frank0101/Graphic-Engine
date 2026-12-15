@@ -1,15 +1,15 @@
-// Run with node tools/mondi/neravia.js [output.TXT]. Coordinates in metres,
+// Run with node tools/worlds/neravia.js [output.TXT]. Coordinates in metres,
 // Y up, the ground at y = -6. Rebuilt from NERAVIA.TXT: the original script
 // is lost. Its shapes are those of Vespro, copied here so that each world
 // can change on its own.
-import { createModel } from "../modello.js";
+import { createModel } from "../model.js";
 import {
   suolo,
   montagne,
   stelle,
   increspature,
   case as case_,
-} from "./dati/neravia.js";
+} from "./data/neravia.js";
 
 const model = createModel({ decimals: 3 });
 const { poly, disk, doubleSided, background, save } = model;

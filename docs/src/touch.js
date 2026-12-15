@@ -1,5 +1,5 @@
 // A narrow desktop window or a touchscreen laptop should keep the keyboard UI.
-export function phoneControls(action) {
+export function phoneControls(ReadKey) {
   const phone =
     navigator.userAgentData?.mobile ??
     /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
@@ -73,7 +73,7 @@ export function phoneControls(action) {
   }
   aim.onclick = () => setAim(!aiming);
   for (const b of panel.querySelectorAll("[data-code]"))
-    b.onclick = () => action(b.dataset.code);
+    b.onclick = () => ReadKey(b.dataset.code);
   document.body.classList.add("phone");
   return {
     clear,

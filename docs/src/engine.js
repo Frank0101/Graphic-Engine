@@ -412,9 +412,9 @@ export function Engine(input, Future, walk) {
   function updateLighting() {
     if (light.mode === "VSolid") return;
     const moved =
-      light.x !== previous.x ||
-      light.y !== previous.y ||
-      light.z !== previous.z;
+      light.LVettX !== previous.LVettX ||
+      light.LVettY !== previous.LVettY ||
+      light.LVettZ !== previous.LVettZ;
     if (moved) directionId++;
     if (moved || light.LPow !== previous.LPow) {
       lightingId++;

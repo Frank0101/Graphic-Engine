@@ -1,4 +1,4 @@
-// Run with node tools/confronta.mjs ORIGINALE.TXT NUOVO.TXT [esempi]
+// Run with node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
 // Compares two models triangle by triangle, ignoring file order and vertex
 // numbering. A triangle matches when its three points (to the millimetre),
 // its colour, its visible side and its double-sided flag are the same.

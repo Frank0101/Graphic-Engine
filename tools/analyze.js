@@ -1,4 +1,4 @@
-// Run with node tools/analizza.mjs MODEL.TXT [--parti [filtro]]
+// Run with node tools/analyze.js MODEL.TXT [--parti [filtro]]
 // Describes how a TXT was built: number formats, vertex order, sharing,
 // colours and flags. With --parti it lists the connected parts, in file order,
 // with architectural coordinates (Y up), colours and bounding boxes.

@@ -1,7 +1,7 @@
-// Run with node tools/mondi/nuraxi.js [output.TXT]. Coordinates in metres,
+// Run with node tools/worlds/nuraxi.js [output.TXT]. Coordinates in metres,
 // Y up, the ground at y = -6. Rebuilt from NURAXI.TXT: the original script,
 // written in Python, is lost. Its triangles are drawn one by one, as it did.
-import { createModel } from "../modello.js";
+import { createModel } from "../model.js";
 import {
   montagne,
   stelle,
@@ -15,7 +15,7 @@ import {
   fiamme,
   scintille,
   erba,
-} from "./dati/nuraxi.js";
+} from "./data/nuraxi.js";
 
 const model = createModel({ decimals: 3 });
 const { poly, disk, doubleSided, background, save } = model;

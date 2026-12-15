@@ -1,5 +1,5 @@
-// Run with node tools/mondi/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
-import { createModel, tau } from "../modello.js";
+// Run with node tools/worlds/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
+import { createModel, tau } from "../model.js";
 const {
   local,
   poly,

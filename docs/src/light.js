@@ -4,20 +4,20 @@ const single = Math.fround;
 const ZMin = -50; // Original light reference, independent of the clipping planes.
 
 export function createLight() {
-  return { x: 0, y: 0, z: 1, LPow: 50, mode: "VSolid" };
+  return { LVettX: 0, LVettY: 0, LVettZ: 1, LPow: 50, mode: "VSolid" };
 }
 
-export function RotateLight(light, rx, ry, rz) {
-  const { x, y, z } = light;
-  const X = lightRotation(rx),
-    Y = lightRotation(ry),
-    Z = lightRotation(rz);
-  const X2 = single(x * Z.cos - y * Z.sin);
-  const Y2 = single(x * Z.sin + y * Z.cos);
-  const Z2 = single(X2 * Y.sin + z * Y.cos);
-  light.x = single(X2 * Y.cos - z * Y.sin);
-  light.y = single(Y2 * X.cos - Z2 * X.sin);
-  light.z = single(Y2 * X.sin + Z2 * X.cos);
+export function RotateLight(light, LRotX, LRotY, LRotZ) {
+  const { LVettX, LVettY, LVettZ } = light;
+  const X = lightRotation(LRotX),
+    Y = lightRotation(LRotY),
+    Z = lightRotation(LRotZ);
+  const X2 = single(LVettX * Z.cos - LVettY * Z.sin);
+  const Y2 = single(LVettX * Z.sin + LVettY * Z.cos);
+  const Z2 = single(X2 * Y.sin + LVettZ * Y.cos);
+  light.LVettX = single(X2 * Y.cos - LVettZ * Y.sin);
+  light.LVettY = single(Y2 * X.cos - Z2 * X.sin);
+  light.LVettZ = single(Y2 * X.sin + Z2 * X.cos);
 }
 
 export function PoliNorm(face, points) {
@@ -46,7 +46,9 @@ export function PoliNorm(face, points) {
 
 export function variation(face, light) {
   const Angolo = single(
-    light.x * face.VNormX + light.y * face.VNormY + light.z * face.VNormZ,
+    light.LVettX * face.VNormX +
+      light.LVettY * face.VNormY +
+      light.LVettZ * face.VNormZ,
   );
   return Math.floor(Angolo * light.LPow) + light.LPow;
 }
@@ -68,9 +70,9 @@ export function VLight(face, Variazione) {
 
 function distanceTerm(p, light) {
   // 'Distanze dei punti dalla luce
-  const x = p.X3D - light.x * ZMin,
-    y = p.Y3D - light.y * ZMin,
-    z = p.Z3D - light.z * ZMin;
+  const x = p.X3D - light.LVettX * ZMin,
+    y = p.Y3D - light.LVettY * ZMin,
+    z = p.Z3D - light.LVettZ * ZMin;
   const Dist = single(Math.sqrt(x * x + y * y + z * z) + ZMin);
   return Dist * 2;
 }

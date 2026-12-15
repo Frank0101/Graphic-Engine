@@ -1,4 +1,4 @@
-// Run with node tools/chiuso.mjs MODEL.TXT [x0 x1 z0 z1]
+// Run with node tools/closed.js MODEL.TXT [x0 x1 z0 z1]
 // One-sided triangles must close up into solids: every edge walked once each
 // way, by two triangles facing the same side. Double-sided triangles are
 // billboards and are left out, and so are edges lying on the ground or in
@@ -20,7 +20,7 @@
 //    way;
 //  - all the others: billboards and thin shells, each to be explained.
 import { readFileSync } from "node:fs";
-import { solids, ground as low } from "./solidi.js";
+import { solids, ground as low } from "./solids.js";
 
 const [file, ...box] = process.argv.slice(2);
 const lines = readFileSync(file, "utf8").trim().split("\n");

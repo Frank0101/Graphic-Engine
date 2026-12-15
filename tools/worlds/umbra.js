@@ -1,4 +1,4 @@
-import { createModel, tau } from "../modello.js";
+import { createModel, tau } from "../model.js";
 
 const { background, doubleSided, poly, save } = createModel();
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -252,8 +252,7 @@ background(() => {
 // Keep the published asset path available to cached releases.
 console.log(
   save(
-    process.argv[2] ??
-      new URL("../../docs/models/ORIZZONTE.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/models/UMBRA.TXT", import.meta.url),
     560,
   ),
 );

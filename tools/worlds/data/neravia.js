@@ -1,5 +1,5 @@
 // Random details of Neravia. The seed of the original generator is lost, so
-// the values it drew are kept here. tools/mondi/neravia.js gives them shape.
+// the values it drew are kept here. tools/worlds/neravia.js gives them shape.
 
 // One tone per cell of 8 m, 30 cells per row from x = -120, rows from z = -27.
 // Ground, street and canal cells each read the digit in their own palette.

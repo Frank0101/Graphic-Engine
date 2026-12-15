@@ -11,13 +11,13 @@ for (const [world, file] of [
   ["vespro", "VESPRO.TXT"],
   ["neravia", "NERAVIA.TXT"],
   ["nuraxi", "NURAXI.TXT"],
-  ["umbra", "ORIZZONTE.TXT"],
+  ["umbra", "UMBRA.TXT"],
   ["ninfea", "NINFEA.TXT"],
   ["albaris", "ALBARIS.TXT"],
 ])
-  test(`tools/mondi/${world}.js rebuilds ${file}`, () => {
+  test(`tools/worlds/${world}.js rebuilds ${file}`, () => {
     const out = join(mkdtempSync(join(tmpdir(), "mondo-")), file);
-    const script = new URL(`../tools/mondi/${world}.js`, import.meta.url);
+    const script = new URL(`../tools/worlds/${world}.js`, import.meta.url);
     execFileSync(process.execPath, [script.pathname, out]);
     const published = new URL(`../docs/models/${file}`, import.meta.url);
     assert.ok(

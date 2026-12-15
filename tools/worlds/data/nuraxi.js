@@ -1,5 +1,5 @@
 // Random details of Nuraxi. The seed of the original generator is lost, so
-// the values it drew are kept here. tools/mondi/nuraxi.js gives them shape.
+// the values it drew are kept here. tools/worlds/nuraxi.js gives them shape.
 
 // Mountains: [plane, peak offset, height], 19 per row, three rows per side,
 // behind, left, in front and right.

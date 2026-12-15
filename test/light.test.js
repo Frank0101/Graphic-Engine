@@ -37,6 +37,6 @@ test("VShade keeps ZMin at -50 even with a nearer clipping plane", () => {
 test("RotateLight uses the original signed 0.005 radian steps", () => {
   const light = createLight();
   RotateLight(light, 0, -20, 0);
-  assert.equal(light.x, Math.fround(Math.sin(0.1)));
-  assert.equal(light.z, Math.fround(Math.cos(0.1)));
+  assert.equal(light.LVettX, Math.fround(Math.sin(0.1)));
+  assert.equal(light.LVettZ, Math.fround(Math.cos(0.1)));
 });

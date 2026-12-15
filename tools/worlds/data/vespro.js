@@ -1,5 +1,5 @@
 // Random details of Vespro. The seed of the original generator is lost, so the
-// values it drew are kept here. tools/mondi/vespro.js gives them their shape.
+// values it drew are kept here. tools/worlds/vespro.js gives them their shape.
 
 // Hills, per row: [peak offset, height] behind the village, [base, offset,
 // height] on the sides and [base z, offset, height] in front.

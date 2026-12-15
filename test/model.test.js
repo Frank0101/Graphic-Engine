@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createModel } from "../tools/modello.js";
+import { createModel } from "../tools/model.js";
 import { Engine } from "../docs/src/engine.js";
 
 test("Generated models share vertices and keep double-sided faces", () => {

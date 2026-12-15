@@ -1,4 +1,4 @@
-import { createModel, tau } from "../modello.js";
+import { createModel, tau } from "../model.js";
 
 const { background, box, disk, local, panel, paving, poly, save } =
   createModel();

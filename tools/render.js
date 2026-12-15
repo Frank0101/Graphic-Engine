@@ -1,4 +1,4 @@
-// Run with node tools/render.mjs MODEL.TXT out.png x y z yaw pitch [VSolid|VLight|VShade]
+// Run with node tools/render.js MODEL.TXT out.png x y z yaw pitch [VSolid|VLight|VShade]
 // Renders one frame with Future Software. Y is down in engine space: y = -10 is 10 m up.
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -9,7 +9,7 @@ import { createFuture } from "../docs/src/future.js";
 const [file, out, ...rest] = process.argv.slice(2);
 if (!file || !out || rest.length < 5) {
   console.error(
-    "Uso: node tools/render.mjs MODEL.TXT out.png x y z yaw pitch [modo]",
+    "Uso: node tools/render.js MODEL.TXT out.png x y z yaw pitch [modo]",
   );
   process.exit(1);
 }

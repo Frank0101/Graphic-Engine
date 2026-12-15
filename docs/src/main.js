@@ -50,11 +50,11 @@ function updateWalk(now) {
     p.Y3D = Math.fround(y * u + d * v);
     p.Z3D = Math.fround(d * u - y * v - offset);
   }
-  const rx = axis("KeyK", "KeyI"),
-    ry = axis("KeyL", "KeyJ");
-  if (engine.light.mode !== "VSolid" && (rx || ry)) {
+  const LRotX = axis("KeyK", "KeyI"),
+    LRotY = axis("KeyL", "KeyJ");
+  if (engine.light.mode !== "VSolid" && (LRotX || LRotY)) {
     const angle = Math.min(45, Math.round(dt * 200));
-    RotateLight(engine.light, angle * rx, angle * ry, 0);
+    RotateLight(engine.light, angle * LRotX, angle * LRotY, 0);
   }
   engine.frame();
 }
@@ -128,7 +128,7 @@ async function loadWorld(selected, signal) {
   engine = next;
   held.clear();
   if (first) {
-    touch = phoneControls(action);
+    touch = phoneControls(ReadKey);
     if (touch)
       new MutationObserver(syncTouch).observe(statusGL, { childList: true });
   } else touch?.clear();
@@ -141,11 +141,11 @@ window.onkeyup = (e) => held.delete(e.code);
 window.onblur = () => held.clear();
 
 let fpsStart = null,
-  frames = 0;
+  Frames = 0;
 
 function resetFPS() {
   fpsStart = null;
-  frames = 0;
+  Frames = 0;
   $("fps").textContent = paused ? "0 FPS" : "— FPS";
 }
 document.addEventListener("visibilitychange", resetFPS);
@@ -176,21 +176,21 @@ function showLight() {
   $("light").textContent = mode === "VSolid" ? "" : " · " + LPow;
 }
 
-function action(code, repeat = false) {
-  if (code === "KeyV") {
+function ReadKey(Tasto, repeat = false) {
+  if (Tasto === "KeyV") {
     if (!repeat) {
       future.toggleRenderer();
       resetFPS();
     }
-  } else if (code === "Escape") {
+  } else if (Tasto === "Escape") {
     if (!repeat) pause();
   } else if (!paused) {
     const light = engine.light;
-    if (modes[code]) light.mode = modes[code];
+    if (modes[Tasto]) light.mode = modes[Tasto];
     else if (light.mode !== "VSolid")
       light.LPow = Math.max(
         0,
-        Math.min(200, light.LPow + (code === "KeyO" ? 5 : -5)),
+        Math.min(200, light.LPow + (Tasto === "KeyO" ? 5 : -5)),
       );
     showLight();
   }
@@ -202,7 +202,7 @@ window.onkeydown = (e) => {
   }
   if (!walk?.tree || e.ctrlKey || e.altKey || e.metaKey) return;
   if (modes[e.code] || ["KeyV", "KeyU", "KeyO", "Escape"].includes(e.code)) {
-    action(e.code, e.repeat);
+    ReadKey(e.code, e.repeat);
     return;
   }
   if (
@@ -228,17 +228,22 @@ window.onkeydown = (e) => {
   }
 };
 
+// Frames per second, over half a second.
+function ShowInfo(now) {
+  if (fpsStart === null) fpsStart = now;
+  else Frames++;
+  if (now - fpsStart >= 500) {
+    $("fps").textContent =
+      Math.round((1000 * Frames) / (now - fpsStart)) + " FPS";
+    Frames = 0;
+    fpsStart = now;
+  }
+}
+
 function frame(now) {
   if (!paused) {
     updateWalk(now);
-    if (fpsStart === null) fpsStart = now;
-    else frames++;
-    if (now - fpsStart >= 500) {
-      $("fps").textContent =
-        Math.round((1000 * frames) / (now - fpsStart)) + " FPS";
-      frames = 0;
-      fpsStart = now;
-    }
+    ShowInfo(now);
   }
   requestAnimationFrame(frame);
 }

@@ -1,4 +1,4 @@
-import { createModel, tau } from "../modello.js";
+import { createModel, tau } from "../model.js";
 
 const { background, disk, doubleSided, local, poly, save } = createModel();
 const segments = 64;

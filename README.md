@@ -29,23 +29,23 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 
 Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi una voce al [catalogo](docs/src/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito.
 
-Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rigenerarlo esegui `node tools/mondi/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/confronta.mjs`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
+Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/compare.js`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
 ### Albaris
 
 [La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/models/ALBARIS.TXT) · 413.387 vertici e 496.285 triangoli. Il BSP conta 1.083.249 frammenti.
 
-Una città originale su terrazze. Dalla terrazza d’arrivo un viadotto porta alla cattedrale tra due quartieri a quote diverse; la cattedrale, con la sua foresta di guglie e il tiburio, si ispira al Duomo di Milano. Oltre la porta posteriore un secondo viadotto sale all’altopiano del palazzo, con la rotonda, il cortile porticato e i giardini. Intorno scendono altre terrazze di case e campanili, una cinta di torri, la città alta e la città bassa, con statue sui parapetti e nelle piazze. Per rigenerare il mondo esegui `node tools/mondi/albaris.js`.
+Una città originale su terrazze. Dalla terrazza d’arrivo un viadotto porta alla cattedrale tra due quartieri a quote diverse; la cattedrale, con la sua foresta di guglie e il tiburio, si ispira al Duomo di Milano. Oltre la porta posteriore un secondo viadotto sale all’altopiano del palazzo, con la rotonda, il cortile porticato e i giardini. Intorno scendono altre terrazze di case e campanili, una cinta di torri, la città alta e la città bassa, con statue sui parapetti e nelle piazze. Per rigenerare il mondo esegui `node tools/worlds/albaris.js`.
 
 ### Ninfea
 
 [Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/models/NINFEA.TXT) · 25.771 vertici e 37.146 triangoli.
 
-Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati. Per rigenerare il mondo esegui `node tools/mondi/ninfea.js`.
+Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati. Per rigenerare il mondo esegui `node tools/worlds/ninfea.js`.
 
 ### Umbra
 
-[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 20.177 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/mondi/umbra.js`.
+[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [UMBRA.TXT](docs/models/UMBRA.TXT) · 20.177 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/worlds/umbra.js`.
 
 Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui un gigante ad anelli, in un cielo di stelle e nebulose. Il disco si curva sopra l’ombra e una fascia più sottile ricompare sotto, come approssimazione geometrica della lente gravitazionale. Gira la visuale per vedere i pianeti alle tue spalle.
 

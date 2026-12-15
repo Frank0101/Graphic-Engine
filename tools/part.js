@@ -1,4 +1,4 @@
-// Run with node tools/parte.mjs MODEL.TXT primo-triangolo [quanti]
+// Run with node tools/part.js MODEL.TXT primo-triangolo [quanti]
 // Prints the triangles of a part with architectural points (Y up) and colours.
 import { readFileSync } from "node:fs";
 const [file, first, count = 1] = process.argv.slice(2);

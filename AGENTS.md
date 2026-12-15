@@ -7,6 +7,7 @@ Porting ed evoluzione del motore 3D che Francesco ha scritto in QBasic nel 2003 
 - Rispondi sempre in italiano.
 - README e testi della demo in italiano. Commenti nel nuovo codice e messaggi di commit in inglese.
 - I commenti originali del BASIC (`' ...`) restano in italiano, con i nomi originali di variabili e routine.
+- Nomi di file e cartelle in inglese. Nel codice, dove un concetto corrisponde a una routine o a una variabile di `Engine61.bas`, usa il suo nome originale con le maiuscole originali (`Punti`, `ColorR`, `LVettX`, `RotateLight`, `ReadKey`, `ShowInfo`), come tributo al motore del 2003; il resto è in inglese.
 
 ## Filosofia
 
@@ -22,15 +23,15 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 
 ## Struttura
 
-| Percorso       | Contenuto                                                                                                                                                |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/`        | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                                     |
-| `docs/models/` | I mondi in formato TXT                                                                                                                                   |
-| `tools/`       | Strumenti generici: `modello.js` (primitive), `render.mjs`, `confronta.mjs`, `analizza.mjs`, `parte.mjs`, `solidi.js`, `chiuso.mjs` (verifica e analisi) |
-| `tools/mondi/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/mondi/dati/`                                                              |
-| `test/`        | Test con `node --test`                                                                                                                                   |
+| Percorso        | Contenuto                                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/`         | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                          |
+| `docs/models/`  | I mondi in formato TXT                                                                                                                        |
+| `tools/`        | Strumenti generici: `model.js` (primitive), `render.js`, `compare.js`, `analyze.js`, `part.js`, `solids.js`, `closed.js` (verifica e analisi) |
+| `tools/worlds/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/worlds/data/`                                                  |
+| `test/`         | Test con `node --test`                                                                                                                        |
 
-Per creare, ampliare o correggere un mondo segui la skill [nuovo-mondo](.claude/skills/nuovo-mondo/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
+Per creare, ampliare o correggere un mondo segui la skill [new-world](.claude/skills/new-world/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
 
 ## Strumenti
 
@@ -41,13 +42,13 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 - I cieli guardano verso l'interno. Sole, stelle, nuvole e sagome distanti sono a una faccia, orientata verso la zona esplorabile. I bordi liberi delle sagome sono intenzionali.
 
 - `npm test` deve passare.
-- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard; un pezzo piatto appoggiato a una superficie, come una finestra su un muro, può restare a una faccia. Controlla con `node tools/chiuso.mjs MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato. Le facce «dentro» un altro solido sono sprecate, a meno che i due solidi non debbano compenetrarsi. Anche i pezzi a due facce chiusi, sepolti o appoggiati devono essere zero, e ogni faccia a due lati rimasta va spiegata.
-- Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.mjs`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
+- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard; un pezzo piatto appoggiato a una superficie, come una finestra su un muro, può restare a una faccia. Controlla con `node tools/closed.js MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato. Le facce «dentro» un altro solido sono sprecate, a meno che i due solidi non debbano compenetrarsi. Anche i pezzi a due facce chiusi, sepolti o appoggiati devono essere zero, e ogni faccia a due lati rimasta va spiegata.
+- Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.js`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
   1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I modelli generati devono restare identici (`npm test` lo verifica).
   2. Prettier dell'estensione VS Code su tutti i file supportati:
      ```bash
-     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
+     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md ".claude/**/*.md"
      ```
      Nei file JavaScript lascia una riga vuota prima di ogni funzione e di ogni commento, tranne all'inizio di un blocco, subito dopo un altro commento o dove Prettier non la ammette (tra le variabili di una stessa dichiarazione).
   3. `npm test`.

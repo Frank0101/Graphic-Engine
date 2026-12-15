@@ -2,7 +2,7 @@
 // metres, Y up. The TXT keeps the 2003 format, with Y down for the engine.
 import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/src/engine.js";
-import { solids } from "./solidi.js";
+import { solids } from "./solids.js";
 
 export const tau = 2 * Math.PI;
 

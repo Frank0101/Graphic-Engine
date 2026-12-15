@@ -32,7 +32,7 @@ export const worlds = [
     id: "umbra",
     name: "Umbra",
     subtitle: "Nebulose e anelli attorno al buco nero",
-    file: "ORIZZONTE.TXT?v=4",
+    file: "UMBRA.TXT?v=5",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
   },
   {
