@@ -38,7 +38,7 @@ export const worlds = [
 ];
 
 // Links published before a world was renamed keep working.
-const renamed = { arvera: "nuraxi", notredame: "aureval", orizzonte: "umbra" };
+const renamed = { arvera: "nuraxi", notredame: "aureval" };
 
 export function selectWorld(menu, load) {
   let current, pending;
