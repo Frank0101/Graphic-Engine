@@ -29,8 +29,8 @@ export const worlds = [
     spawn: { x: 0, y: -2, z: -68, yaw: 0, pitch: 0.37 },
   },
   {
-    id: "orizzonte",
-    name: "Oltre l’orizzonte",
+    id: "umbra",
+    name: "Umbra",
     subtitle: "Nebulose e anelli attorno al buco nero",
     file: "ORIZZONTE.TXT?v=3",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
@@ -38,7 +38,7 @@ export const worlds = [
 ];
 
 // Links published before a world was renamed keep working.
-const renamed = { arvera: "nuraxi", notredame: "aureval" };
+const renamed = { arvera: "nuraxi", notredame: "aureval", orizzonte: "umbra" };
 
 export function selectWorld(menu, load) {
   let current, pending;

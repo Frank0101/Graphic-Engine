@@ -65,6 +65,8 @@ Prima di dichiarare finito un mondo, controlla questi punti:
 
 ## 3. Verifica visiva
 
+Se il mondo ha un soggetto principale, genera una prima inquadratura dalla posizione iniziale appena la sua forma di base è pronta. Verifica che sia ben inquadrato e riconoscibile dalla silhouette prima di rifinire il resto della scena.
+
 Usa `tools/render.mjs`, che disegna un fotogramma con il rasterizzatore software senza browser:
 
 ```bash

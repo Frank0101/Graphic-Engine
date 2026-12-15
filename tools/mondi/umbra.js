@@ -244,6 +244,7 @@ background(() => {
   }
 });
 
+// Keep the published asset path available to cached releases.
 console.log(
   save(
     process.argv[2] ??

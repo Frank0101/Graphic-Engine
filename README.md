@@ -31,9 +31,9 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rigenerarlo esegui `node tools/mondi/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/confronta.mjs`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
-### Oltre l’orizzonte
+### Umbra
 
-[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=orizzonte) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 20.177 vertici e 27.232 triangoli.
+[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 20.177 vertici e 27.232 triangoli. Per rigenerarlo esegui `node tools/mondi/umbra.js`.
 
 Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui un gigante ad anelli, in un cielo di stelle e nebulose. Il disco si curva sopra l’ombra e una fascia più sottile ricompare sotto, come approssimazione geometrica della lente gravitazionale. Gira la visuale per vedere i pianeti alle tue spalle.
 

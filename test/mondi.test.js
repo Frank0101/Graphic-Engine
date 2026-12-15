@@ -11,7 +11,7 @@ for (const [world, file] of [
   ["vespro", "VESPRO.TXT"],
   ["neravia", "NERAVIA.TXT"],
   ["nuraxi", "NURAXI.TXT"],
-  ["orizzonte", "ORIZZONTE.TXT"],
+  ["umbra", "ORIZZONTE.TXT"],
 ])
   test(`tools/mondi/${world}.js rebuilds ${file}`, () => {
     const out = join(mkdtempSync(join(tmpdir(), "mondo-")), file);
