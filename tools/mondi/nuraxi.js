@@ -404,20 +404,6 @@ function rubble({
     y1: Math.max(c, d) * k,
     fill,
   }));
-  // The pieces cut round a hole are often narrow, and a face bent as much
-  // as on a whole stone shows its triangles in the light: a piece less
-  // than about half a metre across keeps its face flat.
-  const cut = new Set(),
-    narrow = (p) => {
-      let area = 0,
-        rim = 0;
-      p.forEach((q, i) => {
-        const r = p[(i + 1) % p.length];
-        area += q[0] * r[1] - r[0] * q[1];
-        rim += Math.hypot((r[0] - q[0]) / metre, (r[1] - q[1]) / k);
-      });
-      return Math.abs(area) / (metre * k) / rim < 0.25;
-    };
   for (const { x0, x1, y0: h0, y1: h1 } of rects)
     pieces = pieces.flatMap((p) => {
       const xs = p.map((q) => q[0]),
@@ -429,15 +415,13 @@ function rubble({
         Math.min(...ys) >= h1
       )
         return [p];
-      const inside = clip(clip(p, [x0, 0], [-1, 0]), [x1, 0], [1, 0]),
-        parts = [
-          clip(p, [x0, 0], [1, 0]),
-          clip(p, [x1, 0], [-1, 0]),
-          clip(inside, [0, h0], [0, 1]),
-          clip(inside, [0, h1], [0, -1]),
-        ];
-      for (const part of parts) if (narrow(part)) cut.add(part);
-      return parts;
+      const inside = clip(clip(p, [x0, 0], [-1, 0]), [x1, 0], [1, 0]);
+      return [
+        clip(p, [x0, 0], [1, 0]),
+        clip(p, [x1, 0], [-1, 0]),
+        clip(inside, [0, h0], [0, 1]),
+        clip(inside, [0, h1], [0, -1]),
+      ];
     });
   pieces = pieces.filter((p) => {
     if (p.length < 3) return false;
@@ -509,7 +493,7 @@ function rubble({
     const s = tilt(y);
     return at(u, y + (t * s) / Math.hypot(1, s), t / Math.hypot(1, s));
   };
-  const draw = (polygon, tone, flat, even = false) => {
+  const draw = (polygon, tone, flat) => {
     const ring = sealed(polygon),
       uy = ring.map(([x, y]) => [x / metre, y / k]),
       c = [0, 1].map((i) => ring.reduce((s, q) => s + q[i], 0) / ring.length);
@@ -529,8 +513,9 @@ function rubble({
       base.forEach((p, i) => tri(tone, m, p, base[(i + 1) % base.length]));
       return;
     }
-    // The face: every corner drawn in towards the middle, a corner on a
-    // straight edge staying on the line between its neighbours.
+    // The face: the outline drawn in towards the middle by one measure and
+    // raised by one height, so that the face and every bevel round it lie
+    // flat and light each as one piece.
     const bent = ring.map((q, i) => {
       const a = ring[(i + ring.length - 1) % ring.length],
         b = ring[(i + 1) % ring.length];
@@ -540,29 +525,14 @@ function rubble({
         ) > 1e-6
       );
     });
-    const inset = ring.map(() => between(0.14, 0.28)),
-      faceAt = (i) => [
-        c[0] + (ring[i][0] - c[0]) * (1 - inset[i]),
-        c[1] + (ring[i][1] - c[1]) * (1 - inset[i]),
-      ];
-    const corners = ring.map((q, i) => (bent[i] ? faceAt(i) : null));
-    ring.forEach((q, i) => {
-      if (corners[i]) return;
-      let a = i,
-        b = i;
-      while (!corners[a]) a = (a + ring.length - 1) % ring.length;
-      while (!corners[b]) b = (b + 1) % ring.length;
-      const da = Math.hypot(q[0] - ring[a][0], q[1] - ring[a][1]),
-        db = Math.hypot(q[0] - ring[b][0], q[1] - ring[b][1]),
-        t = da / (da + db);
-      corners[i] = [
-        corners[a][0] + (corners[b][0] - corners[a][0]) * t,
-        corners[a][1] + (corners[b][1] - corners[a][1]) * t,
-      ];
-    });
-    const heights = corners.map(() => between(...depth)),
-      out = corners.map(([x, y], i) =>
-        lift(x / metre, y / k, heights[even ? 0 : i]),
+    const inset = between(0.14, 0.28),
+      height = between(...depth),
+      out = ring.map(([x, y]) =>
+        lift(
+          (c[0] + (x - c[0]) * (1 - inset)) / metre,
+          (c[1] + (y - c[1]) * (1 - inset)) / k,
+          height,
+        ),
       ),
       face = order(out),
       bends = order(bent),
@@ -580,14 +550,14 @@ function rubble({
     );
     if (s >= 0) poly(tone, ...face.slice(s), ...face.slice(0, s));
     else {
-      const middle = lift(c[0] / metre, c[1] / k, depth[1]);
+      const middle = lift(c[0] / metre, c[1] / k, height);
       face.forEach((p, i) => tri(tone, middle, p, face[(i + 1) % n]));
     }
   };
   for (const p of pieces) {
     const c = [0, 1].map((i) => p.reduce((s, q) => s + q[i], 0) / p.length),
       { tone, flat } = look(c[0] / metre, c[1] / k);
-    draw(p, tone, flat, cut.has(p));
+    draw(p, tone, flat);
   }
   for (const { fill, polygon } of fills) {
     const c = [0, 1].map((i) => polygon.reduce((s, q) => s + q[i], 0) / 4);
