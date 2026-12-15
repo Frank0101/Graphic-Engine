@@ -12,6 +12,11 @@
 //  - faces inside another solid, closed all round or on the ground only:
 //    hidden from outside and seen from inside it, they are wasted, unless
 //    the two solids are meant to go into each other or only touch there.
+//  - corners of any triangle lying on an edge of another that does not
+//    pass through them, with an edge of their own along it: the edge
+//    should be split there, or a crack the size of a rounding opens
+//    between the two (a T); those within a centimetre of the edge (near a
+//    T); and corners only touching an edge, which open nothing;
 // and, for the pieces of double-sided triangles joined by their edges:
 //  - closed pieces: a volume, to be drawn as a one-sided solid;
 //  - pieces inside a solid on both sides: wasted;
@@ -51,6 +56,9 @@ F.forEach((f, i) => {
   }
 });
 const found = {
+  "a T": [],
+  "quasi a T": [],
+  "punte su un lato": [],
   aperti: [],
   appoggiati: [],
   invertiti: [],
@@ -83,6 +91,70 @@ F.forEach((f, i) => {
     f.slice(0, 2).map((k) => P[k].map((v) => v.toFixed(2)).join(" ")),
   );
 });
+
+// Corners lying on an edge of another triangle that does not pass
+// through them, one- or double-sided, with an edge of their own along it:
+// the two surfaces meet there, and the edge should be split at the corner,
+// or a crack the size of a rounding opens between them. Those lying within
+// a centimetre of the edge are near misses. A corner that only touches the
+// edge, its own edges going elsewhere, opens nothing.
+const cell = (p) => p.map((v) => Math.floor(v)).join(" "),
+  cells = new Map(),
+  next = P.map(() => new Set());
+P.forEach((p, i) => {
+  const key = cell(p);
+  if (!cells.has(key)) cells.set(key, []);
+  cells.get(key).push(i);
+});
+for (const f of all)
+  for (let k = 0; k < 3; k++) {
+    next[f[k]].add(f[(k + 1) % 3]);
+    next[f[(k + 1) % 3]].add(f[k]);
+  }
+const seen = new Set();
+for (const f of all)
+  for (let k = 0; k < 3; k++) {
+    const a = f[k],
+      b = f[(k + 1) % 3],
+      key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!inBox(a) || !inBox(b) || (ground(a) && ground(b))) continue;
+    const [A, B] = [P[a], P[b]],
+      d = B.map((v, c) => v - A[c]),
+      length = Math.hypot(...d),
+      near = new Set();
+
+    // The cells round the edge, every half metre along it.
+    for (let t = 0; t <= length + 0.5; t += 0.5) {
+      const m = A.map((v, c) => v + (d[c] * Math.min(t, length)) / length);
+      for (const x of [-1, 0, 1])
+        for (const y of [-1, 0, 1])
+          for (const z of [-1, 0, 1])
+            for (const i of cells.get(cell([m[0] + x, m[1] + y, m[2] + z])) ??
+              [])
+              near.add(i);
+    }
+
+    // How far point p lies from the line of the edge, and where along it.
+    const on = (p) => {
+      const q = p.map((v, c) => v - A[c]),
+        t = (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / (length * length);
+      return [t, Math.hypot(...q.map((v, c) => v - t * d[c]))];
+    };
+    for (const i of near) {
+      if (i === a || i === b) continue;
+      const [t, off] = on(P[i]);
+      if (t * length < 0.001 || (1 - t) * length < 0.001 || off >= 0.01)
+        continue;
+      const along = [...next[i]].some(
+        (j) => on(P[j])[1] < Math.max(off, 0.0005) * 2,
+      );
+      found[
+        !along ? "punte su un lato" : off < 0.0005 ? "a T" : "quasi a T"
+      ].push([P[i], A].map((p) => p.map((v) => v.toFixed(2)).join(" ")));
+    }
+  }
 
 // The double-sided triangles, in pieces joined by their edges.
 for (const { list, closed, sunk, shut } of twoSidedPieces()) {
