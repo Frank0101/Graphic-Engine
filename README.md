@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rige
 
 ### Ninfea
 
-[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/models/NINFEA.TXT) · 25.019 vertici e 36.942 triangoli.
+[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/models/NINFEA.TXT) · 25.771 vertici e 38.302 triangoli.
 
 Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati. Per rigenerare il mondo esegui `node tools/mondi/ninfea.js`.
 
@@ -53,7 +53,7 @@ Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici 
 
 ### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/models/NURAXI.TXT) · 36.377 vertici e 59.594 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/models/NURAXI.TXT) · 36.224 vertici e 59.291 triangoli.
 
 Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri. Le torri, slanciate e a profilo curvo come le tholos che racchiudono, e i muri sono a secco, con massi irregolari grandi alla base e più piccoli salendo. Oltre il cancello si apre il cortile del bastione; da lì una porta architravata, con il finestrino di scarico, entra nel mastio, dove la camera è chiusa da una tholos.
 

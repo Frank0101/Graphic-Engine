@@ -18,7 +18,7 @@ export const worlds = [
     id: "nuraxi",
     name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "NURAXI.TXT?v=29",
+    file: "NURAXI.TXT?v=30",
     spawn: { x: -5.5, y: 0.4, z: 30, yaw: 0.035, pitch: 0.16 },
   },
   {
@@ -39,7 +39,7 @@ export const worlds = [
     id: "ninfea",
     name: "Ninfea",
     subtitle: "Lo stagno delle lucciole",
-    file: "NINFEA.TXT?v=1",
+    file: "NINFEA.TXT?v=2",
     spawn: { x: 0, y: -1.62, z: -4, yaw: 0, pitch: -0.09 },
   },
 ];

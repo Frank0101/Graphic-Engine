@@ -614,9 +614,10 @@ function rubble({
 // the curtain walls between them as slabs seen from above:
 // [x0, x1, z0, z1, top].
 const corners = [89, 131].flatMap((z) => [-24, 24].map((x) => [x, z]));
+const rear = { inner: 133, outer: 139 };
 const curtains = [
   [-24, 24, 85, 89, 11.464],
-  [-24, 24, 136, 142, 10.8],
+  [-24, 24, rear.inner, rear.outer, 10.8],
   [-31, -25, 89, 131, 10.8],
   [25, 31, 89, 131, 10.8],
 ];
@@ -1157,7 +1158,7 @@ curtain(
   0x4f5f62,
   wall({
     along: "x",
-    fixed: 142,
+    fixed: rear.outer,
     outward: 1,
     lean: 0.26,
     u0: -24,
@@ -1166,7 +1167,7 @@ curtain(
   }),
   wall({
     along: "x",
-    fixed: 136,
+    fixed: rear.inner,
     outward: -1,
     u0: -24,
     u1: 24,
