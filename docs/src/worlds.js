@@ -35,6 +35,13 @@ export const worlds = [
     file: "ORIZZONTE.TXT?v=3",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
   },
+  {
+    id: "ninfea",
+    name: "Ninfea",
+    subtitle: "Lo stagno delle lucciole",
+    file: "NINFEA.TXT?v=1",
+    spawn: { x: 0, y: -1.62, z: -4, yaw: 0, pitch: -0.09 },
+  },
 ];
 
 // Links published before a world was renamed keep working.

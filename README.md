@@ -31,6 +31,12 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rigenerarlo esegui `node tools/mondi/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/confronta.mjs`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
+### Ninfea
+
+[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/models/NINFEA.TXT) · 25.019 vertici e 36.942 triangoli.
+
+Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati. Per rigenerare il mondo esegui `node tools/mondi/ninfea.js`.
+
 ### Umbra
 
 [Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 20.177 vertici e 27.232 triangoli. Per rigenerarlo esegui `node tools/mondi/umbra.js`.
