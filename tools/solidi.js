@@ -6,8 +6,8 @@
 //  - enclosure(i): the one solid face i lies all inside, if any;
 //  - sunk(a, b, own): the edge from a to b of solid own lies in another
 //    solid, which closes it;
-//  - buried(t, n, own, sides) and covered(t, n, self, own): the same tests
-//    for any triangle t, also double-sided, on the given sides of n;
+//  - buried(t, n, own, sides): the same test for any triangle t, also
+//    double-sided, on the given sides of its normal n;
 //  - pieces(skip): the double-sided triangles in pieces joined by their
 //    edges, leaving out those in skip;
 //  - loose(s): solid s is a flat piece with open edges;
@@ -369,6 +369,5 @@ export function solids(P, F, D = [], cover = []) {
     turned,
     normal,
     buried,
-    covered,
   };
 }

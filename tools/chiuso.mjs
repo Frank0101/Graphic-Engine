@@ -2,8 +2,8 @@
 // One-sided triangles must close up into solids: every edge walked once each
 // way, by two triangles facing the same side. Double-sided triangles are
 // billboards and are left out, and so are edges lying on the ground or in
-// another solid, which close them. Reports, for the edges inside the box if given (metres, seen
-// from above):
+// a closed solid, which close them. Reports, for the edges inside the box
+// if given (metres, seen from above):
 //  - open edges, walked once: cracks and holes;
 //  - open edges of flat pieces laid on something, as windows on a wall:
 //    never seen from behind, they are fine;
