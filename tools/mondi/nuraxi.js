@@ -516,26 +516,18 @@ function rubble({
     // The face: the outline drawn in towards the middle by one measure and
     // raised by one height, so that the face and every bevel round it lie
     // flat and light each as one piece.
-    const bent = ring.map((q, i) => {
-      const a = ring[(i + ring.length - 1) % ring.length],
-        b = ring[(i + 1) % ring.length];
-      return (
-        Math.abs(
-          (q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0]),
-        ) > 1e-6
-      );
-    });
     const inset = between(0.14, 0.28),
       height = between(...depth),
-      out = ring.map(([x, y]) =>
-        lift(
-          (c[0] + (x - c[0]) * (1 - inset)) / metre,
-          (c[1] + (y - c[1]) * (1 - inset)) / k,
-          height,
+      [cu, cy] = [c[0] / metre, c[1] / k],
+      face = order(
+        uy.map(([u, y]) =>
+          lift(
+            cu + (u - cu) * (1 - inset),
+            cy + (y - cy) * (1 - inset),
+            height,
+          ),
         ),
       ),
-      face = order(out),
-      bends = order(bent),
       n = base.length;
     for (let i = 0; i < n; i++) {
       // Edge i of the face drawn the other way round is edge n - 1 - i.
@@ -545,12 +537,23 @@ function rubble({
     }
     // The face is fanned from a corner with corners on both sides, so that
     // no triangle lies flat along an edge; failing that, from its middle.
-    const s = bends.findIndex(
-      (b, i) => b && bends[(i + 1) % n] && bends[(i + n - 1) % n],
-    );
+    const bends = order(
+        ring.map((q, i) => {
+          const a = ring[(i + n - 1) % n],
+            b = ring[(i + 1) % n];
+          return (
+            Math.abs(
+              (q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0]),
+            ) > 1e-6
+          );
+        }),
+      ),
+      s = bends.findIndex(
+        (b, i) => b && bends[(i + 1) % n] && bends[(i + n - 1) % n],
+      );
     if (s >= 0) poly(tone, ...face.slice(s), ...face.slice(0, s));
     else {
-      const middle = lift(c[0] / metre, c[1] / k, height);
+      const middle = lift(cu, cy, height);
       face.forEach((p, i) => tri(tone, middle, p, face[(i + 1) % n]));
     }
   };
