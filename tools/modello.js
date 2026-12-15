@@ -85,8 +85,8 @@ export function createModel({ decimals = 4 } = {}) {
     const gone = new Set([...drop].flatMap((p) => p.faces));
     return faces.filter((f) => !gone.has(f));
   }
-  // A solid lying all inside another, closed one is never seen: left out,
-  // and so is a double-sided triangle inside one.
+  // A face inside another, closed solid is never seen: left out, and so is
+  // a double-sided triangle inside one.
   // A flat piece is drawn on both sides, unless it is laid on something
   // that hides it from behind, as a window on a wall, or in front, when it
   // is turned round.
@@ -101,8 +101,18 @@ export function createModel({ decimals = 4 } = {}) {
       D = twoSided.map(corners),
       // The background is no solid, but it covers what lies against it.
       cover = faces.filter((f) => backgroundFaces.has(f)).map(corners),
-      { root, hidden, members, loose, laid, turned, normal, buried, pieces } =
-        solids(P, F, D, cover),
+      {
+        root,
+        hidden,
+        enclosure,
+        members,
+        loose,
+        laid,
+        turned,
+        normal,
+        buried,
+        pieces,
+      } = solids(P, F, D, cover),
       seen = new Set();
     F.forEach((f, i) => {
       if (!hidden(i)) seen.add(root(i));
@@ -114,7 +124,17 @@ export function createModel({ decimals = 4 } = {}) {
           if (round) [F[i][1], F[i][2]] = [F[i][2], F[i][1]];
           else F[i][6] = 2;
       }
-    const gone = new Set(F.filter((f, i) => !seen.has(root(i))));
+    // A whole solid inside others goes, and so does a face all inside one
+    // closed solid, which hides the gap, as the roof the foot of a chimney;
+    // only if that solid stays whole, so that it still closes the gap.
+    const holder = F.map((f, i) => (seen.has(root(i)) ? enclosure(i) : null)),
+      losing = new Set(holder.flatMap((s, i) => (s === null ? [] : [root(i)])));
+    const gone = new Set(
+      F.filter(
+        (f, i) =>
+          !seen.has(root(i)) || (holder[i] !== null && !losing.has(holder[i])),
+      ),
+    );
     // A double-sided triangle inside a solid on both sides is never seen.
     const sunk = new Set();
     twoSided.forEach((f, i) => {

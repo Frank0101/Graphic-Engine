@@ -1,8 +1,8 @@
 // Run with node tools/chiuso.mjs MODEL.TXT [x0 x1 z0 z1]
 // One-sided triangles must close up into solids: every edge walked once each
 // way, by two triangles facing the same side. Double-sided triangles are
-// billboards and are left out, and so are edges lying on the ground, which
-// closes them. Reports, for the edges inside the box if given (metres, seen
+// billboards and are left out, and so are edges lying on the ground or in
+// another solid, which close them. Reports, for the edges inside the box if given (metres, seen
 // from above):
 //  - open edges, walked once: cracks and holes;
 //  - open edges of flat pieces laid on something, as windows on a wall:
@@ -33,7 +33,7 @@ const all = lines.slice(2 + nv).map((l) => l.split(",").map(Number)),
   F = all.filter((f) => f[6] !== 2),
   twoSided = all.filter((f) => f[6] === 2),
   D = twoSided.map((f) => f.slice(0, 3).map((i) => P[i]));
-const { root, hidden, laid, pieces: twoSidedPieces } = solids(P, F, D);
+const { root, hidden, laid, sunk, pieces: twoSidedPieces } = solids(P, F, D);
 const [x0, x1, z0, z1] = box.length ? box.map(Number) : [-1e9, 1e9, -1e9, 1e9];
 const inBox = (i) =>
   P[i][0] >= x0 && P[i][0] <= x1 && P[i][2] >= z0 && P[i][2] <= z1;
@@ -67,6 +67,8 @@ for (const [key, { ways, face }] of edges) {
   if (!inBox(a) || !inBox(b) || (ground(a) && ground(b))) continue;
   const where = [a, b].map((i) => P[i].map((v) => v.toFixed(2)).join(" "));
   const s = root(face);
+  // An edge in another solid is closed by it, as one on the ground.
+  if (ways.length === 1 && sunk(P[a], P[b], s)) continue;
   if (!pieces.has(s)) pieces.set(s, laid(s));
   if (ways.length === 1)
     found[pieces.get(s) ? "appoggiati" : "aperti"].push(where);

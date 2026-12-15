@@ -1,8 +1,11 @@
 // The solids of a model: one-sided triangles joined by their edges.
 // P holds the points with Y up, F the one-sided faces [a, b, c, ...] and
 // D the double-sided ones.
-//  - hidden(i): face i lies inside another solid, closed all round or on
+//  - hidden(i): face i lies inside other solids, closed all round or on
 //    the ground only, where it is never seen from outside;
+//  - enclosure(i): the one solid face i lies all inside, if any;
+//  - sunk(a, b, own): the edge from a to b of solid own lies in another
+//    solid, which closes it;
 //  - buried(t, n, own, sides) and covered(t, n, self, own): the same tests
 //    for any triangle t, also double-sided, on the given sides of n;
 //  - pieces(skip): the double-sided triangles in pieces joined by their
@@ -69,7 +72,7 @@ export function solids(P, F, D = [], cover = []) {
   const normals = corners.map(normal);
   // Points over a face, on a grid of the given step that shrinks by 2%
   // towards the centre, keeping the corners a little inside.
-  function* grid([a, b, c], step) {
+  function* grid([a, b, c], step, least = 1) {
     const u = b.map((v, k) => v - a[k]),
       w = c.map((v, k) => v - a[k]),
       side = Math.max(
@@ -77,7 +80,7 @@ export function solids(P, F, D = [], cover = []) {
         Math.hypot(...w),
         Math.hypot(...b.map((v, k) => v - c[k])),
       ),
-      steps = Math.ceil(side / step),
+      steps = Math.max(least, Math.ceil(side / step)),
       f = 0.98 / steps;
     for (let s = 0; s <= steps; s++)
       for (let t = 0; s + t <= steps; t++) {
@@ -114,14 +117,32 @@ export function solids(P, F, D = [], cover = []) {
     if (u < 0 || v < 0 || u + v > 1) return false;
     return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) > y;
   }
-  function inside(p, own) {
+  // The solids other than own that hold point p.
+  function holders(p, own) {
     const crossings = new Map();
     for (const j of cells.get(cell(p[0], p[2])) ?? []) {
       const s = root(j);
       if (s !== own && above(p, corners[j]))
         crossings.set(s, (crossings.get(s) ?? 0) + 1);
     }
-    return [...crossings.values()].some((k) => k % 2);
+    return [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
+  }
+  const inside = (p, own) => holders(p, own).length > 0;
+  // Whether the edge from a to b of solid own lies in another solid, or
+  // against it, even along one of its corners: half a centimetre off its
+  // middle, one way or another, is inside it. There, the other solid closes
+  // it, as the roof closes a chimney without its foot.
+  const ways = [-1, 0, 1]
+    .flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z])))
+    .filter((w) => w.some(Boolean));
+  function sunk(a, b, own) {
+    const m = a.map((v, k) => (v + b[k]) / 2 + [1.3e-5, 0, 2.9e-5][k]);
+    return ways.some((w) =>
+      inside(
+        m.map((v, k) => v + 0.005 * w[k]),
+        own,
+      ),
+    );
   }
   // Triangle t is buried when every point of a grid of 50 cm over it, half
   // a centimetre off it on each of the given sides of n, lies inside a
@@ -141,6 +162,21 @@ export function solids(P, F, D = [], cover = []) {
     const n = normals[i];
     if (!n || corners[i].every(ground)) return false;
     return buried(corners[i], n, root(i), [-1]);
+  }
+  // The solid that holds every point of a fine grid over face i, on its
+  // outer side, if any: a face only partly in a solid, or between two, as a
+  // stem from a stone to a cap, has none.
+  function enclosure(i) {
+    const n = normals[i];
+    if (!n || corners[i].every(ground)) return null;
+    let common = null;
+    for (const q of grid(corners[i], 0.25, 8)) {
+      const p = q.map((v, k) => v - 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k]),
+        here = holders(p, root(i));
+      common = common ? common.filter((s) => here.includes(s)) : here;
+      if (!common.length) return null;
+    }
+    return common[0];
   }
   // Every triangle, one- and double-sided, binned by cubes of 2 m.
   const all = [...corners, ...D, ...cover],
@@ -323,6 +359,8 @@ export function solids(P, F, D = [], cover = []) {
   }
   return {
     pieces,
+    enclosure,
+    sunk,
     root,
     hidden,
     members,
