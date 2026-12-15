@@ -415,7 +415,8 @@ function bay(x) {
     lancet(x, y, -z - 0.06, w, h, ivory, glass);
     for (const d of [-1, 0, 1])
       panel(x + d, y + 0.7, -z - 0.14, 0.2, h * 0.62, stone);
-    box(x, y + h, -z, 8, 0.36, 0.8, ivory);
+    // Outside the wall, clear of the aisle inside.
+    box(x, y + h, -z - 0.1, 8, 0.36, 0.8, ivory);
   }
   box(x - 3.5, 0, -20, 1.8, 15, 4, stone);
   for (const y of [1, 8, 14.65, 18.65])
@@ -599,8 +600,10 @@ for (const s of [-1, 1]) {
     }
   });
   for (const [start, end] of [
-    [0, 48],
-    [64, 102],
+    // The aisles reach the inner walls of the transept, five centimetres
+    // past the crossing, so as to leave no slit at the corners.
+    [0, 48.05],
+    [63.95, 102],
   ])
     local(0, (start + end) / 2, (-s * Math.PI) / 2, () => {
       const span = end - start,
@@ -618,7 +621,8 @@ for (const s of [-1, 1]) {
         );
       });
       // Flat against the walls: save() turns them to the side that shows.
-      for (const y of [13.8, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
+      // Above the arches of the arcade, which rise to 14.75 m.
+      for (const y of [14.9, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
       panel(0, 0, 17.68, span, 13.5, dusk);
     });
   local(0, 56, (-s * Math.PI) / 2, () => {

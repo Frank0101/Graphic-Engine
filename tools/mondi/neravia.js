@@ -48,14 +48,6 @@ function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
 }
 const prism = (x, z, n, r0, r1, y0, y1, material, lid, base) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid, base);
-// One solid through rings stacked from the ground up, the walls between
-// each pair of their own material, closed on top.
-const stack = (rings, materials) =>
-  rings
-    .slice(1)
-    .forEach((top, k) =>
-      solid(rings[k], top, materials[k], k === rings.length - 2, false),
-    );
 const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
   solid(rect(x0, x1, z0, z1, y0), rect(x0, x1, z0, z1, y1), material, lid);
 // Its base is closed unless it stands on the ground or on walls going on
@@ -513,40 +505,74 @@ const facades = [
   [0x625669, 0x373850, 0x3e3149, 0x524458],
   [0x714555, 0x492c44, 0x432d41, 0x4a344b],
 ];
+// A polygon seen from outside along out, whichever way its points turn.
+function outward(col, out, ...points) {
+  const [a, b, c] = points,
+    u = b.map((v, k) => v - a[k]),
+    w = c.map((v, k) => v - a[k]),
+    n = [
+      u[1] * w[2] - u[2] * w[1],
+      u[2] * w[0] - u[0] * w[2],
+      u[0] * w[1] - u[1] * w[0],
+    ];
+  poly(
+    col,
+    ...(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0
+      ? points.reverse()
+      : points),
+  );
+}
 function house(x, z0, h, facade) {
   const x0 = x - 5.5,
     x1 = x + 5.5,
     z1 = z0 + 11,
     top = h + 7;
-  // The cornice steps out of the top of the walls.
-  stack(
-    [
-      rect(x0, x1, z0, z1, -6),
-      rect(x0, x1, z0, z1, h - 0.6),
-      rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h - 0.6),
-      rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h),
-    ],
-    [facade, bronze, bronze],
+  // The cornice steps out of the top of the walls, and the roof closes
+  // them: walls and roof are one solid, with nothing inside.
+  const rings = [
+    rect(x0, x1, z0, z1, -6),
+    rect(x0, x1, z0, z1, h - 0.6),
+    rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h - 0.6),
+    rect(x0 - 0.2, x1 + 0.2, z0 - 0.2, z1 + 0.2, h),
+  ];
+  [facade, bronze, bronze].forEach((material, k) =>
+    solid(rings[k], rings[k + 1], material, false, false),
   );
-  // Gables and roof are thin.
-  doubleSided(() => {
-    poly(facade[0], [x0, h, z0], [x1, h, z0], [x, top, z0]);
-    poly(facade[0], [x0, h, z1], [x, top, z1], [x1, h, z1]);
-    poly(
+  // The roof leans out over the cornice at the sides; the gables stand on
+  // the cornice at the front and the back.
+  const front = z0 - 0.2,
+    back = z1 + 0.2,
+    eave = h - 0.3;
+  for (const s of [-1, 1]) {
+    const wall = s < 0 ? x0 - 0.2 : x1 + 0.2,
+      edge = s < 0 ? x0 - 0.5 : x1 + 0.5;
+    outward(
+      s < 0 ? 0x172337 : 0x24384c,
+      [s, 1, 0],
+      [edge, eave, front],
+      [edge, eave, back],
+      [x, top, back],
+      [x, top, front],
+    );
+    outward(
       0x172337,
-      [x0 - 0.5, h - 0.3, z0 - 0.5],
-      [x0 - 0.5, h - 0.3, z1 + 0.5],
-      [x, top, z1 + 0.5],
-      [x, top, z0 - 0.5],
+      [-s, -1, 0],
+      [wall, h, front],
+      [wall, h, back],
+      [edge, eave, back],
+      [edge, eave, front],
     );
-    poly(
-      0x24384c,
-      [x1 + 0.5, h - 0.3, z0 - 0.5],
-      [x1 + 0.5, h - 0.3, z1 + 0.5],
-      [x, top, z1 + 0.5],
-      [x, top, z0 - 0.5],
+    const z = s < 0 ? front : back;
+    outward(
+      facade[0],
+      [0, 0, s],
+      [x, top, z],
+      [x0 - 0.5, eave, z],
+      [x0 - 0.2, h, z],
+      [x1 + 0.2, h, z],
+      [x1 + 0.5, eave, z],
     );
-  });
+  }
   for (const s of [-1, 1]) {
     box(
       x + s * 5.15 - 0.325,
@@ -572,7 +598,7 @@ function house(x, z0, h, facade) {
     });
   }
   arch(dark, x, -6, z0 - 0.11, 1.7, 5.8);
-  window(x, h + 0.25, z0 - 0.15, 0.72, warm, 3.8);
+  window(x, h + 0.25, z0 - 0.35, 0.72, warm, 3.8);
   square(x + 2.97, z0 + 8.5, 0.75, h + 2, h + 7, masonry);
 }
 // Three houses on each side of the street, in eight rows.

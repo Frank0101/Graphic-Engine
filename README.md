@@ -51,7 +51,7 @@ Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui
 
 ### Auréval · Ispirata a Notre-Dame de Paris
 
-[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/models/AUREVAL.TXT) · 59.810 vertici e 60.323 triangoli.
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/models/AUREVAL.TXT) · 59.806 vertici e 60.323 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 
@@ -69,7 +69,7 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Neravia
 
-[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.467 vertici e 25.911 triangoli**. La suddivisione BSP genera 45.947 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/models/NERAVIA.TXT) contiene **25.179 vertici e 26.199 triangoli**. La suddivisione BSP genera 45.318 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
