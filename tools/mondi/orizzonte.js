@@ -161,19 +161,27 @@ planet([-74, -24, -136], 12, [0.97, 0.59, 0.78], 4);
 
 const horizon = [0, 0, 92];
 sphere(horizon, 21, 48, 26, () => 0x030209);
+// Shape the temperature and the left-to-right brightness of the hot gas.
+function plasma(heat) {
+  return rgb(1.28 * heat ** 0.55, 1.16 * heat ** 0.91, 1.06 * heat ** 1.52);
+}
+
 doubleSided(() => {
   const heat = [
-    1, 0.95, 0.82, 0.73, 0.58, 0.76, 0.47, 0.46, 0.3, 0.22, 0.17, 0.12, 0.075,
-    0.049,
+    0.83, 1, 0.67, 0.86, 0.52, 0.61, 0.37, 0.41, 0.24, 0.17, 0.11, 0.067, 0.035,
+    0.014,
   ];
-  const edge = heat.map((_, i) => 23 + i * 2.23);
-  edge.push(58);
-  rings(horizon, edge, 0.115, -0.095, 120, (j, a) => {
+  const edge = [
+    22.1, 23.1, 24.3, 25.8, 27.4, 29.5, 32, 34.8, 38, 41.5, 45.4, 49.4, 53.4,
+    57.4, 61.4,
+  ];
+  rings(horizon, edge, 0.055, -0.042, 160, (j, a) => {
     const ripple =
-      0.84 + 0.12 * Math.sin(11 * a + j * 0.81) + 0.04 * Math.sin(29 * a - j);
-    const boost = 0.67 + 0.33 * (0.5 + 0.5 * Math.cos(a + 0.5));
-    const h = heat[j] * ripple * boost;
-    return rgb(0.22 + 0.98 * h, 0.054 + 0.86 * h * h, 0.039 + 0.77 * h * h * h);
+      0.77 +
+      0.15 * Math.sin(13 * a + j * 0.44) +
+      0.08 * Math.sin(31 * a - j * 0.72);
+    const boost = 0.33 + 0.67 * ((1 - Math.cos(a + 0.3)) / 2);
+    return plasma(heat[j] * ripple * boost);
   });
 });
 
@@ -181,25 +189,39 @@ doubleSided(() => {
 // The folds suggest lensing while staying ordinary polygons in the TXT.
 background(() => {
   for (const sign of [1, -1]) {
-    const glow = [
-      0x392034, 0x5c2e42, 0x88443c, 0xc2633c, 0xfc9c49, 0xffd889, 0xfff2c7,
-      0xf9af5e, 0x924747, 0x4f2c3e,
-    ];
-    for (let i = 0; i < 96; i++) {
+    const glow =
+      sign > 0
+        ? [
+            0.16, 0.95, 0.38, 0.78, 0.53, 0.65, 0.38, 0.26, 0.18, 0.1, 0.049,
+            0.023,
+          ]
+        : [0.22, 0.76, 0.28, 0.46, 0.21, 0.09, 0.036, 0.014];
+    const segments = 144;
+    for (let i = 0; i < segments; i++) {
       function at(segment, strip) {
-        const angle = (segment * Math.PI) / 96;
-        const flare = Math.sin(angle) ** 0.66;
-        const width = (sign > 0 ? 8.4 : 4.2) * flare + 0.24;
-        const rx = 24.3 + width * strip;
-        const ry = (sign > 0 ? 25 : 23.5) + width * strip;
-        const x = rx * Math.cos(angle);
-        return [x, sign * ry * Math.sin(angle) - 0.085 * x, 98 + 6 * flare];
+        const angle = (segment * Math.PI) / segments;
+        const flare = Math.sin(angle) ** 0.58;
+        const side = Math.cos(angle);
+        const width =
+          (sign > 0 ? 8.2 : 2.8) * (0.25 + 0.75 * flare) * (1 - 0.24 * side);
+        const x = (22.9 + width * strip) * side;
+        const y = sign * (22.6 + width * strip) * Math.sin(angle);
+        return [x, y - 0.042 * x, 98 + 4 * flare];
       }
+      const a = ((i + 0.5) * Math.PI) / segments;
+      const boost = 0.34 + (0.66 * (1 - Math.cos(a))) / 2;
       for (let j = 0; j < glow.length; j++) {
-        const q = j / glow.length,
-          r = (j + 1) / glow.length;
+        const q = (j / glow.length) ** 1.3,
+          r = ((j + 1) / glow.length) ** 1.3;
         const face = [at(i, q), at(i, r), at(i + 1, r), at(i + 1, q)];
-        poly(glow[j], ...(sign > 0 ? face : face.reverse()));
+        const ripple =
+          0.84 +
+          0.12 * Math.sin(a * 36 + j * 0.64) +
+          0.04 * Math.cos(a * 49 - j * 0.8);
+        poly(
+          plasma(glow[j] * boost * ripple),
+          ...(sign > 0 ? face : face.reverse()),
+        );
       }
     }
   }

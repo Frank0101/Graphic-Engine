@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/mondi](tools/mondi/): per rige
 
 ### Oltre l’orizzonte
 
-[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=orizzonte) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 20.384 vertici e 27.648 triangoli.
+[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=orizzonte) · [ORIZZONTE.TXT](docs/models/ORIZZONTE.TXT) · 22.060 vertici e 30.688 triangoli.
 
 Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui un gigante ad anelli, in un cielo di stelle e nebulose. Gli archi sopra e sotto il buco nero rappresentano la lente gravitazionale con geometria statica. Gira la visuale per vedere i pianeti alle tue spalle.
 
