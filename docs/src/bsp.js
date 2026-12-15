@@ -6,6 +6,7 @@ export function buildBSP(world, state) {
   let nodes = 0,
     total = 0,
     height = 0;
+
   function plane(a, b, c) {
     const x = b[0] - a[0],
       y = b[1] - a[1],
@@ -29,6 +30,7 @@ export function buildBSP(world, state) {
       p = plane(v[idx[0]], v[idx[1]], v[idx[2]]);
     if (p) polys.push({ idx, p, id: i });
   }
+
   function side(f, p) {
     if (f.p === p) return 0;
     let mask = 0;
@@ -40,6 +42,7 @@ export function buildBSP(world, state) {
     }
     return mask;
   }
+
   function build(group, level) {
     if (!group.length) return null;
     if (level > 200 || performance.now() - start > 30000)
@@ -49,6 +52,7 @@ export function buildBSP(world, state) {
     let best = Infinity,
       p;
     const count = Math.min(group.length, 20);
+
     // Include planes between clusters, even if no face lies on that plane.
     const planes = [];
     if (group.length > 28) {
@@ -145,6 +149,7 @@ export function buildBSP(world, state) {
     };
   }
   const root = build(polys, 1);
+
   // Pack the tree once for cache-friendly traversal. Only indices survive the build.
   const planes = new Float64Array(nodes * 4),
     index = new Int32Array(nodes * 4),
@@ -153,6 +158,7 @@ export function buildBSP(world, state) {
     boxes = new Float64Array(nodes * 6);
   let cursor = 0,
     slot = 0;
+
   function pack(node) {
     if (!node) return -1;
     const k = slot;

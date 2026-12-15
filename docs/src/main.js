@@ -15,6 +15,7 @@ let engine,
 const held = new Set();
 let touch;
 const pressed = (code) => held.has(code) || !!touch?.has(code);
+
 function updateWalk(now) {
   const w = walk,
     s = engine.state(),
@@ -97,6 +98,7 @@ async function loadWorld(selected, signal) {
     .split(/[\s,]+/)
     .map(Number);
   const nextWalk = { ...selected.spawn, time: 0 };
+
   // Stage video settings and palette without touching the visible frame.
   const palette = [];
   let size;
@@ -140,15 +142,18 @@ window.onblur = () => held.clear();
 
 let fpsStart = null,
   frames = 0;
+
 function resetFPS() {
   fpsStart = null;
   frames = 0;
   $("fps").textContent = paused ? "0 FPS" : "— FPS";
 }
 document.addEventListener("visibilitychange", resetFPS);
+
 function syncTouch() {
   touch?.sync(engine.light, paused, statusGL.textContent);
 }
+
 function pause() {
   paused = !paused;
   resetFPS();
@@ -159,6 +164,7 @@ function pause() {
 }
 
 const modes = { KeyZ: "VSolid", KeyX: "VLight", KeyC: "VShade" };
+
 function showLight() {
   syncTouch();
   const { mode, LPow } = engine.light;
@@ -169,6 +175,7 @@ function showLight() {
   }
   $("light").textContent = mode === "VSolid" ? "" : " · " + LPow;
 }
+
 function action(code, repeat = false) {
   if (code === "KeyV") {
     if (!repeat) {
@@ -220,6 +227,7 @@ window.onkeydown = (e) => {
     if (!paused) held.add(e.code);
   }
 };
+
 function frame(now) {
   if (!paused) {
     updateWalk(now);

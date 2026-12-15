@@ -19,11 +19,13 @@ const { poly, disk, doubleSided, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
+
 // Painted light. A material has four tones, from the front around to the
 // left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
 const toneOf = (material, k, n) =>
   Array.isArray(material) ? material[Math.floor((k * 4) / n)] : material;
 const lidOf = (material) => (Array.isArray(material) ? material[3] : material);
+
 // Regular n-gon around (x, z). The first edge faces -Z.
 function ring(x, z, r, y, n) {
   return Array.from({ length: n }, (_, k) => {
@@ -31,6 +33,7 @@ function ring(x, z, r, y, n) {
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
 }
+
 // Rectangle with the same ordering as ring(…, 4).
 const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z0],
@@ -38,6 +41,7 @@ const rect = (x0, x1, z0, z1, y) => [
   [x1, y, z1],
   [x0, y, z1],
 ];
+
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
 function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
@@ -49,6 +53,7 @@ function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
   if (lid) poly(lidOf(material), ...top.slice(1), top[0]);
   if (base) poly(toneOf(material, 0, n), ...bottom.toReversed());
 }
+
 // One solid through rings stacked from the ground up, the walls between
 // each pair of their own material, closed on top.
 const stack = (rings, materials) =>
@@ -61,6 +66,7 @@ const prism = (x, z, n, r0, r1, y0, y1, material, lid) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid);
 const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
   solid(rect(x0, x1, z0, z1, y0), rect(x0, x1, z0, z1, y1), material, lid);
+
 // Its base is closed unless it stands on the ground.
 function pyramid(base, apex, material) {
   const n = base.length;
@@ -69,12 +75,15 @@ function pyramid(base, apex, material) {
   );
   if (base[0][1] > -6) poly(toneOf(material, 0, n), ...base.toReversed());
 }
+
 // Upright rectangle facing -Z.
 const flatZ = (col, x0, x1, y0, y1, z) =>
   poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
+
 // Horizontal rectangle facing up, on the ground unless y says otherwise.
 const flat = (col, x0, x1, z0, z1, y = -6) =>
   poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
+
 // Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
 function lancet(x, y, z, w, h, col) {
   const s = y + h * 0.72;
@@ -133,6 +142,7 @@ const clamp = ([x, y, z]) => [
   y,
   Math.max(S, Math.min(N, z)),
 ];
+
 function hill([a, b], left, middle, right, peak, flip = false) {
   [left, middle, right] = [left, middle, right].map(clamp);
   background(() => {
@@ -226,6 +236,7 @@ for (const [x, z, r, h] of [
   [11, -9, 3.5, 18],
 ])
   tower(x, z, r, h);
+
 // Two staggered rows along the street, taller towards the castle.
 for (let k = 0; k < 6; k++)
   for (const s of [-1, 1])
@@ -235,6 +246,7 @@ for (let k = 0; k < 6; k++)
 const ground = 0x242336,
   street = 0x413746,
   kerb = 0x997150;
+
 // The village floor in strips of 5 m, so that the BSP has short pieces.
 for (let z = -55; z < 60; z += 5) {
   flat(ground, -54, -8, z, z + 5);
@@ -247,6 +259,7 @@ flat(ground, -160, -54, -55, 60);
 flat(ground, 54, 160, -55, 60);
 flat(ground, -160, 160, 60, 78);
 flat(ground, -160, 160, -155, -55);
+
 // The road out of the village.
 flat(street, -8, 8, -110, -55, -5.98);
 flat(kerb, -8, -7.5, -110, -55, -5.94);
@@ -261,6 +274,7 @@ function house(x0, z0, h, side, details) {
     z1 = z0 + 11,
     x = x0 + 5,
     top = h + 8;
+
   // Two bands step out of the walls, at the first floor and at the top.
   const inner = (y) => rect(x0, x1, z0, z1, y),
     outer = (y) => rect(x0 - 0.3, x1 + 0.3, z0 - 0.25, z1 + 0.25, y);
@@ -277,6 +291,7 @@ function house(x0, z0, h, side, details) {
     ],
     [stone, trim, trim, trim, stone, trim, trim],
   );
+
   // Gables and roof are thin, as the roofs of real houses.
   doubleSided(() => {
     poly(band, [x0, h, z0], [x1, h, z0], [x, top, z0]);
@@ -365,6 +380,7 @@ for (const s of [-1, 1]) {
   for (const y of [-3, 1])
     box(x - 3.65, x + 3.65, -12.25, -5.75, y, y + 0.35, trim);
 }
+
 // Banners on the bridge towers.
 // Flat: save() decides which pieces are drawn on both sides.
 function banner(x) {
@@ -418,10 +434,12 @@ for (const r of rami) {
   );
   for (let k = 0; k < 3; k++)
     poly(bark[k], b[k], b[(k + 1) % 3], t[(k + 1) % 3], t[k]);
+
   // Both ends closed.
   poly(bark[0], b[2], b[1], b[0]);
   poly(bark[0], ...t);
 }
+
 // Leaves and fireflies are flat: save() draws them on both sides, unless
 // something covers one side, and leaves out those inside a crown.
 const leafTones = [0xcf5f20, 0xed8628, gold, 0xffeb98];
@@ -432,6 +450,7 @@ for (const [ax, cx, y, tip, z, tone] of foglie)
     [(ax + cx) / 2, tip, z - 1],
     [cx, y - 0.25, z],
   );
+
 // Fireflies over the street.
 for (const [x, y, z, size] of lucciole)
   poly(gold, [x, y, z], [x + size, y, z], [x + size / 2, y + size, z]);
@@ -440,11 +459,13 @@ for (const [x, y, z, size] of lucciole)
 for (const [x, z, r, y, h] of cipressi)
   pyramid(ring(x, z, r, y, 5), [x, h, z], slate);
 const shrub = [0x283040, 0x191c29, 0x1c2230, 0x363341];
+
 // Bushes are stacks of heptagonal cones.
 for (const [x, z, r, y, h] of cespugli)
   pyramid(ring(x, z, r, y, 7), [x, h, z], shrub);
 for (const [x0, x1, z0, z1, y0, y1] of sassi)
   box(x0, x1, z0, z1, y0, y1, stone);
+
 // Distant trees: a large silhouette and a small one 0.2 m nearer, both
 // facing the village, on the side of the gap.
 background(() => {
@@ -480,6 +501,7 @@ background(() => {
       at(cu, cw + hw),
       at(cu + hu, cw),
     ];
+
     // Each wall of the box was drawn facing inwards, with its own diagonal.
     if (axis === "x")
       poly(
@@ -500,6 +522,7 @@ const back = (x, z, r, y, n) =>
     const a = (90 + (360 * (1 - k)) / n) * deg;
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
+
 // Walls between two rings, their tones repeating around them, closed on
 // top and, off the ground, at the bottom.
 function walls(bottom, top, colors, step = colors.length) {
@@ -524,6 +547,7 @@ for (const s of [-1, 1]) {
     walls(back(x, z, 4, y, 6), back(x, z, 4, y + 0.7, 6), [trim, band]);
   cone(back(x, z, 4.2, 14.7, 6), [x, 26.7, z], slate.slice(0, 3));
   cone(back(x, z, 0.4, 26.7, 6), [x, 29.7, z], [gold]);
+
   // Half of the arch over the road, mirrored on the right.
   const arc = (k, r) => {
     const a = (180 - 15 * k) * deg;
@@ -539,6 +563,7 @@ for (const s of [-1, 1]) {
         arc(k, 8.5),
       );
   });
+
   // Lamps along the road.
   for (const lz of [-72, -88, -102]) {
     const lx = s * 7.9;
@@ -553,6 +578,7 @@ box(-10.5, 10.5, 26.5, 35.5, -6, 22, stone);
 lancet(0, -6, 26, 12, 21, dark);
 lancet(0, -6, 25.8, 9.6, 18, 0x753d36);
 lancet(0, -6, 25.6, 8.6, 17, dark);
+
 // Rose window with eight small stars.
 disk(0, 17, 25, 3, gold, 12);
 disk(0, 17, 24.8, 2.4, 0x9f3d32, 12);

@@ -36,6 +36,7 @@ export function solids(P, F, D = [], cover = []) {
       walks.get(key).push(i);
     }
   });
+
   // An edge walked once is open, unless it lies on the ground.
   const open = new Set();
   for (const [key, list] of walks) {
@@ -43,6 +44,7 @@ export function solids(P, F, D = [], cover = []) {
     if (list.length === 1 && !(ground(P[a]) && ground(P[b])))
       open.add(root(list[0]));
   }
+
   // With Y up, the right-hand normal of a one-sided face points into its
   // solid, and the volume of a solid comes out negative. A solid seen from
   // inside, as the sky, comes out positive: it holds the world, and is no
@@ -57,6 +59,7 @@ export function solids(P, F, D = [], cover = []) {
     volume.set(root(i), (volume.get(root(i)) ?? 0) + v);
   });
   const host = (s) => volume.get(s) < 0 && !open.has(s);
+
   // The right-hand normal of a triangle, of length 1.
   const normal = ([a, b, c]) => {
     const u = b.map((v, k) => v - a[k]),
@@ -70,6 +73,7 @@ export function solids(P, F, D = [], cover = []) {
     return l < 1e-12 ? null : n.map((v) => v / l);
   };
   const normals = corners.map(normal);
+
   // Points over a face, on a grid of the given step that shrinks by 2%
   // towards the centre, keeping the corners a little inside.
   function* grid([a, b, c], step, least = 1) {
@@ -89,6 +93,7 @@ export function solids(P, F, D = [], cover = []) {
         yield [0, 1, 2].map((k) => a[k] + x * u[k] + y * w[k]);
       }
   }
+
   // A point is inside a solid when a ray going up from it crosses the solid
   // an odd number of times; going up, a solid open at the ground counts too.
   // Triangles are binned by cells of 2 m seen from above.
@@ -109,6 +114,7 @@ export function solids(P, F, D = [], cover = []) {
         cells.get(key).push(i);
       }
   });
+
   function above([x, y, z], [a, b, c]) {
     const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
     if (Math.abs(d) < 1e-12) return false;
@@ -117,6 +123,7 @@ export function solids(P, F, D = [], cover = []) {
     if (u < 0 || v < 0 || u + v > 1) return false;
     return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) > y;
   }
+
   // The solids other than own that hold point p.
   function holders(p, own) {
     const crossings = new Map();
@@ -128,6 +135,7 @@ export function solids(P, F, D = [], cover = []) {
     return [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
   }
   const inside = (p, own) => holders(p, own).length > 0;
+
   // Whether the edge from a to b of solid own lies in another solid, or
   // against it, even along one of its corners: half a centimetre off its
   // middle, one way or another, is inside it. There, the other solid closes
@@ -135,6 +143,7 @@ export function solids(P, F, D = [], cover = []) {
   const ways = [-1, 0, 1]
     .flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z])))
     .filter((w) => w.some(Boolean));
+
   function sunk(a, b, own) {
     const m = a.map((v, k) => (v + b[k]) / 2 + [1.3e-5, 0, 2.9e-5][k]);
     return ways.some((w) =>
@@ -144,6 +153,7 @@ export function solids(P, F, D = [], cover = []) {
       ),
     );
   }
+
   // Triangle t is buried when every point of a grid of 50 cm over it, half
   // a centimetre off it on each of the given sides of n, lies inside a
   // solid other than own.
@@ -157,12 +167,14 @@ export function solids(P, F, D = [], cover = []) {
       }
     return true;
   }
+
   // A face is hidden when it is buried on its outer side.
   function hidden(i) {
     const n = normals[i];
     if (!n || corners[i].every(ground)) return false;
     return buried(corners[i], n, root(i), [-1]);
   }
+
   // The solid that holds every point of a fine grid over face i, on its
   // outer side, if any: a face only partly in a solid, or between two, as a
   // stem from a stone to a cap, has none.
@@ -178,6 +190,7 @@ export function solids(P, F, D = [], cover = []) {
     }
     return common[0];
   }
+
   // Every triangle, one- and double-sided, binned by cubes of 2 m.
   const all = [...corners, ...D, ...cover],
     cubes = new Map(),
@@ -193,6 +206,7 @@ export function solids(P, F, D = [], cover = []) {
           cubes.get(key).push(i);
         }
   });
+
   // Whether the segment from p to q crosses triangle t.
   function crosses(p, q, [a, b, c]) {
     const d = q.map((v, k) => v - p[k]),
@@ -218,6 +232,7 @@ export function solids(P, F, D = [], cover = []) {
     const t = (e2[0] * g[0] + e2[1] * g[1] + e2[2] * g[2]) / det;
     return t >= 0 && t <= 1;
   }
+
   // Triangle t, number self among the one- and double-sided ones, is
   // covered along n when, from every point of a grid of 1 m over it, a
   // segment of 50 cm going that way meets another triangle. Given the solid
@@ -249,12 +264,15 @@ export function solids(P, F, D = [], cover = []) {
     }
     return true;
   }
+
   // Whether nothing is seen of face i from the side of n: a surface right
   // there, or a solid it is sunk into.
   const shut = (i, n) => covered(corners[i], n, i, root(i));
+
   // A face is laid when it is shut behind. With Y up, the right-hand
   // normal points behind a one-sided face.
   const behind = (i) => !normals[i] || shut(i, normals[i]);
+
   // The faces of each solid, and whether it is flat: all its faces on one
   // plane, turned the same way.
   const members = new Map();
@@ -262,6 +280,7 @@ export function solids(P, F, D = [], cover = []) {
     if (!members.has(root(i))) members.set(root(i), []);
     members.get(root(i)).push(i);
   });
+
   function flat(s) {
     const list = members.get(s).filter((i) => normals[i]);
     if (!list.length) return false;
@@ -277,6 +296,7 @@ export function solids(P, F, D = [], cover = []) {
         ),
     );
   }
+
   // A flat piece with open edges: laid on something, or a billboard.
   const loose = (s) => open.has(s) && flat(s),
     laid = (s) => loose(s) && members.get(s).every((i) => behind(i)),
@@ -290,6 +310,7 @@ export function solids(P, F, D = [], cover = []) {
             normals[i].map((v) => -v),
           ),
       );
+
   // The double-sided triangles in pieces joined by their edges, each with
   // whether it is closed, whether it lies in solids on both sides, and,
   // for a flat piece, the side nothing of it is seen from, if any.

@@ -6,19 +6,23 @@
 import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
 import { cameraRotation } from "./trig.js";
 export const Depth = 60;
+
 // The 2003 engine saw 320 units ahead; the larger worlds need twice as far.
 const ZMax = 640 - Depth;
+
 export function roundEven(v) {
   if (typeof v === "boolean") return v ? -1 : 0;
   const n = Math.floor(v);
   return v - n === 0.5 ? n + (n & 1) : Math.round(v);
 }
+
 function modelIndex(value, limit) {
   const n = roundEven(value);
   if (!Number.isSafeInteger(n) || n < 0 || n >= limit)
     throw Error("Indice o dimensione del modello non validi");
   return n;
 }
+
 function integer(v) {
   const n = roundEven(v);
   if (!Number.isFinite(n) || n < -32768 || n > 32767)
@@ -29,6 +33,7 @@ function integer(v) {
 export function Engine(input, Future, walk) {
   // Movement, original vertices and BSP fragments share the same rotation.
   const rotation = {};
+
   function cameraAngles() {
     if (rotation.yaw !== walk.yaw) {
       rotation.yaw = walk.yaw;
@@ -56,6 +61,7 @@ export function Engine(input, Future, walk) {
   const TrsX = 0,
     TrsY = 0,
     TrsZ = Math.fround(0.05);
+
   // 'Caricamento del modello e inizializzazione
   function Caricamento() {
     let N = 0;
@@ -104,11 +110,13 @@ export function Engine(input, Future, walk) {
       Poligoni[N].ColorB = integer(input[cursor++]);
       Poligoni[N].Culled = integer(input[cursor++]);
     }
+
     // As in the BAS, the viewport centre is set later by SetVideoMode.
     Conversione();
     PoliCull(1);
     CheckRange();
   }
+
   // 'Segna i punti e i pol. fuori campo visivo
   function CheckRange() {
     let OutRng = 0,
@@ -144,6 +152,7 @@ export function Engine(input, Future, walk) {
       }
     }
   }
+
   // 'Converte in 2D i punti nel campo visivo
   function Conversione() {
     let N = 0;
@@ -154,6 +163,7 @@ export function Engine(input, Future, walk) {
       }
     }
   }
+
   // Camera coordinates. Keep the two clipping planes separate from the light reference.
   function clipDepth(a, b, c) {
     let poly = [a, b, c];
@@ -172,6 +182,7 @@ export function Engine(input, Future, walk) {
             X3D: lo.X3D + r * (hi.X3D - lo.X3D),
             Y3D: lo.Y3D + r * (hi.Y3D - lo.Y3D),
             Z3D: limit,
+
             // The same edge parameter applies before the camera transform.
             source:
               light.mode === "VShade"
@@ -197,11 +208,13 @@ export function Engine(input, Future, walk) {
       Y2D: Zoom * (p.Y3D / (p.Z3D + Depth)) + CentroY,
     }));
   }
+
   function area2(a, b, c) {
     return (
       (b.X2D - a.X2D) * (c.Y2D - a.Y2D) - (b.Y2D - a.Y2D) * (c.X2D - a.X2D)
     );
   }
+
   function outside(a, b, c) {
     return (
       Math.max(a.Z3D, b.Z3D, c.Z3D) < 1 - Depth ||
@@ -210,6 +223,7 @@ export function Engine(input, Future, walk) {
   }
   let camera,
     cutBatch = [];
+
   function clipFragment(tree, i, f) {
     const { tri } = tree;
     const a = camera[tri[i + 1]],
@@ -243,6 +257,7 @@ export function Engine(input, Future, walk) {
   }
 
   let orderedBSP = null;
+
   function BSPBuffer() {
     const tree = walk.tree;
     const { planes, index, tri, boxes, xyz, order, xy } = tree;
@@ -286,6 +301,7 @@ export function Engine(input, Future, walk) {
       p.Y3D = y * u + d * v;
       p.Z3D = depth - Depth;
       if (depth < 1 || depth > ZMax + Depth) continue;
+
       // Same projection as Conversione.
       p.X2D = xy[k] = Zoom * (p.X3D / depth) + CentroX;
       p.Y2D = xy[k + 1] = Zoom * (p.Y3D / depth) + CentroY;
@@ -311,9 +327,11 @@ export function Engine(input, Future, walk) {
         const l = Math.hypot(...n);
         return [...n.map((a) => a / l), offset / l + 0.01];
       });
+
     // Whether the box of node k lies wholly outside the view, and which
     // planes it still crosses: a subtree inside a plane needs no test on it.
     let crossed = 0;
+
     function outsideView(k, mask) {
       const b = k * 1.5;
       crossed = mask;
@@ -378,9 +396,11 @@ export function Engine(input, Future, walk) {
   }
 
   const light = createLight();
+
   // Freeze the BASIC coordinate origin at spawn, with axes aligned to the world.
   // The perspective offset belongs to the old ZMin distance formula.
   const origin = { x: walk.x, y: walk.y, z: walk.z + Depth };
+
   function lightPoint(x, y, z) {
     return { X3D: x - origin.x, Y3D: y - origin.y, Z3D: z - origin.z };
   }
@@ -388,6 +408,7 @@ export function Engine(input, Future, walk) {
   let directionId = 0,
     lightingId = 0;
   const previous = {};
+
   function updateLighting() {
     if (light.mode === "VSolid") return;
     const moved =
@@ -400,6 +421,7 @@ export function Engine(input, Future, walk) {
       Object.assign(previous, light);
     }
   }
+
   function draw(face, a, b, c) {
     if (light.mode === "VSolid") {
       Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, face.ColRGB);
@@ -456,6 +478,7 @@ export function Engine(input, Future, walk) {
       }
     }
   }
+
   function PoliCull(Force) {
     let Culled = 0,
       X1 = 0,
@@ -473,6 +496,7 @@ export function Engine(input, Future, walk) {
       if (Poligoni[N].OutRng === 0) {
         if (Poligoni[N].Culled < 2) {
           Culled = integer(0);
+
           // 'Assegna i riferimenti
           X1 = Punti[Poligoni[N].Punto1].X2D;
           Y1 = Punti[Poligoni[N].Punto1].Y2D;
@@ -480,6 +504,7 @@ export function Engine(input, Future, walk) {
           Y2 = Punti[Poligoni[N].Punto2].Y2D;
           X3 = Punti[Poligoni[N].Punto3].X2D;
           Y3 = Punti[Poligoni[N].Punto3].Y2D;
+
           // 'Rileva la faccia mostrata
           DX = Math.fround(X2 - X1);
           DY = Math.fround(Y2 - Y1);
@@ -503,6 +528,7 @@ export function Engine(input, Future, walk) {
                 Culled = integer(1 - Culled);
               }
             }
+
             // 'Aggiorna il poligono
             if (Culled !== Poligoni[N].Culled) {
               if (Force === 0) {
@@ -540,6 +566,7 @@ export function Engine(input, Future, walk) {
       p.ColRGB = palette.get(key);
     }
   }
+
   // 'Esegue la traslazione dei punti del modello
   function Traslazione() {
     let N = 0;
@@ -557,6 +584,7 @@ export function Engine(input, Future, walk) {
   }
   Caricamento();
   SetVideoMode();
+
   // PoliCull has fixed the winding. Camera motion will overwrite Punti each frame.
   for (let i = 0; i < NPoligoni; i++) PoliNorm(Poligoni[i], Punti);
   for (let i = 0; i < NPunti; i++) {

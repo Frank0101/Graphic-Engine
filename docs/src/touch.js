@@ -3,6 +3,7 @@ export function phoneControls(action) {
   const phone =
     navigator.userAgentData?.mobile ??
     /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
+
   // Some tablet browsers also advertise the mobile client hint.
   const tablet =
     /iPad|Tablet/i.test(navigator.userAgent) ||
@@ -47,6 +48,7 @@ export function phoneControls(action) {
   }
   pad("move", ["KeyW", "KeyA", "KeyD", "KeyS"]);
   pad("look", keys);
+
   function clear() {
     for (const { button } of pointers.values()) button.classList.remove("held");
     pointers.clear();
@@ -61,6 +63,7 @@ export function phoneControls(action) {
     running = !running;
     run.setAttribute("aria-pressed", String(running));
   };
+
   function setAim(value) {
     aiming = value;
     aim.setAttribute("aria-pressed", String(value));

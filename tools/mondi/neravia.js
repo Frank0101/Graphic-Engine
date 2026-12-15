@@ -16,11 +16,13 @@ const { poly, disk, doubleSided, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
+
 // Painted light. A material has four tones, from the front around to the
 // left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
 const toneOf = (material, k, n) =>
   Array.isArray(material) ? material[Math.floor((k * 4) / n)] : material;
 const lidOf = (material) => (Array.isArray(material) ? material[3] : material);
+
 // Regular n-gon around (x, z). The first edge faces -Z.
 function ring(x, z, r, y, n) {
   return Array.from({ length: n }, (_, k) => {
@@ -28,6 +30,7 @@ function ring(x, z, r, y, n) {
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
 }
+
 // Rectangle with the same ordering as ring(…, 4).
 const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z0],
@@ -35,6 +38,7 @@ const rect = (x0, x1, z0, z1, y) => [
   [x1, y, z1],
   [x0, y, z1],
 ];
+
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
 function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
@@ -50,6 +54,7 @@ const prism = (x, z, n, r0, r1, y0, y1, material, lid, base) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid, base);
 const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
   solid(rect(x0, x1, z0, z1, y0), rect(x0, x1, z0, z1, y1), material, lid);
+
 // Its base is closed unless it stands on the ground or on walls going on
 // below it.
 function pyramid(base, apex, material, closed = base[0][1] > -6) {
@@ -59,6 +64,7 @@ function pyramid(base, apex, material, closed = base[0][1] > -6) {
   );
   if (closed) poly(toneOf(material, 0, n), ...base.toReversed());
 }
+
 // Horizontal rectangle facing up, and upright rectangle facing -Z.
 const flat = (col, x0, x1, z0, z1, y) =>
   poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
@@ -101,6 +107,7 @@ background(() => {
       [x + w, y, 240],
       [x, y + up, 240],
     );
+
   // Mountains in front of the city and behind the cathedral.
   montagne.forEach(([offset, h], i) => {
     const x = -165 + 10 * (i % 31),
@@ -156,6 +163,7 @@ for (let z = -11; z < 189; z += 4) {
   flat(0x392c41, 1, 1.12, z, z + 4, -5.975);
 }
 for (let z = -11; z < 189; z += 8) flat(0x382e40, -6, 6, z, z + 0.12, -5.97);
+
 // Kerbs along the canals, interrupted by the bridge.
 const kerb = 0x686071;
 for (const [z0, z1] of [
@@ -173,6 +181,7 @@ const masonry = [0x47405a, 0x25283f, 0x23253c, 0x34334d],
   gold = 0xf4ae54,
   warm = 0xffe49a,
   dark = 0x101222;
+
 // Square box of half side h around (x, z).
 const square = (x, z, h, y0, y1, material, lid) =>
   box(x - h, x + h, z - h, z + h, y0, y1, material, lid);
@@ -218,12 +227,14 @@ function arch(col, x, y, z, w, h) {
     at(-1, 0.49),
   );
 }
+
 function window(x, y, z, w, tone, h = 6.5) {
   arch(dark, x, y, z, w, h);
   arch(tone, x, y + 0.32, z - 0.04, w * 0.74, h - 0.78);
   flatZ(dark, x - 0.065, x + 0.065, y, y + 0.81 * h, z - 0.08);
   flatZ(dark, x - w, x + w, y + 0.42 * h, y + 0.42 * h + 0.11, z - 0.08);
 }
+
 // Diamond facing -Z.
 const diamond = (col, x, y, z, w, h) =>
   poly(col, [x - w, y, z], [x, y + h, z], [x + w, y, z], [x, y - h, z]);
@@ -257,6 +268,7 @@ function tower(x, z, h, top, tone, banner) {
   diamond(warm, x, roof + 3, z - 0.4, 1, 2);
   if (banner) flag(x, z - h);
 }
+
 // Banner hanging on a wall facing -Z at z, its tip at height y.
 function flag(x, z, y = 0, col = 0xaa3042) {
   flatZ(col, x - 1.65, x + 1.65, y + 3, y + 13, z - 0.3);
@@ -282,10 +294,12 @@ const profile = [
   [0.43, 6],
   [0, 9],
 ];
+
 // An arch of half span w between two piers, its spandrels up to top, with
 // a bronze cornice and merlons every 3 m. Each half is a closed solid, its
 // end hidden in the pier; a pier shared by two arches is drawn once.
 const piers = new Set();
+
 function span(x, w, z0, z1, top) {
   for (const s of [-1, 1]) {
     // The right half mirrors the left one and keeps the first point of each face.
@@ -360,6 +374,7 @@ function span(x, w, z0, z1, top) {
 }
 span(0, 9, 88, 92, 16);
 for (const x of [-58, -42, -26, 26, 42, 58]) span(x, 6.5, 89, 93, 14);
+
 // Bridges over the canals on both sides of the city.
 for (const z of [15, 53, 91, 129, 167])
   for (const x of [-79, 79]) span(x, 9, z, z + 4, 15);
@@ -374,6 +389,7 @@ for (const s of [-1, 1]) {
   tower(s * 17, 167, 6, 47, warm);
   tower(s * 33, 179, 4.5, 32, gold);
 }
+
 // ── Cathedral ───────────────────────────────────────────────────────
 // Rose window of radius r: rings of tracery and twelve petals.
 function rose(x, y, z, r) {
@@ -400,6 +416,7 @@ function rose(x, y, z, r) {
 for (const s of [-1, 1])
   box(s < 0 ? -13.5 : 6.5, s < 0 ? -6.5 : 13.5, 163.5, 170.5, -6, 30, stone);
 box(-13, 13, 163.5, 170.5, 14, 34, stone);
+
 // Gables and roof are thin.
 doubleSided(() => {
   poly(0x544858, [-13, 34, 163.5], [13, 34, 163.5], [0, 48, 163.5]);
@@ -414,6 +431,7 @@ doubleSided(() => {
     );
 });
 rose(0, 25, 163, 8);
+
 // The nave: pillars, transverse ribs, the roof and the apse wall.
 for (const x of [-8, -13, -18, -23, 8, 13, 18, 23]) {
   box(x - 0.7, x + 0.7, 175.5, 196.5, -6, 14, bronze);
@@ -428,6 +446,7 @@ for (const z of [173, 181, 189, 196]) {
     square(x, z, 0.85, -2, -1.45, bronze);
     square(x, z, 1, 14, 14.8, gold);
   }
+
   // Both halves face the same way, as one flat piece.
   for (const s of [-1, 1]) {
     const points = [
@@ -450,6 +469,7 @@ doubleSided(() => {
     );
 });
 for (const z of [179, 188]) for (const x of [-4.6, 4.6]) lamp(x, z);
+
 // Carpet and altar.
 for (let z = 170; z < 194; z += 4) flat(0xaa3042, -2, 2, z, z + 4, -5.81);
 flat(gold, -1.8, -1.71, 170, 194, -5.78);
@@ -474,6 +494,7 @@ poly(glass, [-1.1, 0, 195], [0, 2.3, 195], [1.1, 0, 195], [0, -2.3, 195]);
     prism(u, v, 6, 1, 1, -3, 13, masonry);
     prism(u, v, 6, 1.5, 1.5, 13, 14, bronze);
   }
+
   // The frieze is open below, towards the columns; the bottom of the roof
   // is the ceiling.
   doubleSided(() => prism(x, z, 12, 13, 12.09, 14, 17, masonry, false, false));
@@ -505,6 +526,7 @@ const facades = [
   [0x625669, 0x373850, 0x3e3149, 0x524458],
   [0x714555, 0x492c44, 0x432d41, 0x4a344b],
 ];
+
 // A polygon seen from outside along out, whichever way its points turn.
 function outward(col, out, ...points) {
   const [a, b, c] = points,
@@ -522,11 +544,13 @@ function outward(col, out, ...points) {
       : points),
   );
 }
+
 function house(x, z0, h, facade) {
   const x0 = x - 5.5,
     x1 = x + 5.5,
     z1 = z0 + 11,
     top = h + 7;
+
   // The cornice steps out of the top of the walls, and the roof closes
   // them: walls and roof are one solid, with nothing inside.
   const rings = [
@@ -538,6 +562,7 @@ function house(x, z0, h, facade) {
   [facade, bronze, bronze].forEach((material, k) =>
     solid(rings[k], rings[k + 1], material, false, false),
   );
+
   // The roof leans out over the cornice at the sides; the gables stand on
   // the cornice at the front and the back.
   const front = z0 - 0.2,
@@ -601,6 +626,7 @@ function house(x, z0, h, facade) {
   window(x, h + 0.25, z0 - 0.35, 0.72, warm, 3.8);
   square(x + 2.97, z0 + 8.5, 0.75, h + 2, h + 7, masonry);
 }
+
 // Three houses on each side of the street, in eight rows.
 [-7.5, 9.5, 26.5, 43.5, 60.5, 146.5, 165.5, 182.5].forEach((z, row) =>
   [-31, -45, -59, 31, 45, 59].forEach((x, k) => {

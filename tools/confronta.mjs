@@ -14,6 +14,7 @@ function triangles(file) {
     .map((l) =>
       l.split(",").map((n) => (+n).toFixed(3).replace("-0.000", "0.000")),
     );
+
   // The engine settles the visible side from the culling flags.
   const { Poligoni, NPoligoni } = Engine(
     text.split(/[\s,]+/).map(Number),
@@ -24,6 +25,7 @@ function triangles(file) {
   for (let i = 0; i < NPoligoni; i++) {
     const f = Poligoni[i];
     const ids = [f.Punto1, f.Punto2, f.Punto3].map((k) => points[k].join(" "));
+
     // Same cyclic order, starting from the smallest point. Double-sided
     // faces have no visible side, so either order matches.
     const cycle = (p) => {
@@ -48,6 +50,7 @@ function triangles(file) {
 const [a, b, examples = 10] = process.argv.slice(2);
 const A = triangles(a),
   B = triangles(b);
+
 function missing(from, to) {
   const out = [];
   for (const [k, n] of from) {
@@ -58,6 +61,7 @@ function missing(from, to) {
 }
 let onlyA = missing(A, B),
   onlyB = missing(B, A);
+
 // Second pass: the same triangle with points within one millimetre, as
 // when two scripts round the same coordinate differently.
 const parse = (k) => {
@@ -92,6 +96,7 @@ const used = new Set();
 let close = 0;
 onlyA = onlyA.filter((k) => {
   const t = parse(k);
+
   // A rotated cycle may start from a different point within tolerance.
   for (const shift of [0, 1, 2]) {
     const r = { ...t, p: [...t.p.slice(shift), ...t.p.slice(0, shift)] };

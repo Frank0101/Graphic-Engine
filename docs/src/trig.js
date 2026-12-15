@@ -19,6 +19,7 @@ export function lightRotation(steps) {
 export function cameraRotation(angle) {
   const position = (Math.abs(angle) % turn) * samplesPerRadian;
   const i = Math.floor(position);
+
   // The final interval to 2π is shorter than one sample.
   const next = i === last ? 0 : i + 1;
   const fraction =

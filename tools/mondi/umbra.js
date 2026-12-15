@@ -25,6 +25,7 @@ function sphere(center, radius, slices, rows, color, inward = false) {
         radius,
       ),
     );
+
   function face(a, b, c) {
     const normal = unit(a.map((v, i) => (v + b[i] + c[i]) / 3 - center[i]));
     if (inward) poly(color(normal), c, b, a);
@@ -107,6 +108,7 @@ background(() => {
 });
 
 const sun = unit([-0.78, 0.52, -0.48]);
+
 function planet(center, radius, palette, phase) {
   sphere(center, radius, 32, 20, (n) => {
     const light = 0.17 + 0.83 * clamp(dot(n, sun));
@@ -129,6 +131,7 @@ function discPoint(center, angle, radius, tilt, twist) {
     b * Math.cos(tilt),
   ]);
 }
+
 function rings(
   center,
   radii,
@@ -169,6 +172,7 @@ planet([-74, -24, -136], 12, [0.97, 0.59, 0.78], 4);
 
 const horizon = [0, 0, 92];
 sphere(horizon, 21, 48, 26, () => 0x030209);
+
 // Shape the temperature and the left-to-right brightness of the hot gas.
 function plasma(heat) {
   return rgb(1.28 * heat ** 0.55, 1.16 * heat ** 0.91, 1.06 * heat ** 1.52);
@@ -183,6 +187,7 @@ function lensedDisc(center, angle, radius, tilt, twist) {
   const radial = (radius - 22.1) / 39.3;
   const lift = (23.9 + 12 * radial) * (1 - radial ** 2) ** 3;
   p[1] += blend * lift;
+
   // Compress the apparent depth of light bent around the shadow.
   p[2] -= blend * (radius - (7 + 14 * radial));
   return p;

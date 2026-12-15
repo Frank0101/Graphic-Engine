@@ -27,6 +27,7 @@ export function createModel({ decimals = 4 } = {}) {
     draw();
     transform = prev;
   }
+
   // Coincident vertices are shared, so neighbouring faces meet exactly.
   function vertex(p) {
     const q = [...transform(p)];
@@ -39,6 +40,7 @@ export function createModel({ decimals = 4 } = {}) {
     }
     return ids.get(key);
   }
+
   // Convex polygon, fanned from its first point. The order decides the face.
   // A triangle whose corners meet in one vertex is left out.
   function poly(color, ...points) {
@@ -65,6 +67,7 @@ export function createModel({ decimals = 4 } = {}) {
       polygons.get(key).push({ indices, faces: faces.slice(first) });
     }
   }
+
   // Where two solids touch face to face, the two faces lie inside: they
   // are left out, and the solids close up into one.
   function touching() {
@@ -85,6 +88,7 @@ export function createModel({ decimals = 4 } = {}) {
     const gone = new Set([...drop].flatMap((p) => p.faces));
     return faces.filter((f) => !gone.has(f));
   }
+
   // A face inside another, closed solid is never seen: left out, and so is
   // a double-sided triangle inside one.
   // A flat piece is drawn on both sides, unless it is laid on something
@@ -124,6 +128,7 @@ export function createModel({ decimals = 4 } = {}) {
           if (round) [F[i][1], F[i][2]] = [F[i][2], F[i][1]];
           else F[i][6] = 2;
       }
+
     // A whole solid inside others goes, and so does a face all inside one
     // closed solid, which hides the gap, as the roof the foot of a chimney;
     // only if that solid stays whole, so that it still closes the gap.
@@ -135,6 +140,7 @@ export function createModel({ decimals = 4 } = {}) {
           !seen.has(root(i)) || (holder[i] !== null && !losing.has(holder[i])),
       ),
     );
+
     // A double-sided triangle inside a solid on both sides is never seen.
     const sunk = new Set();
     twoSided.forEach((f, i) => {
@@ -144,6 +150,7 @@ export function createModel({ decimals = 4 } = {}) {
         sunk.add(i);
       }
     });
+
     // A flat double-sided piece never seen from one side is laid on it:
     // one-sided, its right-hand normal pointing to that side.
     for (const { list, shut } of pieces(sunk))
@@ -157,6 +164,7 @@ export function createModel({ decimals = 4 } = {}) {
         }
     return faces.filter((f) => !gone.has(f));
   }
+
   // Faces drawn inside are visible from both sides (flag 2): surfaces without
   // thickness made of pieces on different planes, such as banners, roofs or
   // hills. Every one-sided face belongs to a closed solid, or to a flat
@@ -168,6 +176,7 @@ export function createModel({ decimals = 4 } = {}) {
     draw();
     culling = prev;
   }
+
   // Distant silhouettes and celestial details intentionally face the playable area.
   function background(draw) {
     const prev = isBackground;
@@ -178,6 +187,7 @@ export function createModel({ decimals = 4 } = {}) {
       isBackground = prev;
     }
   }
+
   // Vertical rectangle facing -Z, centred on x.
   function panel(x, y, z, w, h, col) {
     poly(
@@ -188,6 +198,7 @@ export function createModel({ decimals = 4 } = {}) {
       [x - w / 2, y + h, z],
     );
   }
+
   // Horizontal rectangle facing up, centred on (x, z).
   function paving(x, z, w, d, y, col) {
     poly(
@@ -198,6 +209,7 @@ export function createModel({ decimals = 4 } = {}) {
       [x - w / 2, y, z + d / 2],
     );
   }
+
   // Closed box from y to y + h. openEnds leaves out the two faces across Z.
   function box(x, y, z, w, h, d, col, side, top, openEnds = false) {
     const ring = (b) =>
@@ -217,6 +229,7 @@ export function createModel({ decimals = 4 } = {}) {
     poly(top, ...b);
     poly(side, ...a.reverse());
   }
+
   // Vertical disk facing -Z.
   function disk(x, y, z, r, col, n = 16) {
     const p = (i) => [
@@ -226,6 +239,7 @@ export function createModel({ decimals = 4 } = {}) {
     ];
     for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
   }
+
   // Recover the 2003 initial visibility flags from the engine's own projection,
   // then write the TXT. Faces flagged 2 stay double-sided.
   function save(file, zoom = 520) {

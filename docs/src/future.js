@@ -15,6 +15,7 @@ varying mediump vec3 colour;
 void main(){gl_FragColor=vec4(colour,1.0);}`;
   let device = null,
     preferGL = true;
+
   function initGL() {
     const gl = surface.getContext("webgl", {
       alpha: false,
@@ -24,6 +25,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       preserveDrawingBuffer: false,
     });
     if (!gl) throw Error("WebGL non disponibile");
+
     function shader(type, src) {
       const sh = gl.createShader(type);
       gl.shaderSource(sh, src);
@@ -58,6 +60,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
     gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 12, 8);
     let n = 0;
+
     function point(x, y, c) {
       if (n >= coords.length) {
         const old = rgba;
@@ -165,10 +168,12 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
   }
   const pack = (r, g, b) => (r << 16) | (g << 8) | b;
   const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
   function tri(x, y, u, v, a, b, C) {
     const bot = Math.min(h - 1, Math.max(y, v, b));
     const det = (u - x) * (b - y) - (v - y) * (a - x);
     if (!det) return;
+
     // Sample integer pixel centres without snapping the projected edges.
     if (y > v) {
       let t = x;

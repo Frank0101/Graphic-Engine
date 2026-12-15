@@ -67,6 +67,7 @@ for (const [key, { ways, face }] of edges) {
   if (!inBox(a) || !inBox(b) || (ground(a) && ground(b))) continue;
   const where = [a, b].map((i) => P[i].map((v) => v.toFixed(2)).join(" "));
   const s = root(face);
+
   // An edge in another solid is closed by it, as one on the ground.
   if (ways.length === 1 && sunk(P[a], P[b], s)) continue;
   if (!pieces.has(s)) pieces.set(s, laid(s));
@@ -82,6 +83,7 @@ F.forEach((f, i) => {
     f.slice(0, 2).map((k) => P[k].map((v) => v.toFixed(2)).join(" ")),
   );
 });
+
 // The double-sided triangles, in pieces joined by their edges.
 for (const { list, closed, sunk, shut } of twoSidedPieces()) {
   if (!list.every((i) => twoSided[i].slice(0, 3).every(inBox))) continue;
@@ -101,6 +103,7 @@ for (const { list, closed, sunk, shut } of twoSidedPieces()) {
 }
 for (const [name, list] of Object.entries(found)) {
   console.log(`${name}: ${list.length}`);
+
   // Grouped by cubes of 8 m round their middle, the biggest first.
   const cubes = new Map();
   for (const [p, q] of list) {

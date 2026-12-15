@@ -49,6 +49,7 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
      ```bash
      node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
      ```
+     Nei file JavaScript lascia una riga vuota prima di ogni funzione e di ogni commento, tranne all'inizio di un blocco, subito dopo un altro commento o dove Prettier non la ammette (tra le variabili di una stessa dichiarazione).
   3. `npm test`.
   4. Commit su `master` e push.
   5. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).

@@ -189,6 +189,7 @@ for (const s of [-1, 1]) local(s * 38, 94, Math.PI / 2, () => rail(0, 0, 90));
 
 const front = 87,
   rear = 151;
+
 // Twin side aisles flank an open choir and an octagonal lantern.
 for (const s of [-1, 1]) {
   block(s * 15, 0, 119, 1.4, 20, 64);
@@ -210,6 +211,7 @@ for (const s of [-1, 1]) {
     local(s * 8.72, z, (-s * Math.PI) / 2, () =>
       coloredWindow(0, 22, -0.03, 3, 6.1),
     );
+
     // Flying buttresses bridge from the outer pier to the upper wall.
     local(s * 14, z, Math.PI / 2, () => {
       for (let i = 0; i < 9; i++) {
@@ -338,6 +340,7 @@ for (let i = 0; i < 8; i++) {
     pinnacle(0, 71.5, -2.25, 0.32, 3.2);
   });
 }
+
 // The gilded statue on top of the crossing spire.
 tiers(
   0,
@@ -408,6 +411,7 @@ function stringcourse(x, y, z, w, depth = 0.42) {
   block(x, y, z, w, 0.25, depth, ivory, amber, cream);
   block(x, y + 0.26, z, w + 0.21, 0.15, depth + 0.14, cream, limestone, cream);
 }
+
 function gable(x, y, z, w, h) {
   const p = (t, v, d) => [x + (t * w) / 2, y + v, z + d];
   const a = p(-1, 0, 0),
@@ -420,6 +424,7 @@ function gable(x, y, z, w, h) {
   poly(ivory, c, b, back(b), back(c));
   poly(amber, a, back(a), back(b), b);
   spire(x, y + h, z, 0.77, 6.2);
+
   // Little spires climb both slopes.
   for (const t of [0.25, 0.5, 0.75])
     for (const side of [-1, 1])
@@ -471,6 +476,7 @@ for (const s of [-1, 1]) {
     spire(s * 25.8, 17.9, z, 1.1, 10.5 + (k % 3) * 1.6);
     spire(s * 14.75, 20.9, z, 0.86, 9.5 + (k % 2) * 2.2);
     spire(s * 9.35, 29.75, z, 0.61, 6.5 + (k % 3) * 0.9);
+
     // Small spires stand also between the great ones.
     pinnacle(s * 20.2, 18.6, z + 2.55, 0.5, 5.2);
     pinnacle(s * 12.1, 21.2, z + 2.55, 0.42, 4.4);
@@ -482,6 +488,7 @@ for (const s of [-1, 1]) {
   }
 }
 gable(0, 21.8, 85.25, 11.4, 11.1);
+
 // Lancets under the gable, each one kept within its slopes.
 for (let i = -4; i <= 4; i++) {
   const x = i * 1.1,
@@ -541,6 +548,7 @@ for (const s of [-1, 1])
 // The two lower districts have different silhouettes and connected streets.
 const roofs = [0x76667c, 0x67627b, 0x99715b, 0x847286];
 const houses = [0xd5ac79, 0xc59e79, 0xe5b988, 0xc8a29a];
+
 function manor(x, y, z, w, d, h, style, angle = 0) {
   local(x, z, angle, () => {
     const c = houses[style],
@@ -594,12 +602,14 @@ function manor(x, y, z, w, d, h, style, angle = 0) {
             );
         });
       }
+
     // Corner pilasters, each crowned by a pinnacle.
     for (const sx of [-1, 1])
       for (const sz of [-1, 1]) {
         block((sx * w) / 2, y, (sz * d) / 2, 0.7, h + 0.4, 0.7, ivory, amber);
         pinnacle((sx * w) / 2, y + h + 0.38, (sz * d) / 2, 0.42, 2.4);
       }
+
     // Dormers on both slopes of the roof, finials at both ends of the ridge.
     const rise = 3.5 + style * 0.9,
       eave = (w + 0.58) / 2;
@@ -615,6 +625,7 @@ function manor(x, y, z, w, d, h, style, angle = 0) {
           lancet(0, top - 0.25, -0.03, 0.8, 1.3, blue),
         );
       }
+
     // A balcony on the front, under the upper windows.
     const by = y + h * 0.5 - 0.35,
       bw = w * 0.62;
@@ -900,6 +911,7 @@ for (let i = 0; i < 16; i++)
 
 // Four wings close the court; towers mark the corners.
 const court = { z0: 267, z1: 333, x: 40 };
+
 function wing(x, z, length, angle) {
   local(x, z, angle, () => {
     block(0, 0, 0, 12, 19, length, limestone, dusk, ivory);
@@ -915,16 +927,19 @@ function wing(x, z, length, angle) {
 }
 for (const s of [-1, 1]) {
   wing(s * court.x, 300, 78, 0);
+
   // A little longer than the court, so as to go into the side wings.
   wing(0, s === 1 ? court.z1 : court.z0, 68.2, Math.PI / 2);
   for (const z of [court.z0, court.z1]) belfry(s * court.x, 0, z, 5, 26);
 }
+
 // The south wing opens on the gardens through a tall gate.
 for (const u of [-4.4, 4.4]) {
   block(u, 0, court.z0 - 6.4, 1.8, 16, 1.6, ivory, amber);
   pinnacle(u, 15.7, court.z0 - 6.4, 1.3, 6.4);
 }
 arch(0, 10.2, court.z0 - 7.15, 3.5, 4.6, 0.7, 1.4, cream);
+
 // Arcades round the court, a column and an arch every 5 m.
 for (const s of [-1, 1]) {
   for (let z = court.z0 + 9; z <= court.z1 - 9; z += 5)
@@ -952,6 +967,7 @@ pavingJoints(-28.5, 28.5, court.z0 + 6.2, court.z1 - 6.2, 0.016, 3.1);
 
 // Gardens: pools, clipped hedges and rows of stone cypresses.
 const water = 0x6f8fa8;
+
 function pool(x, z, w, d) {
   block(x, 0, z, w + 1.2, 0.55, d + 1.2, ivory, amber, cream);
   block(x, 0, z, w, 0.58, d, water, 0x58748c, water);
@@ -1015,6 +1031,7 @@ for (const s of [-1, 1]) {
     }
     belfry(x - s * 7, y, 58 + row * 31, 3.3, 20 + row * 2);
   }
+
   // A crest of towers and walls along the outer edge.
   const crest = s * 186,
     y = -56;
@@ -1067,6 +1084,7 @@ for (const s of [-1, 1]) {
     );
   }
   pavingJoints(s * 112 - 4, s * 112 + 4, 220, 322, y + 0.02, 2.5);
+
   // Each step goes down to the terrace and into the next one.
   for (let j = 0; j < 12; j++)
     block(
@@ -1114,6 +1132,7 @@ function statue(x, y, z, a, k = 1, stone = limestone) {
     block(0, y + 1.3 * k, 0, 1.85 * k, 0.22 * k, 1.85 * k, cream, amber, cream);
     const f = y + 1.52 * k,
       at = (v) => f + v * k;
+
     // Robe, falling in folds, then chest, shoulders and head.
     tiers(
       0,
@@ -1146,6 +1165,7 @@ function statue(x, y, z, a, k = 1, stone = limestone) {
       8,
       [cream, ivory, stone],
     );
+
     // An arm holds the staff, the other is folded on the chest.
     block(
       0.44 * k,
@@ -1192,20 +1212,24 @@ function statue(x, y, z, a, k = 1, stone = limestone) {
   });
 }
 const toAxis = (x) => (x > 0 ? -Math.PI / 2 : Math.PI / 2);
+
 // On the parapets of both viaducts.
 for (const x of [-7.05, 7.05]) {
   for (const z of [8, 24, 40]) statue(x, 1.36, z, toAxis(x), 0.9);
   for (const z of [186, 202, 218]) statue(x, 1.36, z, toAxis(x), 0.9);
 }
+
 // Round the cathedral square, and along its parapets.
 for (const x of [-30, 30])
   for (const z of [55, 67, 79]) statue(x, 0, z, toAxis(x), 1.25);
 for (const x of [-38, 38])
   for (let z = 54; z <= 136; z += 9) statue(x, 1.36, z, toAxis(x), 0.85);
+
 // In the niches of the facade piers.
 for (const s of [-1, 1])
   for (const x of [5.18, 7.2, 11, 13.65, 15.5, 19.2, 23, 26.65])
     for (const y of [4, 10, 16]) statue(s * x, y, 84.4, 0, 0.42, ivory);
+
 // Round the rotunda and by the pools of the palace gardens.
 for (let i = 0; i < 12; i++) {
   if (i % 3 === 0) continue;
@@ -1214,13 +1238,16 @@ for (let i = 0; i < 12; i++) {
 }
 for (const x of [-58, 58])
   for (const z of [256, 284, 316, 344]) statue(x, 0.55, z, toAxis(x), 1.05);
+
 // Along the parapets of the plateau.
 for (const x of [-75, 75])
   for (let z = 240; z <= 360; z += 12) statue(x, 1.36, z, -toAxis(x), 0.9);
 for (let x = -70; x <= 70; x += 14) statue(x, 1.36, 365.6, Math.PI, 0.9);
+
 // Along the parapets of the lower town.
 for (const x of [-76, 76])
   for (let z = -114; z <= -60; z += 9) statue(x, -38.64, z, -toAxis(x), 0.9);
+
 // In the squares of the lower town.
 for (const x of [-46, -26, 26, 46]) statue(x, -40, -64, 0, 1.15);
 for (const x of [-10, 10]) statue(x, -40, -58, 0, 1.6);
@@ -1264,6 +1291,7 @@ poly(0xc98a7c, ...skyRing(-170, 390));
 const eye = [0, 1.68, -6];
 const sub = (p, q) => p.map((v, k) => v - q[k]),
   dot = (p, q) => p.reduce((s, v, k) => s + v * q[k], 0);
+
 function sight([x, y, z]) {
   const r = 368 - (200 - z) * 0.6,
     d = sub([x, y, z], eye),
@@ -1274,6 +1302,7 @@ function sight([x, y, z]) {
     t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
   return d.map((v, k) => eye[k] + t * v);
 }
+
 // A wide piece comes nearer, along the same lines of sight, until all of
 // it is inside the dome.
 function far(points, middle = points[0]) {
@@ -1312,6 +1341,7 @@ background(() => {
     ]);
     for (let i = 0; i < 48; i++) poly(c, middle, rim[i], rim[(i + 1) % 48]);
   }
+
   function bank(a, y, z, w, h, color) {
     poly(
       color,

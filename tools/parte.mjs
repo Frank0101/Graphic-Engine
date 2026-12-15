@@ -9,6 +9,7 @@ const p = (i) => {
   return `${i}(${x},${-y || 0},${z})`;
 };
 const faces = lines.slice(2 + nv).map((l) => l.split(",").map(Number));
+
 // Expand to whole parts: faces connected to the first ones.
 const start = +first;
 let end = start + +count;

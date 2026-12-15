@@ -22,6 +22,7 @@ const stone = 0xefcf94,
   gold = 0xffc65a;
 const box = (x, y, z, w, h, d, col = stone, side = shade, top = white, open) =>
   model.box(x, y, z, w, h, d, col, side, top, open);
+
 function taper(x, y, z, r, h, end, col = ivory, n = 8) {
   const pt = (i, b) => [
     x + Math.cos((tau * i) / n) * (b ? end : r),
@@ -46,10 +47,12 @@ function taper(x, y, z, r, h, end, col = ivory, n = 8) {
   poly(shade, ...ring(0).reverse());
   if (end) poly(col === lead ? lead : ivory, ...ring(1));
 }
+
 function pinnacle(x, y, z, r, h) {
   box(x, y, z, r * 1.4, h * 0.32, r * 1.4, ivory);
   taper(x, y + h * 0.32, z, r * 1.25, h * 0.68, 0, ivory, 4);
 }
+
 // Recessed lancets with nested archivolts.
 // Pointed arch facing -Z, from the springing line y to the apex y + h.
 function arch(x, y, z, w, h, col, n = 6) {
@@ -69,11 +72,13 @@ function arch(x, y, z, w, h, col, n = 6) {
   }
   poly(col, ...points);
 }
+
 function lancet(x, y, z, w, h, outer = ivory, inner = deep) {
   arch(x, y, z, w, h, outer);
   arch(x, y + 0.08 * w, z - 0.025, w * 0.79, h - 0.23 * w, recess);
   arch(x, y + 0.11 * w, z - 0.05, w * 0.59, h - 0.37 * w, inner);
 }
+
 function rose(x, y, z, r) {
   for (const [i, c] of [shade, white, stone, recess, ivory, deep].entries())
     disk(x, y, z - i * 0.028, r * (1 - i * 0.035), c, 48);
@@ -107,6 +112,7 @@ function rose(x, y, z, r) {
   disk(x, y, z - 0.24, r * 0.215, deep);
   disk(x, y, z - 0.25, r * 0.13, gold);
 }
+
 function portal(x, w, h) {
   const dw = w * 0.52;
   for (let i = 0; i < 9; i++) {
@@ -152,13 +158,16 @@ function portal(x, w, h) {
       arch(x + k * 0.71, 5.67 + i * 1.1, -0.55, 0.53, 0.85, stone, 4);
   }
 }
+
 // West front, gallery of kings and twin belfries.
 box(0, 5.4, 0.45, 41, 38.6, 0.9);
 for (const s of [-1, 1]) {
   box(s * 6.983, 0, 0.45, 7.466, 5.4, 0.9);
+
   // A centimetre inside the corner, so as not to meet the front on an edge.
   box(s * 18.437, 0, 0.45, 4.106, 5.4, 0.9);
   box(s * 19.3, 0, 6.45, 2.4, 13.2, 11.1);
+
   // The tower is solid from the vault of the aisle to the belfry.
   box(s * 13.65, 13.2, 6.8, 13.7, 30.8, 13.6);
 }
@@ -270,6 +279,7 @@ for (const x of [-19.75, -6.82, 6.82, 19.75]) {
     panel(x, y + 0.65, -2.17, w * 0.48, h - 1.47, shade);
   }
 }
+
 // Nave, transept and radial chapels.
 function roof(x, y, z, w, h, d) {
   const l = [x - w / 2, y, z],
@@ -283,6 +293,7 @@ function roof(x, y, z, w, h, d) {
   poly(lead, l, back(l), back(r), r);
   box(x, y + h, z + d / 2, 0.42, 0.44, d, gold);
 }
+
 // A polygon seen from outside along out, whichever way its points turn.
 function outward(col, out, ...points) {
   const [a, b, c] = points,
@@ -300,6 +311,7 @@ function outward(col, out, ...points) {
       : points),
   );
 }
+
 // A house on the quay, facing -Z, and its roof as one solid: walls up to
 // h, eaves half a metre out over the front and the back, and the ridge
 // rise above them. Nothing is left inside, between the walls and the roof.
@@ -333,6 +345,7 @@ function house(h, rise, plaster) {
       [s * x, h, wall],
       [s * x, h, -wall],
     );
+
     // The gable, on the plane of the side wall.
     outward(
       lead,
@@ -343,6 +356,7 @@ function house(h, rise, plaster) {
       [s * x, h, wall],
       [s * x, h, eave],
     );
+
     // Under the eave, and the slope above it.
     outward(
       lead,
@@ -363,6 +377,7 @@ function house(h, rise, plaster) {
   }
   box(0, top, 0, 16, 0.44, 0.42, shade, gold);
 }
+
 // The walls of the nave and the roofs of the aisles are thin shells, open
 // where they meet: drawn on both sides.
 doubleSided(() => {
@@ -381,6 +396,7 @@ doubleSided(() => {
   }
 });
 roof(0, 34, 11, 17, 11, 91);
+
 function flying(x, y, z) {
   // Two curved stone ribs bridging the aisle.
   for (const level of [0, 8]) {
@@ -410,11 +426,13 @@ const bayWindows = [
   [13, 14, 5.5, 5],
   [8, 21, 12.5, 6],
 ];
+
 function bay(x) {
   for (const [z, y, h, w] of bayWindows) {
     lancet(x, y, -z - 0.06, w, h, ivory, glass);
     for (const d of [-1, 0, 1])
       panel(x + d, y + 0.7, -z - 0.14, 0.2, h * 0.62, stone);
+
     // Outside the wall, clear of the aisle inside.
     box(x, y + h, -z - 0.1, 8, 0.36, 0.8, ivory);
   }
@@ -430,6 +448,7 @@ function bay(x) {
 for (const s of [-1, 1])
   local(0, 56, (s * Math.PI) / 2, () => {
     for (const x of bayCenters) bay(x);
+
     // The transept arm, open at both ends, is a shell.
     doubleSided(() => box(0, 0, -21, 16, 34, 6, stone, shade, white, true));
     doubleSided(() => panel(0, 0, -24, 16, 34, stone));
@@ -511,11 +530,13 @@ for (let i = 0; i < 8; i++)
   });
 box(0, 92, 56, 0.3, 4, 0.3, gold);
 box(0, 94.5, 56, 2.5, 0.28, 0.3, gold);
+
 // Interior, from the western porch to the choir.
 const dusk = 0x53475a,
   ash = 0x897077,
   sand = 0xd7ad76,
   brass = 0xe6ad55;
+
 function stained(x, y, z, w, h) {
   lancet(x, y, z, w, h, sand, 0x31538c);
   for (const s of [-1, 1]) {
@@ -542,12 +563,14 @@ function stained(x, y, z, w, h) {
   }
   disk(x, y + h - w * 0.46, z - 0.13, w * 0.105, gold, 8);
 }
+
 // A rib with a moulded underside and matching faces on both sides.
 // Factored so the springing points at t = ±1 are exactly zero.
 function vaultProfile(t) {
   const u = Math.abs(t);
   return Math.sqrt((1 - u) * (1 + 0.45 * u));
 }
+
 function rib(width, base, rise, depth) {
   const p = (i, y, z) => {
     const t = i / 6 - 1;
@@ -567,6 +590,7 @@ function rib(width, base, rise, depth) {
     if (i === 11) poly(ash, b, back(b), back(c), c);
   }
 }
+
 function pier(x, z) {
   box(x, 0.42, z, 1.94, 0.5, 1.94, ash, dusk, sand);
   for (const [y, r, h, e, col] of [
@@ -587,6 +611,7 @@ paving(0, 109, 26, 14, 0.42, 0x817078);
 paving(0, 49, 3.9, 98, 0.445, 0x812f41);
 for (const s of [-1, 1]) {
   paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
+
   // Blind stone bays inside the bases of the west towers.
   local(s * 17.63, 6.5, (-s * Math.PI) / 2, () => {
     panel(0, 0.4, 0, 11, 12.75, ash);
@@ -620,6 +645,7 @@ for (const s of [-1, 1]) {
           [r, 20.7, 6.05],
         );
       });
+
       // Flat against the walls: save() turns them to the side that shows.
       // Above the arches of the arcade, which rise to 14.75 m.
       for (const y of [14.9, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
@@ -640,6 +666,7 @@ for (const s of [-1, 1]) {
     for (let i = -5; i <= 5; i++)
       lancet(i * 1.14, 13, -0.3, 1.09, 4, sand, glass);
   });
+
   // Five centimetres inside the outer walls of the transept.
   local(0, 56 + s * 7.95, s === 1 ? 0 : Math.PI, () => {
     for (const side of [-1, 1]) {
@@ -666,9 +693,11 @@ for (const s of [-1, 1]) {
     }
   }
 }
+
 // The crossing spans the entire transept. Leave the high west rose clear.
 poly(dusk, [-6.1, 33, 48], [-6.1, 33, 64], [6.1, 33, 64], [6.1, 33, 48]);
 const vaultEnds = [1, 12, 22, 32, 42, 48, 64, 72, 82, 92, 102];
+
 // Fill only the spandrels above the curved vault at changes of ceiling
 // height; at the east end, five centimetres inside the gable of the roof.
 for (const z of [12, 48, 64, 101.95])
@@ -740,6 +769,7 @@ for (let i = -4; i <= 4; i++)
       );
     box(0, 13, 12, 5.95, 0.4, 10, ash, dusk);
   });
+
 // The choir ceiling follows the half-decagon of the apse walls.
 const apseCeiling = (y) => [
   [-8, y, 94],
@@ -768,11 +798,13 @@ for (const s of [-1, 1])
       taper(x + u, 2.95, z, 0.12, 0.36, 0, gold, 6);
     }
   }
+
 // The island of the parvis and the quays of the two banks, solid down
 // into the river.
 box(0, -3.7, 30, 142, 3.7, 248, shade, shade, 0xe3c69c);
 for (const s of [-1, 1])
   box(s * 105, -3.7, 24, 25, 3.7, 192, shade, shade, shade);
+
 // The river, seen only from above.
 background(() =>
   poly(
@@ -852,6 +884,7 @@ for (const s of [-1, 1]) {
     );
   }
 }
+
 // Back the segmented vault to cover subpixel gaps between BSP fragments.
 background(() =>
   poly(
@@ -862,6 +895,7 @@ background(() =>
     [158, 126, -128],
   ),
 );
+
 // Warm horizon, blue zenith and concentric aureole.
 const bands = [
   [-30, 0xffde95],

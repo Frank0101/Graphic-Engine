@@ -31,10 +31,12 @@ export function PoliNorm(face, points) {
   const V2X = single(c.X3D - a.X3D),
     V2Y = single(c.Y3D - a.Y3D),
     V2Z = single(c.Z3D - a.Z3D);
+
   // 'Calcola il vett. perpendicolare
   const x = single(V1Y * V2Z - V1Z * V2Y),
     y = single(V1Z * V2X - V1X * V2Z),
     z = single(V1X * V2Y - V1Y * V2X);
+
   // 'Normalizza il vettore
   const Ro = single(Math.sqrt(x * x + y * y + z * z)) || 1;
   face.VNormX = single(x / Ro);

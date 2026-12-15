@@ -24,6 +24,7 @@ function poolPoint(i, radius, y) {
 }
 
 const floor = [0x182f32, 0x203a37, 0x263d39, 0x2d4540, 0x354941, 0x30423d];
+
 function lakeColor(i, radius) {
   const a = (i * tau) / segments;
   const light =
@@ -35,6 +36,7 @@ function lakeColor(i, radius) {
     b = Math.round(71 + light * 17);
   return (r << 16) | (g << 8) | b;
 }
+
 function ground() {
   const r = random(67);
   const contours = [
@@ -193,6 +195,7 @@ function lily(x, z, radius, angle, bloom, hue) {
 
 const skin = [0x306447, 0x458356, 0x649c58, 0x83b865, 0xadd980];
 const toes = [0x468554, 0x76ad62, 0x9dc975];
+
 function frog(x, z, y, size, angle) {
   local(x, z, angle, () => {
     const part = (a, h, b, rx, ry, rz, palette, sides = 9, rows = 5) =>
@@ -345,6 +348,7 @@ const canopy = [
   [0x1d3341, 0x273d4b, 0x324d58, 0x3d6067],
   [0x223145, 0x2d3d55, 0x364a64, 0x495e72],
 ];
+
 function willow(x, z, h, width, r, far = false) {
   const y = -0.27;
   const lean = (r() - 0.5) * h * 0.24;
@@ -421,6 +425,7 @@ function willow(x, z, h, width, r, far = false) {
 }
 
 const grove = random(0x5f17);
+
 // Tall trees frame the inlet. Keep the skyline in the middle open.
 for (const [x, z, h, w] of [
   [-6.1, 1, 13.5, 0.73],
@@ -509,6 +514,7 @@ for (let i = 0; i < 66; i++) {
     0,
   );
   const s = 0.18 + shore() ** 2 * 1.03;
+
   // Jitter repeated angular samples to keep neighboring meshes distinct.
   oval(
     [x + shore() * 0.68, -0.2 + s * 0.13, z + shore() * 0.69],
@@ -553,6 +559,7 @@ function fern(x, z, size, phase) {
       }
     }
   });
+
   // The tip of each frond is flat: save() turns it to the side that shows.
   for (let j = 0; j < 6; j++) {
     const at = frond(j);

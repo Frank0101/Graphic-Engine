@@ -72,6 +72,7 @@ for (let j = 0; j < h; j++)
     raw[o] = pixels[k];
     raw[o + 1] = pixels[k + 1];
     raw[o + 2] = pixels[k + 2];
+
     // Skip the red viewport border drawn by EMSPut.
     const border = i < 2 || j < 2 || i >= w - 2 || j >= h - 2;
     if (!border && !(pixels[k] | pixels[k + 1] | pixels[k + 2])) black++;
@@ -81,6 +82,7 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;
 });
+
 function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);
   let crc = ~0;

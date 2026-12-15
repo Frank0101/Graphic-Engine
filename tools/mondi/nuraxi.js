@@ -23,11 +23,13 @@ const { poly, disk, doubleSided, background, save } = model;
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
 const tri = (col, a, b, c) => poly(col, a, b, c);
+
 // Painted light. A material has four tones, from the front around to the
 // left. Face k of a ring of n takes tone floor(4k / n); lids take the last.
 const toneOf = (material, k, n) =>
   Array.isArray(material) ? material[Math.floor((k * 4) / n)] : material;
 const lidOf = (material) => (Array.isArray(material) ? material[3] : material);
+
 // Regular n-gon around (x, z). The first edge faces -Z.
 function regular(x, z, r, y, n) {
   return Array.from({ length: n }, (_, k) => {
@@ -35,12 +37,14 @@ function regular(x, z, r, y, n) {
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
 }
+
 // Ring of n points starting at a0 degrees.
 const around = (x, z, r, y, n, a0) =>
   Array.from({ length: n }, (_, k) => {
     const a = (a0 + (360 * k) / n) * deg;
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
+
 // Rectangle with the same ordering as regular(…, 4).
 const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z0],
@@ -48,6 +52,7 @@ const rect = (x0, x1, z0, z1, y) => [
   [x1, y, z1],
   [x0, y, z1],
 ];
+
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
 function solid(bottom, top, material, lid = true) {
@@ -75,6 +80,7 @@ function toward(T, points) {
     ? points
     : [...points].reverse();
 }
+
 // A convex polygon, with points along its straight edges if need be, turned
 // to show to an eye at T and fanned from its middle.
 function cap(tone, T, points) {
@@ -92,6 +98,7 @@ function cap(tone, T, points) {
     m = [0, 1, 2].map((k) => ring.reduce((s, p) => s + p[k], 0) / ring.length);
   ring.forEach((p, i) => tri(tone, m, p, ring[(i + 1) % ring.length]));
 }
+
 // A strip round an axis between two closed rings of points [angle, point],
 // each sorted from its lowest angle, stitched round by angle and turned to
 // show to an eye at T.
@@ -109,6 +116,7 @@ function band(tone, T, low, high) {
 // ── Colours ─────────────────────────────────────────────────────────
 // Each cell, stone or block a little lighter than its base tone.
 const shade = (base, d) => base + d * 0x010101;
+
 // Lighter or darker on every channel, within 0 and 255.
 const lit = (col, d) =>
   [16, 8, 0].reduce(
@@ -122,10 +130,12 @@ const rock = [0x766055, 0x443840, 0x302c39, 0x56434a];
 // from a sequence of its own, named after it, so that changing one of them
 // leaves the stones of the others as they were.
 let seed = 0;
+
 function chance(name) {
   seed = 2003;
   for (const c of name) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
 }
+
 function random() {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -133,6 +143,7 @@ function random() {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 const between = (a, b) => a + (b - a) * random();
+
 // Shades spread evenly over their range, as in the original.
 const roll = (base, range) => shade(base, Math.floor(random() * (range + 1)));
 
@@ -194,6 +205,7 @@ background(() =>
     const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, plane]);
     const [l, m, r] = [u, u + 24, u + 48].map((v) => at(v, -8)),
       peak = at(u + 24 + offset, h);
+
     // The far sides are drawn the other way round.
     if (side < 2) {
       tri(a, l, m, peak);
@@ -253,6 +265,7 @@ function coursesOf(y0, y1, h0, h1) {
   let y = y0;
   return raw.map((h) => [y, (y += h * k)]);
 }
+
 // The same over several stretches, so that a course ends at every break.
 function stack(breaks, h0, h1) {
   const [y0, y1] = [breaks[0], breaks.at(-1)],
@@ -261,6 +274,7 @@ function stack(breaks, h0, h1) {
     .slice(1)
     .flatMap((b, i) => coursesOf(breaks[i], b, h(breaks[i]), h(b)));
 }
+
 // Joints along a course from s to e, about w apart, give or take 25%, each
 // leaning by chance: [u at the bottom, u at the top]. The ends stay upright.
 function joints(s, e, w) {
@@ -273,6 +287,7 @@ function joints(s, e, w) {
     return [u - lean, u + lean];
   });
 }
+
 // A convex polygon cut by the half plane (p - m) · n <= 0.
 function clip(polygon, m, n) {
   const side = (p) => (p[0] - m[0]) * n[0] + (p[1] - m[1]) * n[1],
@@ -289,6 +304,7 @@ function clip(polygon, m, n) {
   });
   return out;
 }
+
 // A face of dry stone on the surface at(u, y, out), from u0 to u1 and from
 // y0 to y1: u in degrees round a tower, then period is 360, or in metres
 // along a wall; metre is the length of a unit of u. size(y) is the width
@@ -320,6 +336,7 @@ function rubble({
     P = period * metre,
     spacing = (Y) => size(Y / k),
     big = Math.max(spacing(ya), spacing(yb));
+
   // 1. Points: thrown at random and kept when far enough from the others.
   const sites = [],
     cells = new Map(),
@@ -359,6 +376,7 @@ function rubble({
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(p);
   }
+
   // 2. Stones: each point keeps what is nearer to it than to the others.
   let pieces = sites.map((s) => {
     let polygon = P
@@ -396,6 +414,7 @@ function rubble({
     }
     return polygon;
   });
+
   // 3. Holes: what overlaps them is cut round them, in up to four pieces.
   const rects = holes.map(([a, b, c, d, fill]) => ({
     x0: Math.min(a, b) * metre,
@@ -432,6 +451,7 @@ function rubble({
     });
     return area > 1e-4;
   });
+
   // The filled holes, closed round the corners of the stones on their edges.
   const fills = rects
     .filter(({ fill }) => fill !== null)
@@ -444,6 +464,7 @@ function rubble({
         [r.x0, r.y1],
       ],
     }));
+
   // 4. Every edge takes in the corners of other stones lying on it.
   const all = [...pieces, ...fills.map((f) => f.polygon)],
     points = new Map();
@@ -488,6 +509,7 @@ function rubble({
           ),
       ];
     });
+
   // 5. Raise them.
   const lift = (u, y, t) => {
     const s = tilt(y);
@@ -497,6 +519,7 @@ function rubble({
     const ring = sealed(polygon),
       uy = ring.map(([x, y]) => [x / metre, y / k]),
       c = [0, 1].map((i) => ring.reduce((s, q) => s + q[i], 0) / ring.length);
+
     // Bevels shade by the way they face: lighter on top, darker below.
     const shades = ring.map((a, i) => {
       const b = ring[(i + 1) % ring.length],
@@ -513,6 +536,7 @@ function rubble({
       base.forEach((p, i) => tri(tone, m, p, base[(i + 1) % base.length]));
       return;
     }
+
     // The face: the outline drawn in towards the middle by one measure and
     // raised by one height, so that the face and every bevel round it lie
     // flat and light each as one piece.
@@ -535,6 +559,7 @@ function rubble({
         d = shades[A ? i : (2 * n - 1 - i) % n];
       poly(lit(tone, d), base[i], base[j], face[j], face[i]);
     }
+
     // The face is fanned from a corner with corners on both sides, so that
     // no triangle lies flat along an edge; failing that, from its middle.
     const bends = order(
@@ -568,6 +593,7 @@ function rubble({
       draw(polygon, look(c[0] / metre, c[1] / k).tone, false);
     else draw(polygon, fill, true);
   }
+
   // The points along the edges of the face, as [u, y], for whatever closes
   // the face there: bottom and top from the lowest u, start and end from
   // the bottom.
@@ -628,6 +654,7 @@ const inCurtain = (x, y, z) =>
 // small relieving window over it.
 const towerRadius = (r0, top) => (y) =>
   r0 * (1 - 0.35 * ((y + 6) / (top + 6)) ** 1.7);
+
 function tower({ x, z, r0, top, n, door }) {
   const light = (a) => Math.round(21 * Math.cos((a - 192) * deg));
   const R = towerRadius(r0, top),
@@ -680,6 +707,7 @@ function tower({ x, z, r0, top, n, door }) {
     depth: [0.08, 0.4],
     tilt: (y) => (0.35 * 1.7 * r0 * ((y + 6) / (top + 6)) ** 0.7) / (top + 6),
   });
+
   // Crown: a slab standing out 2 m on corbels, a parapet round it and the
   // terrace inside, one closed solid with the stones under it.
   chance(`tower ${x} ${z} crown`);
@@ -707,6 +735,7 @@ function tower({ x, z, r0, top, n, door }) {
     edges.top.map(([a]) => [a, at(a, top)]),
     ring(...profile[0]),
   );
+
   // Walking the profile the solid lies on the left: each face looks to
   // the right of the way, seen from half a metre out.
   profile.slice(1).forEach(([y, r], k) => {
@@ -735,6 +764,7 @@ function tower({ x, z, r0, top, n, door }) {
     [x, top + 30, z],
     angles.map((a) => rim(a, top + 0.3, rt + 1)),
   );
+
   // Corbels under the slab, thin enough to be drawn both ways.
   doubleSided(() =>
     angles.forEach((a0) => {
@@ -758,6 +788,7 @@ function tower({ x, z, r0, top, n, door }) {
 // courtyard runs between them and the curtain walls.
 const keep = { x: 0, z: 110, r0: 13, top: 34, inner: 9.4, dome: 24 },
   entrance = { a: 270, half: 3, top: 1.938 };
+
 // Below the top of the door, safe from rounding.
 const underDoor = (y) => y < entrance.top - 1e-6;
 tower({ ...keep, n: 20, door: entrance });
@@ -773,6 +804,7 @@ for (const [x, z] of corners)
     y,
     z + rr * Math.sin(a * deg),
   ];
+
   // Lay out every course first: each ledge runs from the joints of its
   // course to those of the course above, so that nothing cracks open.
   // Every ring stands out over the one below by at least 8 cm, and more
@@ -805,11 +837,13 @@ for (const [x, z] of corners)
       tones: cuts.slice(1).map(() => lit(roll(0x26302f, 22), glow)),
     };
   });
+
   // The tunnel into the chamber runs under the lintel, as far as its ring.
   keep.lintel = rows.find(({ y0 }) => Math.abs(y0 - entrance.top) < 1e-6).r0;
   rows.forEach(({ y0, y1, r0, cuts, tones }, c) => {
     const next = rows[c + 1],
       [o0, o1] = [cuts[0][1], cuts.at(-1)[1]];
+
     // The joints at the foot of the next course, round this one.
     let ring = [];
     if (next) {
@@ -817,8 +851,10 @@ for (const [x, z] of corners)
         .map(([b]) => o0 + ((((b - o0) % 360) + 360) % 360))
         .filter((a) => a > o0 + 1e-6 && a < o1 - 1e-6)
         .sort((p, q) => p - q)
+
         // The first and last joints of a ring are the same.
         .filter((a, k, list) => k === 0 || a - list[k - 1] > 1e-6);
+
       // A closed ring comes back to the first joint of the next course;
       // round the door the ledge ends on the jambs of the course above.
       ring =
@@ -834,6 +870,7 @@ for (const [x, z] of corners)
               ]
             : [o0, ...inner, o1];
     }
+
     // The top of each stone, a straight edge, takes a point under every
     // joint above it, so that the ledge never folds over a long stone.
     const top = [];
@@ -841,6 +878,7 @@ for (const [x, z] of corners)
       const [[s0, s1], [e0, e1]] = [cuts[k], cuts[k + 1]],
         [p, q] = [at(r0)(s1, y1), at(r0)(e1, y1)],
         under = ring
+
           // Not within 2 mm of a corner.
           .filter((a) => Math.min(a - s1, e1 - a) * r0 * deg > 0.002)
           .map((a) => {
@@ -848,6 +886,7 @@ for (const [x, z] of corners)
             return { a, p: p.map((v, i) => v + (q[i] - v) * t) };
           });
       top.push({ a: s1, p }, ...under);
+
       // Seen from the axis at its own height: the faces high up lean a
       // little, and an eye far below would take them for floors.
       poly(
@@ -865,6 +904,7 @@ for (const [x, z] of corners)
       );
     }
     top.push({ a: o1, p: at(r0)(o1, y1) });
+
     // The capstone closes the last ring.
     if (!next)
       return poly(
@@ -874,6 +914,7 @@ for (const [x, z] of corners)
           top.slice(0, -1).map(({ p }) => p),
         ),
       );
+
     // The ledge: a strip from the top of this course to the foot of the
     // next one, inside it.
     let i = 0,
@@ -893,6 +934,7 @@ for (const [x, z] of corners)
       }
   });
 }
+
 // A tunnel of slabs as wide and high as the gate, through the wall of the
 // main tower into the chamber: closed itself, it runs a little into the
 // stones round the door, outside and in, and where they meet they hide
@@ -904,6 +946,7 @@ function tunnel(z0, z1) {
     Y = y1 + 0.5,
     steps = Math.ceil((z1 - z0) / 1.6),
     slab = (z1 - z0) / steps;
+
   // Slabs 50 cm thick, closed at both ends: walls, ceiling and roof.
   const face = (tone, eye, points) =>
     poly(roll(tone, 16), ...toward(eye, points));
@@ -1007,12 +1050,14 @@ function wall({
     look: (u, y) => ({ tone: roll(tone, 21), flat: inTower(at(u, y)) }),
     depth: [0.1, 0.38],
     tilt: () => lean,
+
     // The stones are laid with u growing to the right, whatever the order
     // of u0 and u1.
     A: (along === "x" ? -1 : 1) * outward > 0,
   });
   return { edges, at };
 }
+
 // A curtain wall between its two faces, closed by its top and by its ends
 // inside the towers, all through the corners of the stones on their edges.
 function curtain(tone, outer, inner) {
@@ -1033,6 +1078,7 @@ function curtain(tone, outer, inner) {
   cap(tone, outer.at((first[0] + last[0]) / 2, 40, -5), across(o.top, i.top));
   cap(0x283838, outer.at(first[0] - 20, y), across(o.start, i.start));
   cap(0x283838, outer.at(last[0] + 20, y), across(o.end, i.end));
+
   // The sides and the top of every opening, through the wall, seen from
   // its middle.
   o.openings.forEach((hole, k) => {
@@ -1054,6 +1100,7 @@ function curtain(tone, outer, inner) {
     cap(0x222a2a, [middle[0], -10, middle[1]], across(hole.top, other.top));
   });
 }
+
 // Front wall round the gate, with three arrow slits on each side.
 const gate = [-3, 3, -6.1, 1.938, null];
 const frontOut = wall({
@@ -1092,6 +1139,7 @@ poly(
   [5, 1.938, 85.2],
   [5, 1.938, 82.8],
 );
+
 // Jambs and lintel of the gate, the first half of every face roughly shaded,
 // and a lamp above.
 const rough = (col, a, b, c, d) => {
@@ -1111,6 +1159,7 @@ for (const [x0, x1, y0, y1, z0, z1] of [
     rough(tones[i], b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]);
   rough(tones[3], t[1], t[2], t[3], t[0]);
 }
+
 // The lamp, a flat plate.
 poly(
   0xc4d6da,
@@ -1119,6 +1168,7 @@ poly(
   [0.16, 2.946, 82.76],
   [-0.16, 2.946, 82.76],
 );
+
 // Side and back walls, their outer faces battered.
 for (const s of [-1, 1])
   curtain(
@@ -1174,6 +1224,7 @@ const brazier = (x, z, y, bend = (p) => p) =>
   );
 brazier(5.8, 83, -6);
 brazier(0, keep.z, -6);
+
 // The one left of the gate came out of the original bent and broken.
 for (const [a, b, c, col] of braciereRotto.facce)
   tri(
@@ -1182,6 +1233,7 @@ for (const [a, b, c, col] of braciereRotto.facce)
     braciereRotto.punti[b],
     braciereRotto.punti[c],
   );
+
 // Flames on the braziers, and sparks above them; those of the brazier in
 // the main tower follow it.
 const moved = (x, z) => (Math.abs(x) < 3 && z > 105 ? z - 111 + keep.z : z);
@@ -1195,9 +1247,11 @@ for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
   square.forEach((p, i) =>
     tri(flames[colour], p, square[(i + 1) % 4], [x, tip, z]),
   );
+
   // Its foot, inside the brazier, closes it.
   cap(flames[colour], [x, base - 10, z], square);
 }
+
 // Sparks, flat: save() leaves out those inside a solid.
 for (const [x, y, z0] of scintille) {
   const z = moved(x, z0);
@@ -1209,6 +1263,7 @@ for (const [x, y, z0] of scintille) {
     [x, y + 0.17, z],
   );
 }
+
 // Pedestals in pairs beside the path, 12 m apart, bent with it: x moves by
 // slope and bend over the distance from the middle of each pedestal.
 for (const [z, x0, slope, bend] of [
@@ -1264,6 +1319,7 @@ function hut(x, z, r, top, a0, door) {
             at(k + 1, -6 + (c + 1) * h),
             at(k, -6 + (c + 1) * h),
           );
+
     // Roof: four rings, the first side above the door.
     const roof = [1.18, 0.84, 0.5, 0.08].map((f, b) =>
       around(x, z, f * r, top + 0.24 * r * b, 14, d - 180 / 14),
@@ -1287,6 +1343,7 @@ function hut(x, z, r, top, a0, door) {
     around(x, z, 0.65, peak + 0.1 * r, 7, d - 180 / 7),
     0x402d30,
   );
+
   // Door: two jambs at the edges of its side, 0.31 r from the middle, and a
   // lintel, a glimmer of fire on the lintel.
   const u = [Math.cos(d * deg), Math.sin(d * deg)],

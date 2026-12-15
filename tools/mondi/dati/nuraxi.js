@@ -3487,6 +3487,7 @@ export const erba = [
     2, 3,
   ],
 ];
+
 // The brazier left of the gate, bent and broken in the original.
 export const braciereRotto = {
   punti: [

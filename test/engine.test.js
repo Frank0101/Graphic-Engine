@@ -131,6 +131,7 @@ for (const mode of ["VLight", "VShade"]) {
       mode,
     );
     const { Punti, TrsZ } = engine.state();
+
     function render() {
       const c = Math.cos(walk.yaw),
         s = Math.sin(walk.yaw);
