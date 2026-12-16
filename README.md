@@ -31,6 +31,14 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/compare.js`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
+### Aryan · Ricostruzione ispirata a Persepoli
+
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/models/ARYAN.TXT) · 81.137 vertici e 119.879 triangoli.
+
+La scena rappresenta il settore nord-ovest della terrazza achemenide intorno al 430 a.C. La doppia scalinata, la Porta di Tutte le Nazioni e l’Apadana si basano sulla [pianta archeologica](https://assets.cambridge.org/97810093/61293/excerpt/9781009361293_excerpt.pdf#page=5) e sulle [descrizioni dei monumenti](https://www.iranicaonline.org/articles/persepolis/). Le misure principali e la disposizione delle colonne seguono le fonti. Le sculture sono semplificate e la distribuzione dei colori, la luce e il belvedere sono interpretazioni sceniche.
+
+La visita inizia sul pianerottolo superiore. Attraversa la Porta e gira a destra per l’Apadana, oppure segui il bordo occidentale verso il belvedere. La doppia scalinata si vede dall’alto e la pianura è resa con sagome colorate. Per rigenerare il mondo esegui `node tools/worlds/aryan.js`.
+
 ### Brumalia
 
 [Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/models/BRUMALIA.TXT) · 41.610 vertici e 65.527 triangoli. Il BSP conta 242.538 frammenti.
