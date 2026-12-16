@@ -671,7 +671,8 @@ function christmasTree(
   }
 
   // The star stands on the tip, which goes only into its lower notch.
-  star([x, H + H * 0.055 * 0.35, z], H * 0.055, H * 0.012, 0xffe27a);
+  const starRadius = H * 0.055;
+  star([x, H + starRadius * 0.35, z], starRadius, H * 0.012, 0xffe27a);
 }
 
 // ── Gnomes ──────────────────────────────────────────────────────────
@@ -684,46 +685,47 @@ function gnome(x, z, a, size, name, y = 0) {
   chance(name);
   const coat = pick(coats),
     hat = pick(hats),
-    lean = between(-0.08, 0.08),
-    k = size;
+    lean = between(-0.08, 0.08);
   place(x, z, a, () => {
-    const at = (u, v, w) => [u * k, y + v * k, w * k];
+    const at = (u, v, w) => [u * size, y + v * size, w * size];
+    const section = (height, radius, sides = 10) =>
+      ring(0, y + height * size, 0, radius * size, sides);
     for (const u of [-0.1, 0.1])
-      oval(at(u, 0.04, -0.12), [0.08 * k, 0.06 * k, 0.12 * k], 0x3a2a22, 6, 3);
+      oval(
+        at(u, 0.04, -0.12),
+        [0.08 * size, 0.06 * size, 0.12 * size],
+        0x3a2a22,
+        6,
+        3,
+      );
     loft(
       [
-        ring(0, y - 0.02, 0, 0.27 * k, 10),
-        ring(0, y + 0.3 * k, 0, 0.24 * k, 10),
-        ring(0, y + 0.55 * k, 0, 0.17 * k, 10),
+        ring(0, y - 0.02, 0, 0.27 * size, 10),
+        section(0.3, 0.24),
+        section(0.55, 0.17),
       ],
       coat,
     );
-    loft(
-      [
-        ring(0, y + 0.18 * k, 0, 0.275 * k, 10),
-        ring(0, y + 0.24 * k, 0, 0.275 * k, 10),
-      ],
-      0x2a1e18,
-    );
+    loft([section(0.18, 0.275), section(0.24, 0.275)], 0x2a1e18);
 
     // A beard spreading down over the coat; the hat goes into the white
     // brim, which closes it.
-    const beard = Array.from({ length: 10 }, (_, i) => {
-      const b = (i * tau) / 10;
-      return at(0.17 * Math.cos(b), 0.57, -0.14 + 0.1 * Math.sin(b));
-    });
+    const beard = ring(0, 0, 0, 1, 10).map(([x, , z]) =>
+      at(0.17 * x, 0.57, -0.14 + 0.1 * z),
+    );
     loft([[at(0, 0.12, -0.3)], beard], 0xf2f2f6);
     const tip = at(lean, 1.2, 0.12);
-    loft([ring(0, y + 0.53 * k, 0, 0.2 * k, 10), [tip]], hat);
-    loft(
-      [
-        ring(0, y + 0.5 * k, 0, 0.22 * k, 12),
-        ring(0, y + 0.6 * k, 0, 0.22 * k, 12),
-      ],
-      0xf2f2f6,
+    loft([section(0.53, 0.2), [tip]], hat);
+    loft([section(0.5, 0.22, 12), section(0.6, 0.22, 12)], 0xf2f2f6);
+    oval(
+      at(0, 0.47, -0.3),
+      [0.065 * size, 0.06 * size, 0.06 * size],
+      0xe58c7c,
+      6,
+      4,
     );
-    oval(at(0, 0.47, -0.3), [0.065 * k, 0.06 * k, 0.06 * k], 0xe58c7c, 6, 4);
-    oval(tip, [0.06 * k, 0.06 * k, 0.06 * k], 0xf4f4f8, 6, 4);
+    const bobbleRadius = 0.06 * size;
+    oval(tip, [bobbleRadius, bobbleRadius, bobbleRadius], 0xf4f4f8, 6, 4);
   });
 }
 
