@@ -54,6 +54,6 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
   3. `npm test`.
   4. Commit su `master` e push.
   5. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).
-- Quando una modifica è risolta e verificata, pubblicala seguendo la routine qui sopra, senza chiedere conferma.
+- Si lavora direttamente su `master`, quindi ogni commit è subito pubblico. Pubblica solo quando il lavoro è finito e Francesco ha visto e approvato il risultato, oppure quando te lo chiede; a quel punto segui la routine qui sopra senza chiedere altro. Non committare mai passi intermedi, misure o strumenti non ancora usati.
 - Quando cambia un TXT già pubblicato, aumenta il suo `?v=` in `docs/src/worlds.js`. I moduli JavaScript sono versionati automaticamente dal deploy.
 - Tieni aggiornati i numeri del README (vertici, triangoli, test) quando cambiano.
