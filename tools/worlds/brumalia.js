@@ -226,8 +226,8 @@ for (let i = 0; i < 21; i++) {
 poly(0x131a35, [W, T, S], [W, T, N], [E, T, N], [E, T, S]);
 
 background(() => {
-  // A rising moon behind the great tree, and the first stars.
-  const moon = [70, 92, 226];
+  // The moon over the mountains, and the first stars.
+  const moon = [70, 138, 226];
   for (const [r, dz, col] of [
     [13, 0, 0x7c76a6],
     [9.5, -0.5, 0xb6b3cf],
@@ -669,7 +669,9 @@ function christmasTree(
         pick(warm),
       );
   }
-  star([x, H * 0.93, z], H * 0.055, H * 0.012, 0xffe27a);
+
+  // The star stands on the tip, which goes only into its lower notch.
+  star([x, H + H * 0.055 * 0.35, z], H * 0.055, H * 0.012, 0xffe27a);
 }
 
 // ── Gnomes ──────────────────────────────────────────────────────────
@@ -704,12 +706,13 @@ function gnome(x, z, a, size, name, y = 0) {
       0x2a1e18,
     );
 
-    // The beard, the hat and the nose go into the white brim, which closes
-    // them.
-    loft(
-      [[at(0, 0.2, -0.2)], ring(0, y + 0.57 * k, -0.04 * k, 0.16 * k, 10)],
-      0xf2f2f6,
-    );
+    // A beard spreading down over the coat; the hat goes into the white
+    // brim, which closes it.
+    const beard = Array.from({ length: 10 }, (_, i) => {
+      const b = (i * tau) / 10;
+      return at(0.17 * Math.cos(b), 0.57, -0.14 + 0.1 * Math.sin(b));
+    });
+    loft([[at(0, 0.12, -0.3)], beard], 0xf2f2f6);
     const tip = at(lean, 1.2, 0.12);
     loft([ring(0, y + 0.53 * k, 0, 0.2 * k, 10), [tip]], hat);
     loft(
@@ -719,7 +722,7 @@ function gnome(x, z, a, size, name, y = 0) {
       ],
       0xf2f2f6,
     );
-    oval(at(0, 0.49, -0.255), [0.065 * k, 0.06 * k, 0.06 * k], 0xe58c7c, 6, 4);
+    oval(at(0, 0.47, -0.3), [0.065 * k, 0.06 * k, 0.06 * k], 0xe58c7c, 6, 4);
     oval(tip, [0.06 * k, 0.06 * k, 0.06 * k], 0xf4f4f8, 6, 4);
   });
 }
