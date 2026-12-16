@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 
-[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/models/ARYAN.TXT) · 81.137 vertici e 119.879 triangoli.
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/models/ARYAN.TXT) · 59.121 vertici e 84.078 triangoli. Il BSP conta 148.436 frammenti.
 
 La scena rappresenta il settore nord-ovest della terrazza achemenide intorno al 430 a.C. La doppia scalinata, la Porta di Tutte le Nazioni e l’Apadana si basano sulla [pianta archeologica](https://assets.cambridge.org/97810093/61293/excerpt/9781009361293_excerpt.pdf#page=5) e sulle [descrizioni dei monumenti](https://www.iranicaonline.org/articles/persepolis/). Le misure principali e la disposizione delle colonne seguono le fonti. Le sculture sono semplificate e la distribuzione dei colori, la luce e il belvedere sono interpretazioni sceniche.
 

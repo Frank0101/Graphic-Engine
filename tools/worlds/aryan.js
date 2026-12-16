@@ -20,11 +20,15 @@ function block(x, y, z, w, h, d, front = stone, side = shade, top = warm) {
 
 // A closed horizontal stack. Alternating radii cut the flutes into the stone.
 function turning(x, z, levels, sides, colors, flutes = false) {
-  const ring = ([y, radius]) =>
+  const ring = ([y, radius, square = false]) =>
     Array.from({ length: sides }, (_, i) => {
       const a = (i * tau) / sides + Math.PI / 4;
-      const r = radius * (flutes && i % 2 ? 0.9 : 1);
-      return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const r = square
+        ? radius / Math.max(Math.abs(c), Math.abs(s))
+        : radius * (flutes && i % 2 ? 0.9 : 1);
+      return [x + c * r, y, z + s * r];
     });
   const rings = levels.map(ring);
   for (let j = 1; j < rings.length; j++) {
@@ -33,7 +37,7 @@ function turning(x, z, levels, sides, colors, flutes = false) {
     for (let i = 0; i < sides; i++) {
       const k = (i + 1) % sides;
       poly(
-        colors[Math.floor((i * colors.length) / sides)],
+        levels[j][3] ?? colors[Math.floor((i * colors.length) / sides)],
         a[i],
         a[k],
         b[k],
@@ -41,7 +45,17 @@ function turning(x, z, levels, sides, colors, flutes = false) {
       );
     }
   }
-  poly(colors[0], ...rings[0].toReversed());
+  if (levels[0][2]) {
+    for (let i = 0; i < sides; i++)
+      poly(
+        colors[0],
+        [x, levels[0][0], z],
+        rings[0][(i + 1) % sides],
+        rings[0][i],
+      );
+  } else {
+    poly(colors[0], ...rings[0].toReversed());
+  }
   poly(colors.at(-1), ...rings.at(-1));
 }
 
@@ -78,42 +92,99 @@ function oval(x, y, z, rx, ry, rz, colors, slices = 10, rows = 5) {
     }
 }
 
+// One closed flight, with the risers sharing their edges with both side walls.
+function stairFlight(x, z, width, run, base, heights, treadColor) {
+  const near = z - width / 2;
+  const far = z + width / 2;
+  for (let i = 0; i < heights.length; i++) {
+    const left = x + i * run;
+    const right = x + (i + 1) * run;
+    const top = heights[i];
+    const previous = heights[i - 1] ?? base;
+    const next = heights[i + 1] ?? base;
+    poly(
+      treadColor(i),
+      [left, top, near],
+      [right, top, near],
+      [right, top, far],
+      [left, top, far],
+    );
+    if (top > previous)
+      poly(
+        shade,
+        [left, previous, far],
+        [left, previous, near],
+        [left, top, near],
+        [left, top, far],
+      );
+    if (top > next)
+      poly(
+        shade,
+        [right, next, near],
+        [right, next, far],
+        [right, top, far],
+        [right, top, near],
+      );
+  }
+  const end = x + heights.length * run;
+  poly(
+    shade,
+    [x, base, far],
+    [end, base, far],
+    [end, base, near],
+    [x, base, near],
+  );
+  for (const edge of [near, far]) {
+    const outline = [
+      [x, base, edge],
+      [end, base, edge],
+    ];
+    for (let i = heights.length - 1; i >= 0; i--)
+      outline.push(
+        [x + (i + 1) * run, heights[i], edge],
+        [x + i * run, heights[i], edge],
+      );
+    // The bottom corner below the tallest tread sees the entire stepped side.
+    const anchor = heights[0] > heights.at(-1) ? 0 : 1;
+    const fan = outline.slice(anchor).concat(outline.slice(0, anchor));
+    if (edge === far) fan.splice(1, fan.length - 1, ...fan.slice(1).reverse());
+    for (let i = 2; i < fan.length; i++)
+      poly(stone, fan[0], fan[i - 1], fan[i]);
+  }
+}
+
 // The western retaining wall and the two mirrored flights, 63 plus 48 treads.
 block(81, -12, 107, 261, 12, 214, stone, shade, 0xb2a5a0);
 block(0, -14, 90, 600, 2, 570, 0x706373, 0x635c71, 0x807681);
 block(0, -12.01, -16, 65, 0.07, 27, basalt, shade, 0x979092);
 for (const s of [-1, 1]) {
-  for (let i = 0; i < 63; i++) {
-    const x = s * (5.6 + (i + 0.5) * 0.38),
-      y = -12 + (i + 1) * 0.112;
-    block(
-      x,
-      -12,
-      -12,
-      0.38,
-      y + 12,
-      6.7,
-      stone,
-      shade,
-      i % 5 === 0 ? ivory : stone,
-    );
-  }
+  const firstFlight = Array.from(
+    { length: 63 },
+    (_, i) => -12 + (i + 1) * 0.112,
+  );
+  const secondFlight = Array.from(
+    { length: 48 },
+    (_, i) => -4.944 + (i + 1) * 0.103,
+  );
+  stairFlight(
+    s === 1 ? 5.6 : -29.54,
+    -12,
+    6.7,
+    0.38,
+    -12,
+    s === 1 ? firstFlight : firstFlight.toReversed(),
+    (i) => ((s === 1 ? i : 62 - i) % 5 === 0 ? ivory : stone),
+  );
   block(s * 33.25, -12, -8.63, 7.32, 7.056, 13.44, stone, shade, stone);
-  for (let i = 0; i < 48; i++) {
-    const x = s * (29.54 - (i + 0.5) * 0.38),
-      y = -4.944 + (i + 1) * 0.103;
-    block(
-      x,
-      -12,
-      -2.02,
-      0.38,
-      y + 12,
-      6.69,
-      stone,
-      shade,
-      i % 5 === 0 ? ivory : stone,
-    );
-  }
+  stairFlight(
+    s === 1 ? 11.3 : -29.54,
+    -2.02,
+    6.69,
+    0.38,
+    -12,
+    s === 1 ? secondFlight.toReversed() : secondFlight,
+    (i) => ((s === 1 ? 47 - i : i) % 5 === 0 ? ivory : stone),
+  );
   block(s * 5.64, -12, -2.02, 11.38, 12.005, 6.8, stone, shade, stone);
 }
 for (let i = -8; i <= 20; i++) {
@@ -164,80 +235,83 @@ function frieze(x, y, z, w, base = indigo) {
 }
 
 function capital(x, y, z, size, lion = false) {
-  const coat = [basalt, shade, stone, ivory];
-  block(x, y - 0.24, z, 1.55 * size, 0.57, 2 * size, shade, basalt, stone);
-  for (const s of [-1, 1]) {
-    oval(
-      x,
-      y + 0.42 * size,
-      z + s * 0.52 * size,
-      0.62 * size,
-      0.43 * size,
-      0.71 * size,
-      coat,
-    );
-    oval(
-      x,
-      y + 0.64 * size,
-      z + s * 1.03 * size,
-      0.375 * size,
-      0.46 * size,
-      0.35 * size,
-      coat,
-    );
-    oval(
-      x,
-      y + 0.47 * size,
-      z + s * 1.28 * size,
-      0.235 * size,
-      0.16 * size,
-      0.19 * size,
-      coat,
-      8,
-      4,
-    );
-    if (lion)
-      oval(
-        x,
-        y + 0.62 * size,
-        z + s * 0.91 * size,
-        0.44 * size,
-        0.41 * size,
-        0.31 * size,
-        [basalt, shade, stone],
-      );
-    else
-      for (const k of [-1, 1]) {
-        oval(
-          x + k * 0.25 * size,
-          y + 0.99 * size,
-          z + s * 1.02 * size,
-          0.11 * size,
-          0.32 * size,
-          0.12 * size,
-          [basalt, ochre, ivory],
-          7,
-          4,
-        );
-      }
+  // The two animals share a saddle and necks in one stone carving.
+  const half = [
+    [0, 0.62, 0.45, 0],
+    [0.38, 0.62, 0.77, 0],
+    [0.76, 0.49, 0.87, 0.06],
+    [1.02, lion ? 0.43 : 0.37, 1.07, lion ? 0 : 0.3],
+    [1.2, 0.34, 0.99, 0.04],
+    [1.32, 0.25, 0.63, 0],
+    [1.47, 0.19, 0.56, 0],
+  ];
+  const base = 0.33;
+  const profile = [
+    ...half
+      .slice(1)
+      .toReversed()
+      .map(([depth, ...shape]) => [-depth, ...shape]),
+    ...half,
+  ];
+  const rings = profile.map(([depth, width, crest, horns]) => {
+    const shoulder = base + (crest - base) * 0.52;
+    return [
+      [-0.69 * width, base],
+      [0.69 * width, base],
+      [width, shoulder],
+      [0.63 * width, crest + horns],
+      [0, crest],
+      [-0.63 * width, crest + horns],
+      [-width, shoulder],
+    ].map(([dx, height]) => [
+      x + dx * size,
+      y + height * size,
+      z + depth * size,
+    ]);
+  });
+  const first = rings[0];
+  const last = rings.at(-1);
+  const colors = [basalt, shade, stone, ivory, ivory, stone, shade];
+  poly(shade, ...first);
+  poly(shade, ...last.toReversed());
+  for (let i = 1; i < rings.length; i++) {
+    const a = rings[i - 1];
+    const b = rings[i];
+    for (let j = 1; j < colors.length; j++) {
+      const k = (j + 1) % colors.length;
+      poly(colors[j], a[j], b[j], b[k], a[k]);
+    }
   }
+  // The saddle and its base are one solid. Match the long edges of the carving.
+  const bottom = (p) => [p[0], y - 0.24 * size, p[2]];
+  for (let i = 1; i < rings.length; i++) {
+    const [a, b] = rings[i - 1];
+    const [c, d] = rings[i];
+    poly(basalt, a, c, bottom(c), bottom(a));
+    poly(shade, b, bottom(b), bottom(d), d);
+    poly(basalt, bottom(a), bottom(c), bottom(d), bottom(b));
+  }
+  const [a, b] = first;
+  const [c, d] = last;
+  poly(shade, bottom(a), bottom(b), b, a);
+  poly(shade, bottom(d), bottom(c), c, d);
 }
 
 function column(x, z, y, h, lion = false, portico = false) {
-  if (!portico) {
-    block(x, y, z, 2.8, 0.32, 2.8, basalt, shade, stone);
-    block(x, y + 0.32, z, 2.48, 0.23, 2.48, stone, shade, stone);
-  }
   const r = h * 0.049;
+  const foot = portico
+    ? [[y + 0.015, r * 1.53]]
+    : [
+        [y, 1.4, true],
+        [y + 0.32, 1.4, true, basalt],
+        [y + 0.32, 1.24, true, stone],
+        [y + 0.55, 1.24, true, shade],
+        [y + 0.55, Math.min(r * 1.64, 1.23), false, stone],
+      ];
   turning(
     x,
     z,
-    [
-      [y + 0.015, r * 1.53],
-      [y + 0.72, r * 1.68],
-      [y + 1.48, r * 1.37],
-      [y + 1.72, r * 1.24],
-    ],
+    [...foot, [y + 0.72, r * 1.68], [y + 1.48, r * 1.37], [y + 1.72, r * 1.24]],
     20,
     [shade, stone, ivory, warm, shade],
   );
@@ -268,36 +342,178 @@ function column(x, z, y, h, lion = false, portico = false) {
   capital(x, y + h - 1.35, z, h / 19.5, lion);
 }
 
-// Guardian figures on the Gate's western jambs. Winged forms face east.
-function guardian(x, z, winged = false) {
-  const color = [basalt, shade, stone, warm];
-  block(x, 0.05, z, 3.55, 0.51, 5.7, shade, basalt);
-  oval(x, 3.32, z + 0.55, 1.45, 1.48, 2.41, color, 12, 7);
-  for (const dx of [-0.86, 0.86])
-    for (const dz of [-0.92, 1.58]) {
-      block(x + dx, 0.51, z + dz, 0.68, 2.7, 0.78, stone, shade);
-      block(x + dx, 0.49, z + dz - 0.12, 0.83, 0.22, 1.08, shade, basalt);
+// Carve the feet and horns out of the same surface as the body.
+function guardian(x, z, winged) {
+  const face = 0xb5a595;
+  const mane = 0x686875;
+  const body = [
+    [0.72, 1.03, 2.48, 4.61],
+    [1.3, 1.2, 2.48, 4.57],
+    [1.88, 1.12, 2.59, 4.28],
+    [2.33, 0.98, 2.42, 4.18],
+    [2.85, 0.84, 2.43, 4.06],
+    [3.11, 0.55, 2.71, 3.85],
+  ];
+  const head = winged
+    ? [
+        [-1.44, 0.65, 3.53, 5.86],
+        [-1.18, 0.74, 3.44, 5.98],
+        [-0.68, 0.73, 3.28, 5.74],
+        [-0.14, 0.82, 2.79, 4.96],
+      ]
+    : [
+        [-1.57, 0.39, 3.42, 3.98],
+        [-1.44, 0.5, 3.32, 4.16],
+        [-1.1, 0.5, 3.48, 4.6],
+        [-0.71, 0.63, 3.56, 5.07],
+        [-0.32, 0.69, 3.27, 5.11],
+        [0.08, 0.83, 2.74, 4.88],
+      ];
+  const rings = [...head, ...body].map(([depth, width, low, top]) => {
+    const height = top - low;
+    const wing = winged && depth >= 0.72;
+    const shoulder = low + height * 0.69 + (wing ? 0.35 : 0);
+    return [
+      [0, low],
+      [width * 0.71, low],
+      [width, low + height * 0.38],
+      [width * (wing ? 1.12 : 0.82), shoulder],
+      [width * 0.52, top],
+      [-width * 0.52, top],
+      [-width * (wing ? 1.12 : 0.82), shoulder],
+      [-width, low + height * 0.38],
+      [-width * 0.71, low],
+    ].map(([u, y]) => [u, y, depth]);
+  });
+
+  function extrude(from, to, color) {
+    for (let i = 0; i < from.length; i++) {
+      const j = (i + 1) % from.length;
+      poly(color, from[i], from[j], to[j], to[i]);
     }
-  oval(x, 4.45, z - 1.27, 0.92, 1.06, 0.8, color, 12, 7);
-  oval(x, 4.1, z - 1.91, 0.64, 0.43, 0.48, color, 12, 6);
-  oval(x, 5.39, z - 1.27, 0.7, 0.42, 0.63, [shade, ochre, ivory], 10, 5);
-  for (const s of [-1, 1]) {
-    oval(x + s * 0.55, 5.4, z - 1.14, 0.17, 0.66, 0.21, color, 8, 5);
-    oval(x + s * 0.48, 4.71, z - 1.92, 0.17, 0.105, 0.1, [basalt, ivory], 8, 4);
-    if (winged)
-      for (let j = 0; j < 8; j++)
-        oval(
-          x + s * (1.17 + j * 0.033),
-          3.75 + j * 0.23,
-          z + 0.46 + j * 0.18,
-          0.2,
-          0.32,
-          1.32 - j * 0.065,
-          color,
-          8,
-          4,
-        );
   }
+
+  function leg(heel, hind) {
+    // Each quarter of the belly narrows down to a hoof.
+    const middleZ = heel.reduce((sum, p) => sum + p[2], 0) / heel.length;
+    const sign = Math.sign(heel.find((p) => p[0] !== 0)[0]);
+    const centerX = sign * (hind ? 0.59 : 0.67);
+    const ankle = heel.map(([u, , d]) => [
+      centerX + (u === 0 ? -sign : sign) * 0.19,
+      0.51,
+      middleZ + Math.sign(d - middleZ) * 0.23 + (hind ? -0.12 : -0.25),
+    ]);
+    const soles = ankle.map(([u, , d]) => [
+      centerX + (u - centerX) * 1.24,
+      0.002,
+      d + (d < middleZ - (hind ? 0.12 : 0.25) ? -0.13 : 0.03),
+    ]);
+    extrude(heel, ankle, shade);
+    extrude(ankle, soles, mane);
+    poly(basalt, ...soles);
+  }
+
+  function horn(root, sign) {
+    const neck = root.map(([u, y, d]) => [
+      sign * 0.86 + (u - sign * 0.47) * 0.4,
+      5.32 + (y - 4.8) * 0.4,
+      -0.58 + (d + 0.5) * 0.4,
+    ]);
+    const tip = [sign * 1.1, 5.73, -0.83];
+    extrude(root, neck, warm);
+    for (let i = 0; i < neck.length; i++)
+      poly(ivory, neck[i], neck[(i + 1) % neck.length], tip);
+  }
+
+  function carving(base, detail, a, b, c, width, height) {
+    // Inlay a colored triangle in the surface without adding another layer.
+    const point = (u, v) =>
+      a.map((n, k) => n + u * (b[k] - n) + v * (c[k] - n));
+    const p = point(0.17, 0.25);
+    const q = point(0.17 + width, 0.25);
+    const r = point(0.17, 0.25 + height);
+    poly(base, a, b, q, p);
+    poly(base, b, c, r, q);
+    poly(base, c, a, p, r);
+    poly(detail, p, q, r);
+  }
+
+  local(x, z, winged ? Math.PI : 0, () => {
+    const first = rings[0];
+    if (winged) {
+      // Brow, nose and beard shape the front of the human face.
+      let center = first[0];
+      const rows = [
+        [8, 1, 0, mane],
+        [7, 2, -0.1, mane],
+        [6, 3, -0.26, face],
+        [5, 4, -0.045, ochre],
+      ];
+      let left = center;
+      let right = center;
+      for (const [l, r, depth, color] of rows) {
+        const next = [0, first[l][1], first[l][2] + depth];
+        if (l === 6) {
+          poly(color, left, center, next);
+          carving(color, basalt, left, next, first[l], 0.26, 0.16);
+          carving(color, basalt, center, right, first[r], 0.26, 0.16);
+          poly(color, center, first[r], next);
+        } else {
+          poly(color, left, center, next, first[l]);
+          poly(color, center, right, first[r], next);
+        }
+        left = first[l];
+        right = first[r];
+        center = next;
+      }
+      poly(ochre, left, center, right);
+    } else {
+      const center = [0, (first[0][1] + first[4][1]) / 2, first[0][2] - 0.06];
+      for (let j = 0; j < first.length; j++) {
+        const color =
+          j === 1 || j === 7 ? basalt : j >= 3 && j <= 5 ? face : shade;
+        poly(color, center, first[j], first[(j + 1) % first.length]);
+      }
+    }
+
+    for (let i = 1; i < rings.length; i++) {
+      const a = rings[i - 1];
+      const b = rings[i];
+      for (let j = 0; j < a.length; j++) {
+        const k = (j + 1) % a.length;
+        const panel = [a[j], b[j], b[k], a[k]];
+        if (
+          (j === 0 || j === 8) &&
+          (i === head.length + 1 || i === head.length + 4)
+        ) {
+          leg(panel, i > head.length + 1);
+        } else if (!winged && i === 4 && (j === 3 || j === 5)) {
+          horn(panel, j === 3 ? 1 : -1);
+        } else {
+          const feathers = winged && i >= head.length && (j === 2 || j === 6);
+          const brow = !winged && i === 3 && (j === 2 || j === 6);
+          const color = feathers
+            ? [ochre, warm, shade, stone, warm, shade][i - head.length]
+            : brow
+              ? mane
+              : j >= 3 && j <= 5
+                ? face
+                : shade;
+          if (feathers || brow) {
+            const [p, q, r, t] = panel;
+            carving(color, feathers ? ivory : basalt, p, q, r, 0.51, 0.19);
+            poly(color, p, r, t);
+          } else {
+            poly(color, ...panel);
+          }
+        }
+      }
+    }
+    const last = rings.at(-1);
+    const rump = [0, (last[0][1] + last[4][1]) / 2, last[0][2]];
+    for (let j = 0; j < last.length; j++)
+      poly(shade, rump, last[(j + 1) % last.length], last[j]);
+  });
 }
 
 const gateZ = 18.6,
@@ -390,7 +606,8 @@ for (const z of [gateZ - gateSize / 2, gateZ + gateSize / 2]) {
   frieze(0, 13.08, z - 1, 23.9);
   for (const x of [-4.67, 4.67]) {
     block(x, 0.1, z - 1.17, 0.78, 10.72, 0.66, ivory, shade);
-    guardian(x + (x < 0 ? -1 : 1) * 1.1, z - 1.88, z > gateZ);
+    const eastern = z > gateZ;
+    guardian(x + Math.sign(x) * 1.22, z + (eastern ? 4.13 : -4.13), eastern);
   }
 }
 for (const delta of [-7.32, 7.32])
@@ -457,41 +674,46 @@ function hallWall(z, width, openings) {
   pier(start, edge);
 }
 
-function relief(x, y, z, direction, color) {
-  local(x, z, direction, () => {
-    const figure = [shade, color, stone, ivory];
-    oval(0, y + 1.3, 0, 0.24, 0.34, 0.11, figure, 8, 5);
-    oval(0.11, y + 1.74, -0.017, 0.138, 0.2, 0.098, figure, 8, 5);
-    oval(0.07, y + 1.86, 0.008, 0.14, 0.12, 0.1, [basalt, bronze, stone], 8, 4);
-    oval(
-      0.18,
-      y + 1.68,
-      -0.051,
-      0.12,
-      0.09,
-      0.08,
-      [shade, bronze, stone],
-      8,
-      4,
-    );
-    block(-0.045, y + 0.35, 0.02, 0.38, 0.84, 0.11, color, shade, stone);
-    for (const dx of [-0.12, 0.095]) {
-      block(dx, y + 0.16, -0.014, 0.11, 0.36, 0.095, color, shade);
-      block(dx + 0.064, y + 0.1, -0.047, 0.18, 0.119, 0.13, shade, basalt);
-    }
-    oval(0.235, y + 1.24, -0.053, 0.19, 0.085, 0.07, figure, 8, 4);
-    oval(
-      0.397,
-      y + 1.42,
-      -0.048,
-      0.094,
-      0.17,
-      0.084,
-      [bronze, ochre, ivory],
-      7,
-      4,
-    );
+// A bas-relief is one shallow carving with a flat back against the parapet.
+function relief(x, y, z, color) {
+  const profile = [
+    [0.09, -0.19, 0.24, 0.08, basalt],
+    [0.23, -0.17, 0.16, 0.09, shade],
+    [0.35, -0.14, 0.12, 0.075, color],
+    [0.53, -0.22, 0.17, 0.092, color],
+    [1.08, -0.19, 0.19, 0.11, color],
+    [1.2, -0.22, 0.4, 0.13, color],
+    [1.32, -0.21, 0.5, 0.165, stone],
+    [1.48, -0.14, 0.47, 0.125, color],
+    [1.55, -0.02, 0.19, 0.115, shade],
+    [1.66, -0.025, 0.29, 0.14, shade],
+    [1.78, -0.025, 0.25, 0.14, stone],
+    [1.88, -0.06, 0.22, 0.121, bronze],
+    [1.97, 0.015, 0.17, 0.075, basalt],
+  ];
+  const rings = profile.map(([height, left, right, depth]) => {
+    const bevel = (right - left) * 0.21;
+    return [
+      [left, -depth * 0.52],
+      [left + bevel, -depth],
+      [right - bevel, -depth * 0.82],
+      [right, -depth * 0.45],
+      [right, 0],
+      [left, 0],
+    ].map(([dx, dz]) => [x + dx, y + height, z + dz]);
   });
+  poly(shade, ...rings[0].toReversed());
+  poly(stone, ...rings.at(-1));
+  for (let i = 1; i < rings.length; i++) {
+    const a = rings[i - 1];
+    const b = rings[i];
+    const color = profile[i][4];
+    const colors = [shade, color, stone, shade, shade, shade];
+    for (let j = 0; j < a.length; j++) {
+      const k = (j + 1) % a.length;
+      poly(colors[j], a[j], a[k], b[k], b[j]);
+    }
+  }
 }
 
 function brazier(x, y, z) {
@@ -585,22 +807,15 @@ local(hallX, hallZ, -Math.PI / 2, () => {
     block(x, 20.17, 0, 0.33, 0.33, 59.1, cedar, cedar);
   for (const s of [-1, 1])
     local(0, 0, s === 1 ? 0 : -Math.PI / 2, () => {
-      for (let i = 0; i < 11; i++) {
-        const x = s * (8.6 + (i + 0.5) * 2.98);
-        const height = (s === 1 ? i + 1 : 11 - i) * 0.098;
-        const base = 0.014 + i * 0.0003;
-        block(
-          x,
-          base,
-          -47.8,
-          2.99,
-          height + 0.016 - base,
-          3.58,
-          stone,
-          shade,
-          ivory,
-        );
-      }
+      stairFlight(
+        s === 1 ? 8.595 : -41.385,
+        -47.8,
+        3.58,
+        2.98,
+        0.014,
+        Array.from({ length: 11 }, (_, i) => (i + 1) * 0.098 + 0.016),
+        () => ivory,
+      );
       block(0, 0.014, -46.94, 16, 1.066, 2.12, stone, basalt);
       // The procession is carved into the outboard parapets.
       for (const side of [-1, 1]) {
@@ -621,7 +836,6 @@ local(hallX, hallZ, -Math.PI / 2, () => {
             side * (9.1 + i * 2.4),
             0.14,
             -49.93,
-            side === 1 ? 0.04 : -0.04,
             [stone, 0xc7ae96, 0x95a8a1, 0xb78b84][i % 4],
           );
       }

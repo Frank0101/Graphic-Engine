@@ -60,7 +60,7 @@ export const worlds = [
     id: "aryan",
     name: "Aryan",
     subtitle: "Persepoli all’ora blu",
-    file: "ARYAN.TXT?v=1",
+    file: "ARYAN.TXT?v=2",
     spawn: { x: -3.2, y: -2.65, z: -5, yaw: 0.19, pitch: 0.31 },
   },
 ];
