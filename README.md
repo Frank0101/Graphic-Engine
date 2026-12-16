@@ -31,6 +31,12 @@ Per aggiungere un mondo, salva il TXT in [docs/models](docs/models/) e aggiungi 
 
 Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia coincidono triangolo per triangolo con i modelli di partenza (`node tools/compare.js`). Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
+### Brumalia
+
+[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/models/BRUMALIA.TXT) · 41.610 vertici e 64.991 triangoli. Il BSP conta 237.119 frammenti.
+
+Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e montagne lontane. Oltre la porta con la ghirlanda, un viale di casette di legno con le botteghe illuminate e le luci sotto la gronda porta alla piazza, con la pista di pattinaggio e il grande albero addobbato, da cui partono i fili di luci verso i lampioni. Gli gnomi accolgono i visitatori alla porta, passeggiano tra le casette, pattinano sul ghiaccio e fanno la guardia ai regali sotto l’albero. Per rigenerare il mondo esegui `node tools/worlds/brumalia.js`.
+
 ### Albaris
 
 [La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/models/ALBARIS.TXT) · 413.387 vertici e 496.285 triangoli. Il BSP conta 1.083.249 frammenti.

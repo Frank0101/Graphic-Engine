@@ -49,6 +49,13 @@ export const worlds = [
     file: "ALBARIS.TXT?v=3",
     spawn: { x: 0, y: -1.68, z: -6, yaw: 0, pitch: 0.19 },
   },
+  {
+    id: "brumalia",
+    name: "Brumalia",
+    subtitle: "Il mercatino degli gnomi",
+    file: "BRUMALIA.TXT?v=1",
+    spawn: { x: 0, y: 4.3, z: -66, yaw: 0, pitch: 0.1 },
+  },
 ];
 
 // Links published before a world was renamed keep working.
