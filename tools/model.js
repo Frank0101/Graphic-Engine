@@ -7,7 +7,8 @@ import { solids } from "./solids.js";
 export const tau = 2 * Math.PI;
 
 // decimals: precision of the written coordinates.
-export function createModel({ decimals = 4 } = {}) {
+// shadePolygon: optional color adjustment using world coordinates before triangulation.
+export function createModel({ decimals = 4, shadePolygon } = {}) {
   const vertices = [],
     faces = [],
     ids = new Map(),
@@ -30,7 +31,7 @@ export function createModel({ decimals = 4 } = {}) {
 
   // Coincident vertices are shared, so neighbouring faces meet exactly.
   function vertex(p) {
-    const q = [...transform(p)];
+    const q = [...p];
     if (!q.every(Number.isFinite)) throw Error("Vertice non valido: " + q);
     q[1] *= -1;
     const key = q.map((n) => +n.toFixed(decimals) || 0).join(",");
@@ -44,7 +45,9 @@ export function createModel({ decimals = 4 } = {}) {
   // Convex polygon, fanned from its first point. The order decides the face.
   // A triangle whose corners meet in one vertex is left out.
   function poly(color, ...points) {
-    const indices = points.map(vertex),
+    const worldPoints = points.map(transform);
+    if (shadePolygon) color = shadePolygon(color, worldPoints);
+    const indices = worldPoints.map(vertex),
       first = faces.length;
     for (let i = 2; i < indices.length; i++) {
       const t = [indices[0], indices[i - 1], indices[i]];

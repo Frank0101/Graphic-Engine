@@ -1,6 +1,8 @@
 import { createModel, tau } from "../model.js";
 
-const { background, box, disk, local, paving, poly, save } = createModel();
+const { background, box, disk, local, paving, poly, save } = createModel({
+  shadePolygon: (color, points) => shadeStone(color, points, carvedNormal),
+});
 const stone = 0xbeb1a5;
 const warm = 0xd8b791;
 const shade = 0x807b8d;
@@ -13,6 +15,101 @@ const red = 0x964c58;
 const bronze = 0x826351;
 const cedar = 0x685054;
 const ivory = 0xe0caae;
+
+let carvedNormal;
+const moon = [-76, 74, 166];
+const hallX = 35.6,
+  hallZ = 27.5;
+const fires = [-1, 1].flatMap((side) =>
+  [-11.72, 8.36].map((z) => [(side * (3.75 + 10.4)) / 2, z]),
+);
+const columnX = [-10.4, -3.75, 3.75, 10.4];
+const columnZ = [-9.45, -2.15, 5.35, 11.38];
+let lighting = false;
+
+function normal(a, b, c) {
+  const u = b.map((v, i) => v - a[i]),
+    v = c.map((n, i) => n - a[i]);
+  const n = [
+    v[1] * u[2] - v[2] * u[1],
+    v[2] * u[0] - v[0] * u[2],
+    v[0] * u[1] - v[1] * u[0],
+  ];
+  const length = Math.hypot(...n) || 1;
+  return n.map((value) => value / length);
+}
+
+// Keep the original paving palette.
+function floorLayer(draw) {
+  const previous = lighting;
+  lighting = false;
+  try {
+    background(draw);
+  } finally {
+    lighting = previous;
+  }
+}
+
+function shadeStone(color, points, customNormal) {
+  if (!lighting) return color;
+  const [x, y, z] = [0, 1, 2].map(
+    (i) => points.reduce((sum, p) => sum + p[i], 0) / points.length,
+  );
+  const [nx, ny, nz] =
+    customNormal ?? normal(points[0], points[1], points.at(-1));
+  const u = x - hallX,
+    v = z - hallZ;
+  const inside = Math.abs(u) < 14 && v > -14.03 && v < 14.03 && y < 14.78;
+  const dx = moon[0] - x,
+    dy = moon[1] - y,
+    dz = moon[2] - z;
+  const facing = (nx * dx + ny * dy + nz * dz) / (Math.hypot(dx, dy, dz) || 1);
+
+  // Blend indoor and outdoor light across both halves of the jamb.
+  const shelter =
+    y < 14.43 && Math.abs(x) < 12.37
+      ? Math.max(
+          0,
+          Math.min(1, (z - gateFront + 0.25) / 3, (gateRear - z + 0.25) / 3),
+        )
+      : 0;
+  const occlusion = inside ? 1 : shelter;
+  const direct = (1 - occlusion) * Math.max(0, facing);
+  const ambient =
+    0.86 +
+    (customNormal ? 0.245 : 0.105) * ny -
+    0.115 * occlusion +
+    (customNormal ? 0.09 * facing : 0);
+  let fire = 0;
+  if (inside) {
+    for (const [fx, fz] of fires) {
+      const a = fx - u,
+        b = 1.79 - y,
+        c = fz - v;
+      const distance = Math.hypot(a, b, c);
+      if (distance > 8) continue;
+      if (distance < 0.66 && y > 1.31) return color;
+      const incidence = Math.max(
+        0,
+        (a * nx + b * ny + c * nz) / (distance || 1),
+      );
+      fire += (0.21 + 0.79 * incidence) * (1 - distance / 8) ** 2;
+    }
+  }
+  const channel = (value, sky, beam, heat) =>
+    Math.min(
+      255,
+      Math.max(
+        0,
+        Math.round(value * (ambient + sky + direct * beam) + fire * heat),
+      ),
+    );
+  return (
+    (channel(color >> 16, -0.045, 0.36, 186) << 16) |
+    (channel((color >> 8) & 255, -0.015, 0.35, 98) << 8) |
+    channel(color & 255, 0.075, 0.34, 29)
+  );
+}
 
 function block(x, y, z, w, h, d, front = stone, side = shade, top = warm) {
   box(x, y, z, w, h, d, front, side, top);
@@ -307,15 +404,30 @@ function column(x, z, y, h, lion = false, portico = false) {
   capital(x, y + h - 1.35, z, h / 19.5, lion);
 }
 
-// The front and the reveal are carved faces of one continuous stone jamb.
+// Each jamb is a plain box. A separate open carving wraps its inner corner.
 function guardianJamb(edge, front, side, inward, human) {
   const width = 8.05;
   const depth = 4.8;
   const height = 14.42;
   const stoneBase = 0xbeb0a2;
+  block(
+    edge + (side * width) / 2,
+    0,
+    front + (inward * depth) / 2,
+    width,
+    height,
+    depth,
+    stoneBase,
+    stoneBase,
+    stoneBase,
+  );
+  guardianRelief(edge, front, side, inward, human, depth, stoneBase);
+}
+
+function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
   const center = 0.6;
   const halfSteps = 18;
-  const frontEnd = 2 * halfSteps + 1;
+  const frontEnd = 2 * halfSteps;
   const revealSteps = 40;
   const alongReveal = Array.from(
     { length: revealSteps + 1 },
@@ -327,8 +439,6 @@ function guardianJamb(edge, front, side, inward, human) {
     ...Array.from({ length: 31 }, (_, i) => (i + 1) * 0.13),
     ...Array.from({ length: 59 }, (_, i) => 4.16 + i * 0.065),
     8.12,
-    10.88,
-    height,
   ];
 
   // A rounded cross-section with a short bevel keeps the relief legible in profile.
@@ -337,21 +447,33 @@ function guardianJamb(edge, front, side, inward, human) {
     return d * (1.8 - 0.8 * d);
   }
 
+  // Slim the forelegs below the knee, blending back into the original shoulders.
+  function forelegWeight(y) {
+    const t = Math.max(0, Math.min(1, (y - 1.52) / 1.08));
+    return 1 - t * t * (3 - 2 * t);
+  }
+
+  // Widen continuously from the fetlock to the shoulder.
+  function taper(y) {
+    return Math.max(0, Math.min(1, (y - 0.63) / 1.97));
+  }
+
   function frontal(x, y) {
     if (x >= center + 1.2 || y === 0) return 0;
     const u = Math.abs(x - center);
     const shape = (cx, cy, w, h) => dome((u - cx) / w, (y - cy) / h);
     const ankle = Math.max(0, 1 - Math.abs(y - 0.54) / 0.23);
     const knee = Math.max(0, 1 - Math.abs(y - 1.58) / 0.26);
-    const muscle = Math.max(0, Math.min(1, (y - 1.67) / 0.93));
-    const radius = 0.259 + 0.048 * knee + 0.115 * muscle + 0.032 * ankle;
+    const muscle = taper(y);
+    const radius =
+      0.189 + 0.025 * knee + 0.185 * muscle ** 1.45 + 0.024 * ankle;
     const leg = dome((u - 0.48) / radius, Math.max(0, y - 2.4) / 0.69);
-    const hoof = dome((u - 0.48) / 0.365, Math.max(0, y - 0.23) / 0.29);
+    const hoof = dome((u - 0.48) / 0.285, Math.max(0, y - 0.23) / 0.29);
     const shoulder = shape(0.53, 3.04, 0.54, 1.39);
     const chest = shape(0, 3.71, 1.12, 1.51);
     const body = Math.max(
-      (0.56 + 0.07 * knee + 0.13 * muscle + 0.04 * ankle) * leg,
-      (0.78 - 0.29 * y) * hoof - 0.12 * shape(0.48, 0.12, 0.066, 0.25),
+      (0.308 + 0.04 * knee + 0.382 * muscle ** 1.55 + 0.045 * ankle) * leg,
+      (0.545 - 0.21 * y) * hoof - 0.12 * shape(0.48, 0.12, 0.066, 0.25),
       0.78 * shoulder,
       0.93 * chest,
       0.73 * shape(0, 4.95, 0.96, 1.37),
@@ -433,10 +555,94 @@ function guardianJamb(edge, front, side, inward, human) {
   }
 
   const world = ([x, y, z]) => [edge + side * x, y, front + inward * z];
-  const emit = (color, ...points) => {
+
+  // Locate the contour on each crossed edge from the raised end. Both
+  // incident triangles then compute the same point, regardless of winding.
+  function contour(raised, flat, face, lower, upper) {
+    const axis = face ? 2 : 0;
+    // Keep the shared edge of the first sample next to the corner intact.
+    // Its other triangle wraps around the jamb and is split at the arris.
+    if (face && raised[0] < (center - Math.min(lower[0], upper[0])) / halfSteps)
+      return flat;
+    if (flat[1] === 0 || (flat[0] === 0 && flat[2] === 0)) return flat;
+    const point = (t) => raised.map((v, i) => v + t * (flat[i] - v));
+    let lo = 0,
+      hi = 1;
+    for (let n = 0; n < 18; n++) {
+      const mid = (lo + hi) / 2;
+      const [x, y, z] = point(mid);
+      const progress = (y - lower[1]) / (upper[1] - lower[1]);
+      const rim = lower[0] + progress * (upper[0] - lower[0]);
+      const height = face ? frontal(x, y) : sideDepth(rim, y, z);
+      if (height > 0) lo = mid;
+      else hi = mid;
+    }
+    const cut = point(hi);
+    cut[axis] = 0;
+    return cut;
+  }
+
+  function sideDepth(rim, y, z) {
+    const reach = 0.3 + 0.54 * taper(y) ** 2;
+    const blend = Math.min(1, z / reach);
+    return -rim * (1 - blend) + 0.48 * profile(z, y) * blend;
+  }
+
+  // Discard flat triangles individually, including the flat half of a quad.
+  // Keep the winding and diagonal of the original carving on both jambs.
+  function emit(color, face, lower, upper, ...points) {
     if (side * inward < 0) points.reverse();
-    poly(color, ...points.map(world));
-  };
+    for (let i = 2; i < points.length; i++) {
+      const triangle = [points[0], points[i - 1], points[i]];
+      const axis = face ? 2 : 0;
+      if (!face || triangle.every(([x]) => x >= 0)) {
+        const visible = triangle.filter((p) => p[axis] < 0);
+        if (!visible.length) continue;
+        if (visible.length < 3) {
+          const outline = [];
+          for (let j = 0; j < 3; j++) {
+            const a = triangle[j],
+              b = triangle[(j + 1) % 3];
+            const raisedA = a[axis] < 0,
+              raisedB = b[axis] < 0;
+            if (raisedA) outline.push(a);
+            if (raisedA !== raisedB)
+              outline.push(
+                raisedA
+                  ? contour(a, b, face, lower, upper)
+                  : contour(b, a, face, lower, upper),
+              );
+          }
+          poly(color, ...outline.map(world));
+          continue;
+        }
+      }
+
+      // Split both incident triangles at the arris. Only the portion outside
+      // the front wall is visible when a flat facet wraps around the corner.
+      const flat = triangle.every(([, , z]) => z === 0);
+      if (flat && triangle.every(([x]) => x >= 0)) continue;
+      const rim = [];
+      for (let j = 0; j < 3; j++) {
+        const a = triangle[j],
+          b = triangle[(j + 1) % 3];
+        if (!flat || a[0] <= 0) rim.push(a);
+        if (a[2] === 0 && b[2] === 0 && a[0] * b[0] < 0) {
+          const cut = [0, a[1] + ((b[1] - a[1]) * a[0]) / (a[0] - b[0]), 0];
+          if (!flat) {
+            const c = triangle[(j + 2) % 3];
+            poly(color, world(c), world(a), world(cut));
+            poly(color, world(c), world(cut), world(b));
+            rim.length = 0;
+            break;
+          }
+          rim.push(cut);
+        }
+      }
+      if (rim.length >= 3) poly(color, ...rim.map(world));
+    }
+  }
+
   const rings = levels.map((y) => {
     // Follow the outside silhouette of the carving, leaving bare stone at x = 0.
     let rim = 0;
@@ -457,16 +663,12 @@ function guardianJamb(edge, front, side, inward, human) {
         -frontal(center + offset, y) * 1.2,
       ]);
     }
-    face.push([width, y, 0]);
+
     const reveal = alongReveal
       .slice(1)
       .reverse()
-      .map((z) => {
-        const blend = Math.min(1, z / 0.84);
-        const x = rim * (1 - blend) - 0.48 * profile(z, y) * blend;
-        return [x, y, z];
-      });
-    return [...face, [width, y, depth], ...reveal];
+      .map((z) => [-sideDepth(rim, y, z), y, z]);
+    return [...face, ...reveal];
   });
 
   for (let i = 1; i < rings.length; i++) {
@@ -475,42 +677,48 @@ function guardianJamb(edge, front, side, inward, human) {
     for (let j = 0; j < a.length; j++) {
       const k = (j + 1) % a.length;
       const face = j < frontEnd;
-      const reveal = j > frontEnd + 1;
-      let tint = face ? stoneBase : 0xa69690;
-      if (face || reveal) {
-        const axis = face ? 2 : 0;
-        const low = (a[j][axis] + a[k][axis]) / 2;
-        const high = (b[j][axis] + b[k][axis]) / 2;
-        const rise = (high - low) / (b[j][1] - a[j][1]);
-        const span = face ? 0 : 2;
-        const slope = (a[k][axis] - a[j][axis]) / (a[k][span] - a[j][span]);
-        const light = (rise * 0.62 + slope * 0.25) / Math.hypot(1, rise, slope);
-        tint = mixColor(tint, light < 0 ? 0x786561 : 0xefd9b6, Math.abs(light));
-        if (face) {
-          const u = Math.abs((a[j][0] + a[k][0]) / 2 - center);
-          const y = (a[j][1] + b[j][1]) / 2;
-          const eye = human
-            ? dome((u - 0.35) / 0.22, (y - 6.075) / 0.083)
-            : dome((u - 0.47) / 0.14, (y - 5.61) / 0.105);
-          const groove = human
-            ? dome(u / 0.32, (y - 5.39) / 0.062)
-            : dome((u - 0.32) / 0.12, (y - 4.88) / 0.094);
-          tint = mixColor(tint, 0x59483e, Math.max(eye, groove) * 0.86);
-        }
+      if (j === frontEnd) continue;
+      let tint = stoneBase;
+
+      // Average across the shared contour only where the relief projects.
+      const at = (index) =>
+        normal(
+          world(a[index]),
+          world(a[(index + 1) % a.length]),
+          world(b[index]),
+        ).map((n) => n * side * inward);
+      const n = at(j);
+      const distance = Math.min(j, a.length - 1 - j);
+      const leg = forelegWeight((a[j][1] + b[j][1]) / 2);
+      const relief = Math.max(-a[0][0], -b[0][0], -a[1][2], -b[1][2]);
+      if (distance < 5 && relief > 0.001) {
+        const opposite = at(a.length - 1 - j);
+        const weight = 0.5 * (1 - distance / 5) ** (2 - leg);
+        carvedNormal = n.map(
+          (value, i) => value * (1 - weight) + opposite[i] * weight,
+        );
+      } else carvedNormal = n;
+
+      // Soften the directional highlight around the ankle and knee.
+      if (leg && (face || distance < 7)) {
+        carvedNormal = carvedNormal.map((value) => value * (1 - 0.36 * leg));
+      }
+      if (face) {
+        const u = Math.abs((a[j][0] + a[k][0]) / 2 - center);
+        const y = (a[j][1] + b[j][1]) / 2;
+        const eye = human
+          ? dome((u - 0.35) / 0.22, (y - 6.075) / 0.083)
+          : dome((u - 0.47) / 0.14, (y - 5.61) / 0.105);
+        const groove = human
+          ? dome(u / 0.32, (y - 5.39) / 0.062)
+          : dome((u - 0.32) / 0.12, (y - 4.88) / 0.094);
+        tint = mixColor(tint, 0x59483e, Math.max(eye, groove) * 0.86);
       }
       if (j >= halfSteps && j < 2 * halfSteps)
-        emit(tint, a[k], b[k], b[j], a[j]);
-      else emit(tint, a[j], a[k], b[k], b[j]);
+        emit(tint, face, a[0], b[0], a[k], b[k], b[j], a[j]);
+      else emit(tint, face, a[0], b[0], a[j], a[k], b[k], b[j]);
+      carvedNormal = undefined;
     }
-  }
-  for (const [ring, reverse] of [
-    [rings[0], true],
-    [rings.at(-1), false],
-  ]) {
-    const rim = reverse ? ring.toReversed() : ring;
-    const center = [width / 2, rim[0][1], depth / 2];
-    for (let j = 0; j < rim.length; j++)
-      emit(stoneBase, center, rim[j], rim[(j + 1) % rim.length]);
   }
 }
 
@@ -761,7 +969,7 @@ function lotusPanel(x, y, z, size) {
 }
 
 function tiledFloor(left, right, front, back, y, size, colors) {
-  background(() => {
+  floorLayer(() => {
     const columns = Math.ceil((right - left) / size);
     const rows = Math.ceil((back - front) / size);
     const w = (right - left) / columns;
@@ -987,7 +1195,8 @@ function sculptLamassu() {
 
   // These side profiles follow the reference at its original 664 × 558 pixels.
   const torso = [
-    [123, 410],
+    [128, 406],
+    [131, 393],
     [143, 377],
     [172, 354],
     [208, 344],
@@ -1017,7 +1226,9 @@ function sculptLamassu() {
     [280, 509],
     [218, 503],
     [174, 486],
-    [141, 458],
+    [149, 458],
+    [137, 442],
+    [130, 425],
   ];
   const face = [
     [508, 26],
@@ -1093,9 +1304,9 @@ function sculptLamassu() {
   ];
   const rearLeg = [
     [137, 379],
-    [160, 358],
-    [198, 354],
-    [237, 355],
+    [160, 352],
+    [198, 342],
+    [237, 350],
     [263, 379],
     [289, 411],
     [286, 438],
@@ -1114,7 +1325,8 @@ function sculptLamassu() {
     [151, 514],
     [156, 491],
     [146, 473],
-    [127, 449],
+    [135, 449],
+    [129, 435],
     [126, 420],
   ];
   const wing = [
@@ -1518,11 +1730,15 @@ function sculptLamassu() {
       0.3 - 0.19 * foot,
     );
     const thigh = Math.max(0, Math.min(1, (y - heightAt(485)) / 1.25));
+
+    // Shape both thighs along one arch centered on the spine, fading above the hocks.
+    const haunch = Math.max(0, Math.min(1, (y - heightAt(471)) / 1.15));
     const hindleg = rearField(
       Math.abs(lateral - 1.11),
-      y,
+      y + 0.17 * haunch * lateral ** 2,
       z + (x > 0 ? 0 : 0.16),
       0.58 + 0.17 * thigh,
+      0.42 + 0.33 * haunch,
     );
     figure = join(figure, foreleg, 0.32 + 0.16 * shoulder);
     figure = join(figure, hindleg, 0.38 + 0.09 * thigh);
@@ -1630,7 +1846,7 @@ function sculptLamassu() {
     const dy = sculpt(x, y + step, z) - sculpt(x, y - step, z);
     const dz = sculpt(x, y, z + step) - sculpt(x, y, z - step);
     const sideShade =
-      (0.26 * dx + 0.42 * dy - 0.3 * dz) / (Math.hypot(dx, dy, dz) || 1);
+      (-0.22 * dx + 0.51 * dy + 0.13 * dz) / (Math.hypot(dx, dy, dz) || 1);
     const crown = px > 495 && py < 126;
     const feather =
       py > 39 &&
@@ -1968,7 +2184,7 @@ function gate() {
 
 // The portico opens directly onto the Gate's crosswalk.
 function audienceHall() {
-  local(35.6, 27.5, 0, () => {
+  local(hallX, hallZ, 0, () => {
     const roof = 14.76;
     const wallX = 14.52;
     const wallZ = 14.6;
@@ -2103,10 +2319,9 @@ function audienceHall() {
       frieze(0, 12.68, -0.177, 27.9);
     });
 
-    for (const x of [-10.4, -3.75, 3.75, 10.4]) {
+    for (const x of columnX) {
       column(x, -18.15, 0.017, roof - 0.77, false, true);
-      for (const z of [-9.45, -2.15, 5.35, 11.38])
-        column(x, z, 0.017, roof - 0.77);
+      for (const z of columnZ) column(x, z, 0.017, roof - 0.77);
     }
 
     block(0, ceiling, -2.12, 31.77, 0.51, 35.45, cedar, cedar);
@@ -2165,12 +2380,7 @@ function audienceHall() {
         }
     });
 
-    // Center each pool between the square column bases and clear the walls.
-    for (const side of [-1, 1]) {
-      const x = (side * (3.75 + 10.4)) / 2;
-      brazier(x, 0.019, -11.72, 2);
-      brazier(x, 0.019, 8.36, 2.32);
-    }
+    for (const [x, z] of fires) brazier(x, 0.019, z, z < 0 ? 2 : 2.32);
   });
 }
 
@@ -2352,14 +2562,18 @@ function plain() {
   block(-13.5, field + 2.09, -57.2, 2.94, 0.19, 1.18, cedar, shade, warm);
 }
 
+const guardianAxes = [27, 44.2];
+const plinths = [
+  [-22.1, gateFront + plinthDepth / 2 - plinthOffset],
+  ...guardianAxes.map((x) => [x, 2.4]),
+];
 plain();
+lighting = true;
 terrace();
 gate();
 audienceHall();
 const lamassuSurface = sculptLamassu();
-lamassu(lamassuSurface, -22.1, gateFront + plinthDepth / 2 - plinthOffset, 0);
-const guardianAxes = [27, 44.2];
-for (const x of guardianAxes) lamassu(lamassuSurface, x, 2.4, 0);
+for (const [x, z] of plinths) lamassu(lamassuSurface, x, z, 0);
 for (const x of guardianAxes) {
   const z = -5.65;
   block(x, 0.018, z, 3.72, 0.47, 1.43, stone, basalt, 0x807c64);
@@ -2392,6 +2606,8 @@ for (const x of guardianAxes) {
 const gardenAxis = (gateRear + deck.back) / 2;
 const gardenOffset = gateHalfOpening + gardenWidth / 2;
 for (const x of [-gardenOffset, gardenOffset]) garden(x, gardenAxis);
+
+lighting = false;
 
 // The open plain is framed by two rings of distant mountain silhouettes.
 const skyColors = [
@@ -2543,7 +2759,7 @@ background(() => {
     [6, 165.9, 0xaeb9c5],
     [4.4, 165.8, 0xf4dfbe],
   ])
-    disk(-76, 74, z, r, c, 36);
+    disk(moon[0], moon[1], z, r, c, 36);
 });
 
 console.log(
