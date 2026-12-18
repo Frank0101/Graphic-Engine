@@ -18,16 +18,43 @@ function block(x, y, z, w, h, d, front = stone, side = shade, top = warm) {
   box(x, y, z, w, h, d, front, side, top);
 }
 
+// The joints reveal the wall behind the stone faces.
+function masonry(x, y, z, width, height, course, colors) {
+  background(() => {
+    const rows = Math.ceil(height / course);
+    const rise = height / rows;
+    const pitch = course * 2.45;
+    const edge = width / 2;
+    for (let row = 0; row < rows; row++) {
+      const bottom = y + row * rise + 0.023;
+      const top = bottom + rise - 0.046;
+      for (let col = 0; col * pitch < width + pitch / 2; col++) {
+        const from = col * pitch - ((row % 2) * pitch) / 2;
+        const left = x - edge + Math.max(0, from) + 0.027;
+        const right = x - edge + Math.min(width, from + pitch) - 0.027;
+        if (right - left < 0.05) continue;
+        const color =
+          colors[(row * 11 + col * 17 + ((row * col) % 7)) % colors.length];
+        poly(
+          color,
+          [left, bottom, z],
+          [right, bottom, z],
+          [right, top, z],
+          [left, top, z],
+        );
+      }
+    }
+  });
+}
+
 // A closed horizontal stack. Alternating radii cut the flutes into the stone.
 function turning(x, z, levels, sides, colors, flutes = false) {
-  const ring = ([y, radius, square = false]) =>
+  const ring = ([y, radius]) =>
     Array.from({ length: sides }, (_, i) => {
       const a = (i * tau) / sides + Math.PI / 4;
       const c = Math.cos(a);
       const s = Math.sin(a);
-      const r = square
-        ? radius / Math.max(Math.abs(c), Math.abs(s))
-        : radius * (flutes && i % 2 ? 0.9 : 1);
+      const r = radius * (flutes && i % 2 ? 0.9 : 1);
       return [x + c * r, y, z + s * r];
     });
   const rings = levels.map(ring);
@@ -37,7 +64,7 @@ function turning(x, z, levels, sides, colors, flutes = false) {
     for (let i = 0; i < sides; i++) {
       const k = (i + 1) % sides;
       poly(
-        levels[j][3] ?? colors[Math.floor((i * colors.length) / sides)],
+        colors[Math.floor((i * colors.length) / sides)],
         a[i],
         a[k],
         b[k],
@@ -45,17 +72,7 @@ function turning(x, z, levels, sides, colors, flutes = false) {
       );
     }
   }
-  if (levels[0][2]) {
-    for (let i = 0; i < sides; i++)
-      poly(
-        colors[0],
-        [x, levels[0][0], z],
-        rings[0][(i + 1) % sides],
-        rings[0][i],
-      );
-  } else {
-    poly(colors[0], ...rings[0].toReversed());
-  }
+  poly(colors[0], ...rings[0].toReversed());
   poly(colors.at(-1), ...rings.at(-1));
 }
 
@@ -144,6 +161,7 @@ function stairFlight(x, z, width, run, base, heights, treadColor) {
         [x + (i + 1) * run, heights[i], edge],
         [x + i * run, heights[i], edge],
       );
+
     // The bottom corner below the tallest tread sees the entire stepped side.
     const anchor = heights[0] > heights.at(-1) ? 0 : 1;
     const fan = outline.slice(anchor).concat(outline.slice(0, anchor));
@@ -151,58 +169,6 @@ function stairFlight(x, z, width, run, base, heights, treadColor) {
     for (let i = 2; i < fan.length; i++)
       poly(stone, fan[0], fan[i - 1], fan[i]);
   }
-}
-
-// The western retaining wall and the two mirrored flights, 63 plus 48 treads.
-block(81, -12, 107, 261, 12, 214, stone, shade, 0xb2a5a0);
-block(0, -14, 90, 600, 2, 570, 0x706373, 0x635c71, 0x807681);
-block(0, -12.01, -16, 65, 0.07, 27, basalt, shade, 0x979092);
-for (const s of [-1, 1]) {
-  const firstFlight = Array.from(
-    { length: 63 },
-    (_, i) => -12 + (i + 1) * 0.112,
-  );
-  const secondFlight = Array.from(
-    { length: 48 },
-    (_, i) => -4.944 + (i + 1) * 0.103,
-  );
-  stairFlight(
-    s === 1 ? 5.6 : -29.54,
-    -12,
-    6.7,
-    0.38,
-    -12,
-    s === 1 ? firstFlight : firstFlight.toReversed(),
-    (i) => ((s === 1 ? i : 62 - i) % 5 === 0 ? ivory : stone),
-  );
-  block(s * 33.25, -12, -8.63, 7.32, 7.056, 13.44, stone, shade, stone);
-  stairFlight(
-    s === 1 ? 11.3 : -29.54,
-    -2.02,
-    6.69,
-    0.38,
-    -12,
-    s === 1 ? secondFlight.toReversed() : secondFlight,
-    (i) => ((s === 1 ? 47 - i : i) % 5 === 0 ? ivory : stone),
-  );
-  block(s * 5.64, -12, -2.02, 11.38, 12.005, 6.8, stone, shade, stone);
-}
-for (let i = -8; i <= 20; i++) {
-  const x = i * 6.95;
-  if (Math.abs(x) < 37) continue;
-  block(x, -12, 0.006, 6.76, 12.07, 1.1, stone, shade, stone);
-  for (let j = 0; j < 3; j++)
-    block(
-      x,
-      0.025 + j * 0.31,
-      0.1,
-      2.8 - j * 0.68,
-      0.31,
-      0.91,
-      shade,
-      basalt,
-      stone,
-    );
 }
 
 // Glazed bands use raised rosettes instead of textures.
@@ -282,6 +248,7 @@ function capital(x, y, z, size, lion = false) {
       poly(colors[j], a[j], b[j], b[k], a[k]);
     }
   }
+
   // The saddle and its base are one solid. Match the long edges of the carving.
   const bottom = (p) => [p[0], y - 0.24 * size, p[2]];
   for (let i = 1; i < rings.length; i++) {
@@ -299,19 +266,17 @@ function capital(x, y, z, size, lion = false) {
 
 function column(x, z, y, h, lion = false, portico = false) {
   const r = h * 0.049;
+  if (!portico) {
+    box(x, y, z, 2.8, 0.32, 2.8, basalt, basalt, stone);
+    box(x, y + 0.32, z, 2.48, 0.23, 2.48, shade, shade, stone);
+  }
   const foot = portico
-    ? [[y + 0.015, r * 1.53]]
-    : [
-        [y, 1.4, true],
-        [y + 0.32, 1.4, true, basalt],
-        [y + 0.32, 1.24, true, stone],
-        [y + 0.55, 1.24, true, shade],
-        [y + 0.55, Math.min(r * 1.64, 1.23), false, stone],
-      ];
+    ? [y + 0.015, r * 1.53]
+    : [y + 0.553, Math.min(r * 1.64, 1.23)];
   turning(
     x,
     z,
-    [...foot, [y + 0.72, r * 1.68], [y + 1.48, r * 1.37], [y + 1.72, r * 1.24]],
+    [foot, [y + 0.72, r * 1.68], [y + 1.48, r * 1.37], [y + 1.72, r * 1.24]],
     20,
     [shade, stone, ivory, warm, shade],
   );
@@ -342,336 +307,478 @@ function column(x, z, y, h, lion = false, portico = false) {
   capital(x, y + h - 1.35, z, h / 19.5, lion);
 }
 
-// Carve the feet and horns out of the same surface as the body.
-function guardian(x, z, winged) {
-  const face = 0xb5a595;
-  const mane = 0x686875;
-  const body = [
-    [0.72, 1.03, 2.48, 4.61],
-    [1.3, 1.2, 2.48, 4.57],
-    [1.88, 1.12, 2.59, 4.28],
-    [2.33, 0.98, 2.42, 4.18],
-    [2.85, 0.84, 2.43, 4.06],
-    [3.11, 0.55, 2.71, 3.85],
+// The front and the reveal are carved faces of one continuous stone jamb.
+function guardianJamb(edge, front, side, inward, human) {
+  const width = 8.05;
+  const depth = 4.8;
+  const height = 14.42;
+  const stoneBase = 0xbeb0a2;
+  const center = 0.6;
+  const halfSteps = 18;
+  const frontEnd = 2 * halfSteps + 1;
+  const revealSteps = 40;
+  const alongReveal = Array.from(
+    { length: revealSteps + 1 },
+    (_, i) => (depth * i) / revealSteps,
+  );
+  const levels = [
+    0,
+    0.018,
+    ...Array.from({ length: 31 }, (_, i) => (i + 1) * 0.13),
+    ...Array.from({ length: 59 }, (_, i) => 4.16 + i * 0.065),
+    8.12,
+    10.88,
+    height,
   ];
-  const head = winged
-    ? [
-        [-1.44, 0.65, 3.53, 5.86],
-        [-1.18, 0.74, 3.44, 5.98],
-        [-0.68, 0.73, 3.28, 5.74],
-        [-0.14, 0.82, 2.79, 4.96],
-      ]
-    : [
-        [-1.57, 0.39, 3.42, 3.98],
-        [-1.44, 0.5, 3.32, 4.16],
-        [-1.1, 0.5, 3.48, 4.6],
-        [-0.71, 0.63, 3.56, 5.07],
-        [-0.32, 0.69, 3.27, 5.11],
-        [0.08, 0.83, 2.74, 4.88],
-      ];
-  const rings = [...head, ...body].map(([depth, width, low, top]) => {
-    const height = top - low;
-    const wing = winged && depth >= 0.72;
-    const shoulder = low + height * 0.69 + (wing ? 0.35 : 0);
-    return [
-      [0, low],
-      [width * 0.71, low],
-      [width, low + height * 0.38],
-      [width * (wing ? 1.12 : 0.82), shoulder],
-      [width * 0.52, top],
-      [-width * 0.52, top],
-      [-width * (wing ? 1.12 : 0.82), shoulder],
-      [-width, low + height * 0.38],
-      [-width * 0.71, low],
-    ].map(([u, y]) => [u, y, depth]);
-  });
 
-  function extrude(from, to, color) {
-    for (let i = 0; i < from.length; i++) {
-      const j = (i + 1) % from.length;
-      poly(color, from[i], from[j], to[j], to[i]);
-    }
+  // A rounded cross-section with a short bevel keeps the relief legible in profile.
+  function dome(u, v) {
+    const d = Math.max(0, 1 - u * u - v * v);
+    return d * (1.8 - 0.8 * d);
   }
 
-  function leg(heel, hind) {
-    // Each quarter of the belly narrows down to a hoof.
-    const middleZ = heel.reduce((sum, p) => sum + p[2], 0) / heel.length;
-    const sign = Math.sign(heel.find((p) => p[0] !== 0)[0]);
-    const centerX = sign * (hind ? 0.59 : 0.67);
-    const ankle = heel.map(([u, , d]) => [
-      centerX + (u === 0 ? -sign : sign) * 0.19,
-      0.51,
-      middleZ + Math.sign(d - middleZ) * 0.23 + (hind ? -0.12 : -0.25),
-    ]);
-    const soles = ankle.map(([u, , d]) => [
-      centerX + (u - centerX) * 1.24,
-      0.002,
-      d + (d < middleZ - (hind ? 0.12 : 0.25) ? -0.13 : 0.03),
-    ]);
-    extrude(heel, ankle, shade);
-    extrude(ankle, soles, mane);
-    poly(basalt, ...soles);
-  }
-
-  function horn(root, sign) {
-    const neck = root.map(([u, y, d]) => [
-      sign * 0.86 + (u - sign * 0.47) * 0.4,
-      5.32 + (y - 4.8) * 0.4,
-      -0.58 + (d + 0.5) * 0.4,
-    ]);
-    const tip = [sign * 1.1, 5.73, -0.83];
-    extrude(root, neck, warm);
-    for (let i = 0; i < neck.length; i++)
-      poly(ivory, neck[i], neck[(i + 1) % neck.length], tip);
-  }
-
-  function carving(base, detail, a, b, c, width, height) {
-    // Inlay a colored triangle in the surface without adding another layer.
-    const point = (u, v) =>
-      a.map((n, k) => n + u * (b[k] - n) + v * (c[k] - n));
-    const p = point(0.17, 0.25);
-    const q = point(0.17 + width, 0.25);
-    const r = point(0.17, 0.25 + height);
-    poly(base, a, b, q, p);
-    poly(base, b, c, r, q);
-    poly(base, c, a, p, r);
-    poly(detail, p, q, r);
-  }
-
-  local(x, z, winged ? Math.PI : 0, () => {
-    const first = rings[0];
-    if (winged) {
-      // Brow, nose and beard shape the front of the human face.
-      let center = first[0];
-      const rows = [
-        [8, 1, 0, mane],
-        [7, 2, -0.1, mane],
-        [6, 3, -0.26, face],
-        [5, 4, -0.045, ochre],
-      ];
-      let left = center;
-      let right = center;
-      for (const [l, r, depth, color] of rows) {
-        const next = [0, first[l][1], first[l][2] + depth];
-        if (l === 6) {
-          poly(color, left, center, next);
-          carving(color, basalt, left, next, first[l], 0.26, 0.16);
-          carving(color, basalt, center, right, first[r], 0.26, 0.16);
-          poly(color, center, first[r], next);
-        } else {
-          poly(color, left, center, next, first[l]);
-          poly(color, center, right, first[r], next);
-        }
-        left = first[l];
-        right = first[r];
-        center = next;
-      }
-      poly(ochre, left, center, right);
-    } else {
-      const center = [0, (first[0][1] + first[4][1]) / 2, first[0][2] - 0.06];
-      for (let j = 0; j < first.length; j++) {
-        const color =
-          j === 1 || j === 7 ? basalt : j >= 3 && j <= 5 ? face : shade;
-        poly(color, center, first[j], first[(j + 1) % first.length]);
-      }
-    }
-
-    for (let i = 1; i < rings.length; i++) {
-      const a = rings[i - 1];
-      const b = rings[i];
-      for (let j = 0; j < a.length; j++) {
-        const k = (j + 1) % a.length;
-        const panel = [a[j], b[j], b[k], a[k]];
-        if (
-          (j === 0 || j === 8) &&
-          (i === head.length + 1 || i === head.length + 4)
-        ) {
-          leg(panel, i > head.length + 1);
-        } else if (!winged && i === 4 && (j === 3 || j === 5)) {
-          horn(panel, j === 3 ? 1 : -1);
-        } else {
-          const feathers = winged && i >= head.length && (j === 2 || j === 6);
-          const brow = !winged && i === 3 && (j === 2 || j === 6);
-          const color = feathers
-            ? [ochre, warm, shade, stone, warm, shade][i - head.length]
-            : brow
-              ? mane
-              : j >= 3 && j <= 5
-                ? face
-                : shade;
-          if (feathers || brow) {
-            const [p, q, r, t] = panel;
-            carving(color, feathers ? ivory : basalt, p, q, r, 0.51, 0.19);
-            poly(color, p, r, t);
-          } else {
-            poly(color, ...panel);
-          }
-        }
-      }
-    }
-    const last = rings.at(-1);
-    const rump = [0, (last[0][1] + last[4][1]) / 2, last[0][2]];
-    for (let j = 0; j < last.length; j++)
-      poly(shade, rump, last[(j + 1) % last.length], last[j]);
-  });
-}
-
-const gateZ = 18.6,
-  gateSize = 24.74;
-
-// A terrace-height overlook above the western stair flights.
-block(-39.6, -12, 2.2, 19.1, 12.025, 7.35, stone, basalt, stone);
-block(-39.6, 0.041, -0.99, 19.05, 0.79, 0.61, stone, shade);
-for (let i = 0; i < 7; i++) {
-  const x = -47.9 + i * 2.74;
-  for (let j = 0; j < 3; j++)
-    block(
-      x,
-      0.85 + j * 0.19,
-      -1,
-      1.37 - j * 0.32,
-      0.19,
-      0.62 - j * 0.105,
-      stone,
-      shade,
-      ivory,
+  function frontal(x, y) {
+    if (x >= center + 1.2 || y === 0) return 0;
+    const u = Math.abs(x - center);
+    const shape = (cx, cy, w, h) => dome((u - cx) / w, (y - cy) / h);
+    const ankle = Math.max(0, 1 - Math.abs(y - 0.54) / 0.23);
+    const knee = Math.max(0, 1 - Math.abs(y - 1.58) / 0.26);
+    const muscle = Math.max(0, Math.min(1, (y - 1.67) / 0.93));
+    const radius = 0.259 + 0.048 * knee + 0.115 * muscle + 0.032 * ankle;
+    const leg = dome((u - 0.48) / radius, Math.max(0, y - 2.4) / 0.69);
+    const hoof = dome((u - 0.48) / 0.365, Math.max(0, y - 0.23) / 0.29);
+    const shoulder = shape(0.53, 3.04, 0.54, 1.39);
+    const chest = shape(0, 3.71, 1.12, 1.51);
+    const body = Math.max(
+      (0.56 + 0.07 * knee + 0.13 * muscle + 0.04 * ankle) * leg,
+      (0.78 - 0.29 * y) * hoof - 0.12 * shape(0.48, 0.12, 0.066, 0.25),
+      0.78 * shoulder,
+      0.93 * chest,
+      0.73 * shape(0, 4.95, 0.96, 1.37),
     );
+    if (human) {
+      const curls = Math.cos(32 * u) * Math.cos(37 * y);
+      const beard = Math.max(0, 1 - (u / 0.59) ** 4 - ((y - 4.73) / 1.04) ** 8);
+      const locks = shape(0.77, 5.71, 0.31, 0.9);
+      const face = 1.12 * shape(0, 5.98, 0.91, 1.09);
+      const brow = shape(0.35, 6.23 - 0.55 * (u - 0.33) ** 2, 0.31, 0.11);
+      const eyes = shape(0.35, 6.075, 0.235, 0.099);
+      const cheeks = shape(0.39, 5.89, 0.32, 0.21);
+      const nose = shape(0, 5.94, 0.165, 0.39);
+      const tip = shape(0, 5.76, 0.25, 0.13);
+      const moustache = shape(0.21, 5.58 - 0.18 * u, 0.29, 0.115);
+      const band = Math.cos((y + 0.32 * u * u) * 24);
+      const crown = Math.max(0, 1 - (u / 0.88) ** 4 - ((y - 7.04) / 0.7) ** 8);
+      return Math.max(
+        body,
+        locks * (0.89 + 0.056 * curls),
+        beard * (1.16 + 0.027 * curls + 0.033 * Math.cos(14 * y)),
+        face +
+          0.17 * brow -
+          0.134 * eyes +
+          0.11 * cheeks +
+          0.24 * nose +
+          0.16 * tip +
+          0.34 * moustache,
+        crown *
+          (1.03 + 0.037 * band + (y > 7.46 ? 0.035 * Math.cos(36 * u) : 0)),
+      );
+    }
+
+    const hornHeight = Math.max(0, Math.min(1, (y - 5.74) / 1.28));
+    const horns = shape(
+      0.61 + 0.32 * Math.sin(hornHeight * 2),
+      6.32,
+      0.32 - 0.235 * hornHeight,
+      0.72,
+    );
+    const skull = 1.05 * shape(0, 5.57, 0.84, 0.86);
+    const bridge = 1.19 * shape(0, 5.28, 0.49, 0.83);
+    const eyes = shape(0.47, 5.61, 0.14, 0.105);
+    const muzzle = shape(0, 4.8, 0.65, 0.45);
+    const nostrils = shape(0.32, 4.88, 0.126, 0.106);
+    return Math.max(
+      body,
+      0.87 * horns,
+      0.78 * shape(0.85, 5.69, 0.34, 0.21),
+      skull + 0.18 * shape(0.45, 5.78, 0.29, 0.14) - 0.17 * eyes,
+      bridge,
+      1.45 * muzzle - 0.27 * nostrils - 0.12 * shape(0, 4.64, 0.52, 0.052),
+    );
+  }
+
+  function profile(z, y) {
+    const shape = (cz, cy, w, h) => dome((z - cz) / w, (y - cy) / h);
+    if (y === 0) return 0;
+    const hock = 3.92 - Math.max(0, y - 1.21) * 0.24;
+    const hind = dome((z - hock) / 0.35, Math.max(0, y - 1.95) / 0.79);
+    const hoof = dome((z - 3.82) / 0.48, Math.max(0, y - 0.21) / 0.32);
+    const flank = shape(2.22, 3.45, 2.26, 1.38);
+    const thigh = shape(3.54, 3.05, 0.91, 1.32);
+    const shoulder = shape(0.67, 3.18, 0.86, 1.35);
+    const neck = shape(0.31, 4.83, 1.15, human ? 2.39 : 1.67);
+    const body = Math.max(
+      0.46 * hind,
+      0.57 * hoof,
+      0.61 * flank,
+      0.85 * thigh,
+      0.82 * shoulder,
+      0.72 * neck,
+    );
+    if (!human) return body;
+    const sweep = y - 3.57 - 0.34 * z - 0.118 * z * z;
+    const wing = dome((z - 2.27) / 2.03, sweep / 1.13);
+    const feathers = Math.cos(14 * sweep + 0.51 * Math.sin(13 * z));
+    return Math.max(body, wing * (0.98 + 0.049 * feathers));
+  }
+
+  const world = ([x, y, z]) => [edge + side * x, y, front + inward * z];
+  const emit = (color, ...points) => {
+    if (side * inward < 0) points.reverse();
+    poly(color, ...points.map(world));
+  };
+  const rings = levels.map((y) => {
+    // Follow the outside silhouette of the carving, leaving bare stone at x = 0.
+    let rim = 0;
+    for (let i = 60; i > 0; i--) {
+      if (frontal(-i / 100, y) > 0) {
+        rim = -(i + 1) / 100;
+        break;
+      }
+    }
+
+    // Reflect the same samples and diagonals about the figure's own axis.
+    const face = [];
+    for (let i = -halfSteps; i <= halfSteps; i++) {
+      const offset = (Math.abs(i) * (center - rim)) / halfSteps;
+      face.push([
+        center + Math.sign(i) * offset,
+        y,
+        -frontal(center + offset, y) * 1.2,
+      ]);
+    }
+    face.push([width, y, 0]);
+    const reveal = alongReveal
+      .slice(1)
+      .reverse()
+      .map((z) => {
+        const blend = Math.min(1, z / 0.84);
+        const x = rim * (1 - blend) - 0.48 * profile(z, y) * blend;
+        return [x, y, z];
+      });
+    return [...face, [width, y, depth], ...reveal];
+  });
+
+  for (let i = 1; i < rings.length; i++) {
+    const a = rings[i - 1];
+    const b = rings[i];
+    for (let j = 0; j < a.length; j++) {
+      const k = (j + 1) % a.length;
+      const face = j < frontEnd;
+      const reveal = j > frontEnd + 1;
+      let tint = face ? stoneBase : 0xa69690;
+      if (face || reveal) {
+        const axis = face ? 2 : 0;
+        const low = (a[j][axis] + a[k][axis]) / 2;
+        const high = (b[j][axis] + b[k][axis]) / 2;
+        const rise = (high - low) / (b[j][1] - a[j][1]);
+        const span = face ? 0 : 2;
+        const slope = (a[k][axis] - a[j][axis]) / (a[k][span] - a[j][span]);
+        const light = (rise * 0.62 + slope * 0.25) / Math.hypot(1, rise, slope);
+        tint = mixColor(tint, light < 0 ? 0x786561 : 0xefd9b6, Math.abs(light));
+        if (face) {
+          const u = Math.abs((a[j][0] + a[k][0]) / 2 - center);
+          const y = (a[j][1] + b[j][1]) / 2;
+          const eye = human
+            ? dome((u - 0.35) / 0.22, (y - 6.075) / 0.083)
+            : dome((u - 0.47) / 0.14, (y - 5.61) / 0.105);
+          const groove = human
+            ? dome(u / 0.32, (y - 5.39) / 0.062)
+            : dome((u - 0.32) / 0.12, (y - 4.88) / 0.094);
+          tint = mixColor(tint, 0x59483e, Math.max(eye, groove) * 0.86);
+        }
+      }
+      if (j >= halfSteps && j < 2 * halfSteps)
+        emit(tint, a[k], b[k], b[j], a[j]);
+      else emit(tint, a[j], a[k], b[k], b[j]);
+    }
+  }
+  for (const [ring, reverse] of [
+    [rings[0], true],
+    [rings.at(-1), false],
+  ]) {
+    const rim = reverse ? ring.toReversed() : ring;
+    const center = [width / 2, rim[0][1], depth / 2];
+    for (let j = 0; j < rim.length; j++)
+      emit(stoneBase, center, rim[j], rim[(j + 1) % rim.length]);
+  }
 }
-background(() => {
-  local(-30, -190, Math.PI, () => {
-    const ridges = [
-      [0x98859c, 4, [20, 26, 34, 21, 29, 39, 31, 23, 33, 27, 17]],
-      [0x877a92, -3, [11, 20, 17, 27, 18, 16, 26, 27, 15, 21, 15]],
-    ];
-    for (const [color, z, heights] of ridges)
-      for (let i = 0; i < heights.length - 1; i++) {
-        const x = -210 + i * 42;
-        poly(
+
+// Shallow polychrome panels use the motifs of Achaemenid carved stone.
+function wingedEmblem(x, y, z, scale, carved) {
+  const mark = (color, points, inset = 0) => {
+    const rim = points.map(([u, v]) => [
+      x + u * scale,
+      y + v * scale,
+      z - inset * scale,
+    ]);
+    if (!carved) {
+      poly(color, ...rim);
+      return;
+    }
+
+    // Bevel each inset element toward a raised face in the same limestone.
+    const cx = rim.reduce((sum, point) => sum + point[0], 0) / rim.length;
+    const cy = rim.reduce((sum, point) => sum + point[1], 0) / rim.length;
+    const crown = rim.map(([u, v]) => [
+      u + (cx - u) * 0.18,
+      v + (cy - v) * 0.18,
+      z - (inset + 0.057) * scale,
+    ]);
+    poly(mixColor(0xc5b3a2, color, 0.23), ...crown);
+    poly(0xa78e7d, ...rim.toReversed());
+    for (let i = 0; i < rim.length; i++) {
+      const next = (i + 1) % rim.length;
+      poly(
+        i % 2 ? 0x9b8a82 : 0xb7a390,
+        rim[i],
+        rim[next],
+        crown[next],
+        crown[i],
+      );
+    }
+  };
+  for (const side of [-1, 1]) {
+    const wing = (color, points) =>
+      mark(
+        color,
+        side === 1 ? points : points.map(([u, v]) => [-u, v]).reverse(),
+      );
+    for (let i = 0; i < 13; i++) {
+      const u = 0.41 + i * 0.197;
+      const t = i / 12;
+      const rise = 0.79 * t ** 3;
+      const top = 0.4 + rise + 0.14 * Math.sin(t * Math.PI);
+      const low = -0.25 + rise * 0.71;
+      const taper = 0.04 * t;
+      wing(i % 2 ? ochre : warm, [
+        [u, low],
+        [u + 0.174, low + 0.022],
+        [u + 0.182 - taper, top],
+        [u + taper, top - (0.032 + 0.052 * t)],
+      ]);
+      wing(0xc38752, [
+        [u + 0.03, low - 0.13],
+        [u + 0.165, low - (0.102 + 0.055 * (1 - t))],
+        [u + 0.158, low - 0.028],
+        [u + 0.03, low - 0.052],
+      ]);
+    }
+    wing(warm, [
+      [0.23, -0.28],
+      [0.36, -0.24],
+      [0.75, -0.59],
+      [0.62, -0.62],
+    ]);
+  }
+  mark(
+    ochre,
+    [
+      [-0.17, -0.35],
+      [0.17, -0.35],
+      [0.41, -0.87],
+      [-0.41, -0.87],
+    ].reverse(),
+  );
+  for (let i = 0; i < 18; i++) {
+    const a = (i * tau) / 18;
+    const b = ((i + (carved ? 0.987 : 1)) * tau) / 18;
+    const point = (angle, r) => [Math.cos(angle) * r, Math.sin(angle) * r];
+    mark(i % 2 ? warm : ochre, [
+      point(a, 0.25),
+      point(a, 0.38),
+      point(b, 0.38),
+      point(b, 0.25),
+    ]);
+  }
+  mark(ivory, [
+    [-0.14, 0.38],
+    [0.15, 0.38],
+    [0.09, 0.81],
+    [-0.11, 0.81],
+  ]);
+  mark(warm, [
+    [-0.09, 0.84],
+    [0.16, 0.84],
+    [0.12, 1.05],
+    [-0.09, 1.08],
+  ]);
+  mark(ochre, [
+    [-0.11, 1.1],
+    [0.14, 1.07],
+    [0.11, 1.24],
+    [-0.12, 1.27],
+  ]);
+  for (let i = 0; i < 4; i++) {
+    const u = -0.108 + i * 0.061;
+    mark(
+      i % 2 ? warm : ivory,
+      [
+        [u, 1.132],
+        [u + 0.034, 1.125],
+        [u + 0.029, 1.244],
+        [u, 1.249],
+      ],
+      0.066,
+    );
+  }
+  mark(
+    bronze,
+    [
+      [-0.08, 0.802],
+      [0.085, 0.802],
+      [0.1, 0.873],
+      [-0.08, 0.871],
+    ],
+    0.066,
+  );
+  mark(
+    shade,
+    [
+      [0.065, 0.962],
+      [0.119, 0.959],
+      [0.119, 0.985],
+      [0.065, 0.988],
+    ],
+    0.066,
+  );
+  mark(ivory, [
+    [0.14, 0.61],
+    [0.48, 0.72],
+    [0.66, 1.03],
+    [0.53, 1.0],
+    [0.38, 0.82],
+    [0.14, 0.73],
+  ]);
+}
+
+function ceremonialPanel(x, y, z, scale, carved = false) {
+  background(() => {
+    const plate = (w, h, depth, color) =>
+      poly(
+        color,
+        [x - w, y - h, depth],
+        [x + w, y - h, depth],
+        [x + w, y + h, depth],
+        [x - w, y + h, depth],
+      );
+    plate(3.46 * scale, 1.46 * scale, z, carved ? 0xa78e7d : ochre);
+    plate(3.38 * scale, 1.38 * scale, z - 0.013, carved ? stone : indigo);
+    wingedEmblem(x, y - 0.09 * scale, z - 0.024, scale, carved);
+    for (const side of [-1, 1])
+      disk(
+        x + side * 3.08 * scale,
+        y + 0.98 * scale,
+        z - 0.025,
+        0.16 * scale,
+        teal,
+        10,
+      );
+  });
+}
+
+function lotusPanel(x, y, z, size) {
+  background(() => {
+    const mark = (color, points, depth = 0.018) =>
+      poly(
+        color,
+        ...points.map(([u, v]) => [x + u * size, y + v * size, z - depth]),
+      );
+    mark(
+      ochre,
+      [
+        [-0.83, -1],
+        [0.83, -1],
+        [0.83, 1],
+        [-0.83, 1],
+      ],
+      0,
+    );
+    mark(
+      indigo,
+      [
+        [-0.77, -0.94],
+        [0.77, -0.94],
+        [0.77, 0.94],
+        [-0.77, 0.94],
+      ],
+      0.009,
+    );
+    mark(teal, [
+      [-0.045, -0.73],
+      [0.045, -0.73],
+      [0.045, -0.12],
+      [-0.045, -0.12],
+    ]);
+    for (const side of [-1, 1]) {
+      const petal = (color, points) =>
+        mark(
           color,
-          [x, -11.97, z],
-          [x + 42, -11.97, z],
-          [x + 42, heights[i + 1], z],
-          [x, heights[i], z],
+          side === 1 ? points : points.map(([u, v]) => [-u, v]).reverse(),
+        );
+      petal(
+        teal,
+        [
+          [0.05, -0.53],
+          [0.25, -0.31],
+          [0.52, -0.28],
+          [0.39, -0.46],
+          [0.19, -0.54],
+        ].reverse(),
+      );
+      petal(warm, [
+        [0.05, -0.12],
+        [0.31, -0.075],
+        [0.63, 0.31],
+        [0.37, 0.21],
+        [0.18, 0.04],
+      ]);
+      petal(ochre, [
+        [0.1, 0.05],
+        [0.3, 0.23],
+        [0.46, 0.57],
+        [0.26, 0.45],
+      ]);
+    }
+    mark(ivory, [
+      [-0.075, 0.02],
+      [0.075, 0.02],
+      [0.22, 0.42],
+      [0, 0.73],
+      [-0.22, 0.42],
+    ]);
+  });
+}
+
+function tiledFloor(left, right, front, back, y, size, colors) {
+  background(() => {
+    const columns = Math.ceil((right - left) / size);
+    const rows = Math.ceil((back - front) / size);
+    const w = (right - left) / columns;
+    const d = (back - front) / rows;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < columns; col++) {
+        const shade = (col * 13 + row * 11 + ((row * col) % 5)) % colors.length;
+        paving(
+          left + (col + 0.5) * w,
+          front + (row + 0.5) * d,
+          w - 0.045,
+          d - 0.045,
+          y,
+          colors[shade],
         );
       }
   });
-  for (let i = 0; i < 7; i++)
-    paving(-47.4 + i * 2.66, 2.51, 0.059, 6.49, 0.042, 0x908992);
-  // Low roofs in the plain, viewed from the western edge of the terrace.
-  for (let row = 0; row < 3; row++)
-    local(-34, -93 - row * 47, Math.PI, () => {
-      for (let i = 0; i < 19; i++) {
-        const x = (i - 9) * 13.6 + ((i * 11 + row * 17) % 9) - 4;
-        const w = 5 + ((i * 7 + row) % 11),
-          h = 1.5 + ((i * 13 + row * 3) % 7) * 0.52;
-        const z = (i % 4) * 0.23;
-        const wall = [0xa18993, 0xa08b9a, 0x9a879b][row];
-        poly(
-          wall,
-          [x - w / 2, -11.92, z],
-          [x + w / 2, -11.92, z],
-          [x + w / 2, -11.92 + h, z],
-          [x - w / 2, -11.92 + h, z],
-        );
-        poly(
-          0xb09aa2,
-          [x - w * 0.55, -11.92 + h, z - 0.02],
-          [x + w * 0.55, -11.92 + h, z - 0.02],
-          [x + w * 0.51, -11.63 + h, z - 0.02],
-          [x - w * 0.52, -11.63 + h, z - 0.02],
-        );
-        if (i % 3 === 0)
-          poly(
-            0x756a83,
-            [x - 0.52, -11.9, z - 0.04],
-            [x + 0.52, -11.9, z - 0.04],
-            [x + 0.52, -10.39, z - 0.04],
-            [x - 0.52, -10.39, z - 0.04],
-          );
-      }
-    });
-  for (let i = 0; i < 12; i++) {
-    const x = -162 + i * 24,
-      z = -68 - (i % 4) * 45;
-    paving(x, z, 17.6, 26, -11.93, [0x8c7f89, 0x968482, 0x897e8b][i % 3]);
-  }
-});
-block(-11.75, 0, gateZ, 1.24, 14.45, gateSize, stone, plaster);
-for (const x of [-8.35, 8.35]) {
-  block(x, 0, gateZ - gateSize / 2, 8.05, 14.42, 1.86, stone, plaster);
-  block(x, 0, gateZ + gateSize / 2, 8.05, 14.42, 1.86, stone, plaster);
-}
-for (const z of [gateZ - gateSize / 2, gateZ + gateSize / 2]) {
-  block(0, 10.88, z, 9.2, 3.3, 1.92, stone, shade);
-  frieze(0, 13.08, z - 1, 23.9);
-  for (const x of [-4.67, 4.67]) {
-    block(x, 0.1, z - 1.17, 0.78, 10.72, 0.66, ivory, shade);
-    const eastern = z > gateZ;
-    guardian(x + Math.sign(x) * 1.22, z + (eastern ? 4.13 : -4.13), eastern);
-  }
-}
-for (const delta of [-7.32, 7.32])
-  block(11.72, 0, gateZ + delta, 1.31, 14.4, 9.95, stone, plaster);
-block(11.7, 10.91, gateZ, 1.37, 3.5, 5.48, stone, shade);
-for (const x of [-5.45, 5.45])
-  for (const z of [13.35, 23.85]) column(x, z, 0, 12.9);
-block(0, 14.48, gateZ, 25.23, 0.91, 25.61, stone, shade);
-block(0, 14.18, gateZ, 23.26, 0.35, 23.12, cedar, cedar);
-for (const z of [9.9, 13.5, 17.1, 20.7, 24.3, 27.9])
-  block(0, 13.99, z, 22.9, 0.19, 0.27, bronze, cedar);
-for (const x of [-9.48, -6.69, 6.69, 9.48]) {
-  block(x, 8.88, 5.19, 1.63, 3.49, 0.26, indigo, basalt);
-  block(x, 8.98, 5.013, 1.44, 0.13, 0.17, ochre, bronze);
-  block(x, 12.11, 5.012, 1.42, 0.13, 0.17, ochre, bronze);
-  for (let j = 0; j < 3; j++)
-    background(() =>
-      disk(x, 9.72 + j * 0.85, 4.968, 0.34, j % 2 ? ochre : teal, 12),
-    );
-}
-
-// The Apadana follows the Gate to the south, with the north porch in alignment.
-const hallFloor = 1.1;
-const hallColumnHeight = 19.5;
-const hallX = 84,
-  hallZ = 43;
-const columnGrid = [-24, -14.4, -4.8, 4.8, 14.4, 24];
-
-function hallWall(z, width, openings) {
-  const height = 19.47;
-  const depth = 5.32;
-  const edge = width / 2;
-
-  function pier(left, right) {
-    block(
-      (left + right) / 2,
-      hallFloor,
-      z,
-      right - left,
-      height,
-      depth,
-      plaster,
-      shade,
-    );
-  }
-
-  let start = -edge;
-  for (const [center, openingWidth, openingHeight] of openings) {
-    const left = center - openingWidth / 2,
-      right = center + openingWidth / 2;
-    pier(start, left);
-    block(
-      center,
-      hallFloor + openingHeight + 0.011,
-      z,
-      openingWidth,
-      height - openingHeight,
-      depth,
-      plaster,
-      shade,
-    );
-    start = right;
-  }
-  pier(start, edge);
 }
 
 // A bas-relief is one shallow carving with a flat back against the parapet.
@@ -680,14 +787,19 @@ function relief(x, y, z, color) {
     [0.09, -0.19, 0.24, 0.08, basalt],
     [0.23, -0.17, 0.16, 0.09, shade],
     [0.35, -0.14, 0.12, 0.075, color],
+    [0.48, -0.22, 0.17, 0.088, shade],
     [0.53, -0.22, 0.17, 0.092, color],
+    [0.82, -0.2, 0.18, 0.097, color],
     [1.08, -0.19, 0.19, 0.11, color],
     [1.2, -0.22, 0.4, 0.13, color],
     [1.32, -0.21, 0.5, 0.165, stone],
     [1.48, -0.14, 0.47, 0.125, color],
     [1.55, -0.02, 0.19, 0.115, shade],
     [1.66, -0.025, 0.29, 0.14, shade],
+    [1.71, -0.043, 0.22, 0.14, stone],
+    [1.75, -0.02, 0.285, 0.17, warm],
     [1.78, -0.025, 0.25, 0.14, stone],
+    [1.82, -0.034, 0.228, 0.117, shade],
     [1.88, -0.06, 0.22, 0.121, bronze],
     [1.97, 0.015, 0.17, 0.075, basalt],
   ];
@@ -696,19 +808,27 @@ function relief(x, y, z, color) {
     return [
       [left, -depth * 0.52],
       [left + bevel, -depth],
+      [left + (right - left) * 0.42, -depth * 0.87],
+      [left + (right - left) * 0.55, -depth * 0.97],
       [right - bevel, -depth * 0.82],
       [right, -depth * 0.45],
       [right, 0],
       [left, 0],
     ].map(([dx, dz]) => [x + dx, y + height, z + dz]);
   });
-  poly(shade, ...rings[0].toReversed());
-  poly(stone, ...rings.at(-1));
+  for (const i of [0, rings.length - 1]) {
+    const [height, left, right, depth] = profile[i];
+    const center = [x + (left + right) / 2, y + height, z - depth * 0.36];
+    const rim = i === 0 ? rings[i].toReversed() : rings[i];
+    for (let j = 0; j < rim.length; j++)
+      poly(shade, center, rim[j], rim[(j + 1) % rim.length]);
+  }
   for (let i = 1; i < rings.length; i++) {
     const a = rings[i - 1];
     const b = rings[i];
     const color = profile[i][4];
-    const colors = [shade, color, stone, shade, shade, shade];
+    const fold = profile[i][0] < 1.2 ? shade : color;
+    const colors = [shade, color, fold, color, stone, shade, shade, shade];
     for (let j = 0; j < a.length; j++) {
       const k = (j + 1) % a.length;
       poly(colors[j], a[j], a[k], b[k], b[j]);
@@ -716,13 +836,13 @@ function relief(x, y, z, color) {
   }
 }
 
-function brazier(x, y, z) {
+function brazier(x, y, z, poolRadius) {
   // Pools of warm light on the flagstones.
   background(() => {
     for (const [radius, height, color] of [
-      [2.96, 0.006, 0x9a8f85],
-      [2.23, 0.01, 0xb59d82],
-      [1.48, 0.014, 0xc3a483],
+      [poolRadius, 0.006, 0x9a8f85],
+      [poolRadius * 0.75, 0.01, 0xb59d82],
+      [poolRadius * 0.5, 0.014, 0xc3a483],
     ]) {
       const ring = Array.from({ length: 14 }, (_, i) => {
         const a = (i * tau) / 14;
@@ -746,15 +866,15 @@ function brazier(x, y, z) {
     [basalt, bronze, ochre, bronze],
   );
   for (const [dx, dz, h, c] of [
-    [-0.19, 0.13, 0.51, red],
-    [0.14, -0.1, 0.66, 0xffb966],
-    [0.02, 0.01, 0.81, 0xffde9b],
+    [-0.24, 0.1, 0.51, red],
+    [0.24, -0.06, 0.66, 0xffb966],
+    [0.0, 0.03, 0.81, 0xffde9b],
   ])
     oval(
       x + dx,
-      y + 1.36 + h * 0.2,
+      y + 1.315 + h * 0.53,
       z + dz,
-      0.13,
+      0.105,
       h * 0.53,
       0.15,
       [0xd47c50, c, 0xffe6ad],
@@ -763,208 +883,1672 @@ function brazier(x, y, z) {
     );
 }
 
-local(hallX, hallZ, -Math.PI / 2, () => {
-  block(0, 0.006, 0, 93, 1.074, 92, stone, basalt, 0x929596);
-  for (const x of columnGrid)
-    for (const z of columnGrid) column(x, z, hallFloor, hallColumnHeight);
-  for (const a of [0, -Math.PI / 2, Math.PI / 2]) {
-    local(0, 0, a, () => {
-      for (const x of columnGrid)
-        for (const z of [-43, -35.8])
-          column(x, z, hallFloor, hallColumnHeight, a === -Math.PI / 2, true);
-      frieze(0, hallFloor + 18.77, -45.8, 60.3, indigo);
-    });
-  }
-  hallWall(-29.85, 59.96, [
-    [-14.4, 5.65, 14.9],
-    [14.4, 5.65, 14.9],
-  ]);
-  for (const s of [-1, 1])
-    local(0, 0, (s * Math.PI) / 2, () => {
-      hallWall(-29.85, 49.25, [[0, 5.4, 14.9]]);
-    });
-  hallWall(29.85, 59.96, [
-    [-13.95, 3.8, 8.8],
-    [13.95, 3.8, 8.8],
-  ]);
-  for (const x of [-32.4, 32.4])
-    for (const z of [-30.2, 30.2]) {
-      block(x, hallFloor, z, 10.5, 22.5, 10.3, plaster, shade);
-      block(x, 23.65, z, 10.8, 0.59, 10.62, basalt, shade);
-      local(x, z - 5.25, 0, () => frieze(0, 20.63, 0, 10.43, indigo));
+function gardenFountain(x, z) {
+  turning(
+    x,
+    z,
+    [
+      [0.018, 2.15],
+      [0.17, 2.15],
+      [0.23, 1.94],
+      [0.67, 1.94],
+      [0.75, 1.82],
+      [0.75, 1.59],
+      [0.29, 1.59],
+    ],
+    12,
+    [shade, stone, warm],
+  );
+  turning(
+    x,
+    z,
+    [
+      [0.298, 0.32],
+      [0.82, 0.32],
+      [0.97, 0.39],
+      [1.06, 0.73],
+      [1.38, 0.75],
+      [1.44, 0.67],
+      [1.44, 0.56],
+      [1.18, 0.56],
+    ],
+    10,
+    [shade, warm, stone],
+  );
+  background(() => {
+    for (const [inner, outer, y, sides] of [
+      [0.326, 1.58, 0.58, 12],
+      [0.0, 0.55, 1.38, 10],
+    ]) {
+      const point = (i, r) => {
+        const a = (i * tau) / sides + Math.PI / 4;
+        return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+      };
+      for (let i = 0; i < sides; i++)
+        poly(
+          i % 2 ? 0x729eaa : 0x85acb7,
+          point(i, inner),
+          point(i, outer),
+          point(i + 1, outer),
+          point(i + 1, inner),
+        );
     }
-  for (const [cx, cz, w, d] of [
-    [0, 0, 62.9, 63.1],
-    [0, -39.55, 60.2, 16],
-    [39.63, 0, 16.2, 60.2],
-    [-39.63, 0, 16.2, 60.2],
-  ]) {
-    block(cx, 20.81, cz, w, 1.06, d, plaster, shade);
-    block(cx, 20.5, cz, w - 0.35, 0.29, d - 0.31, cedar, cedar);
+  });
+  for (const [dx, dz, h] of [
+    [0, 0, 0.88],
+    [-0.22, 0.08, 0.55],
+    [0.16, 0.14, 0.64],
+  ])
+    turning(
+      x + dx,
+      z + dz,
+      [
+        [1.39, 0.065],
+        [1.39 + h * 0.67, 0.053],
+        [1.39 + h, 0.018],
+      ],
+      5,
+      [0x98bdc6, 0xb2cdd4, 0xd5e2db],
+    );
+}
+
+function gardenTree(x, z, height) {
+  turning(
+    x,
+    z,
+    [
+      [0.008, 0.19],
+      [1.12, 0.14],
+    ],
+    7,
+    [0x755e52, 0x8b7263],
+  );
+  turning(
+    x,
+    z,
+    [
+      [1.127, 0.22],
+      [1.5, 0.69],
+      [2.15, 0.83],
+      [height * 0.83, 0.41],
+      [height, 0.11],
+    ],
+    8,
+    [0x526963, 0x6b826d, 0x687764, 0x738877],
+  );
+}
+
+// The portrait, wings and legs share the same carved stone mesh.
+function sculptLamassu() {
+  const base = 0.86;
+  const scale = 0.015;
+  const lengthAt = (pixel) => (342 - pixel) * scale;
+  const heightAt = (pixel) => base + (558 - pixel) * scale;
+
+  // These side profiles follow the reference at its original 664 × 558 pixels.
+  const torso = [
+    [123, 410],
+    [143, 377],
+    [172, 354],
+    [208, 344],
+    [241, 337],
+    [270, 321],
+    [304, 302],
+    [339, 281],
+    [371, 260],
+    [408, 240],
+    [439, 222],
+    [467, 208],
+    [497, 201],
+    [527, 207],
+    [553, 227],
+    [569, 255],
+    [579, 289],
+    [577, 320],
+    [563, 350],
+    [537, 377],
+    [507, 395],
+    [485, 406],
+    [469, 438],
+    [440, 466],
+    [411, 485],
+    [371, 500],
+    [330, 508],
+    [280, 509],
+    [218, 503],
+    [174, 486],
+    [141, 458],
+  ];
+  const face = [
+    [508, 26],
+    [523, 18],
+    [547, 15],
+    [574, 16],
+    [598, 21],
+    [612, 28],
+    [618, 40],
+    [615, 65],
+    [614, 86],
+    [617, 107],
+    [620, 128],
+    [620, 142],
+    [624, 153],
+    [633, 169],
+    [630, 178],
+    [624, 181],
+    [624, 189],
+    [621, 195],
+    [622, 203],
+    [620, 213],
+    [623, 224],
+    [624, 245],
+    [626, 268],
+    [629, 282],
+    [621, 291],
+    [597, 289],
+    [578, 280],
+    [569, 264],
+    [559, 239],
+    [549, 228],
+    [526, 222],
+    [504, 220],
+    [480, 215],
+    [463, 202],
+    [459, 184],
+    [465, 169],
+    [477, 154],
+    [492, 144],
+    [499, 126],
+    [501, 100],
+    [501, 80],
+    [498, 58],
+    [489, 43],
+    [490, 35],
+  ];
+  const frontLeg = [
+    [467, 347],
+    [514, 340],
+    [550, 360],
+    [557, 389],
+    [567, 414],
+    [576, 438],
+    [587, 458],
+    [608, 481],
+    [625, 495],
+    [644, 504],
+    [657, 516],
+    [661, 525],
+    [659, 552],
+    [654, 561],
+    [607, 561],
+    [588, 543],
+    [574, 525],
+    [559, 505],
+    [546, 482],
+    [529, 457],
+    [508, 435],
+    [482, 413],
+    [462, 389],
+    [456, 367],
+  ];
+  const rearLeg = [
+    [137, 379],
+    [160, 358],
+    [198, 354],
+    [237, 355],
+    [263, 379],
+    [289, 411],
+    [286, 438],
+    [273, 462],
+    [252, 484],
+    [226, 511],
+    [237, 526],
+    [271, 530],
+    [303, 530],
+    [324, 538],
+    [332, 550],
+    [323, 557],
+    [161, 558],
+    [150, 550],
+    [145, 538],
+    [151, 514],
+    [156, 491],
+    [146, 473],
+    [127, 449],
+    [126, 420],
+  ];
+  const wing = [
+    [552, 350],
+    [527, 369],
+    [491, 391],
+    [454, 397],
+    [421, 381],
+    [397, 360],
+    [379, 337],
+    [351, 318],
+    [321, 300],
+    [290, 278],
+    [266, 252],
+    [248, 228],
+    [236, 205],
+    [224, 174],
+    [220, 150],
+    [222, 118],
+    [230, 89],
+    [244, 69],
+    [266, 51],
+    [290, 39],
+    [321, 34],
+    [347, 38],
+    [372, 47],
+    [394, 66],
+    [407, 86],
+    [413, 106],
+    [408, 116],
+    [393, 118],
+    [385, 130],
+    [384, 145],
+    [391, 163],
+    [404, 178],
+    [429, 192],
+    [456, 202],
+    [484, 214],
+    [510, 228],
+    [532, 249],
+    [546, 273],
+    [556, 295],
+    [560, 322],
+  ];
+  const tail = [
+    [151, 433],
+    [131, 440],
+    [109, 440],
+    [87, 431],
+    [66, 413],
+    [56, 392],
+    [51, 367],
+    [51, 341],
+    [60, 315],
+    [74, 288],
+    [95, 259],
+    [113, 235],
+    [126, 213],
+    [128, 200],
+    [121, 190],
+    [110, 187],
+    [96, 190],
+    [83, 198],
+    [72, 209],
+    [66, 224],
+    [65, 241],
+    [62, 257],
+    [54, 273],
+    [42, 280],
+    [35, 272],
+    [32, 260],
+    [35, 245],
+    [46, 225],
+    [51, 208],
+    [59, 192],
+    [72, 181],
+    [89, 174],
+    [111, 172],
+    [130, 178],
+    [143, 188],
+    [150, 203],
+    [150, 219],
+    [145, 235],
+    [134, 253],
+    [118, 275],
+    [104, 296],
+    [91, 318],
+    [83, 340],
+    [80, 361],
+    [83, 383],
+    [92, 398],
+    [107, 407],
+    [124, 411],
+    [148, 405],
+  ];
+
+  function profile(outline, width, rounding) {
+    const edges = outline.map(([p, q], i) => {
+      const next = outline[(i + 1) % outline.length];
+      const a = lengthAt(p);
+      const b = heightAt(q);
+      const dz = lengthAt(next[0]) - a;
+      const dy = heightAt(next[1]) - b;
+      return [a, b, dz, dy, 1 / (dz * dz + dy * dy)];
+    });
+    const depths = outline.map(([p]) => lengthAt(p));
+    const heights = outline.map(([, q]) => heightAt(q));
+    const minDepth = Math.min(...depths) - 0.22;
+    const maxDepth = Math.max(...depths) + 0.22;
+    const minHeight = Math.min(...heights) - 0.22;
+    const maxHeight = Math.max(...heights) + 0.22;
+    return (dx, y, z, halfWidth = width, bevelRadius = rounding) => {
+      if (
+        z < minDepth ||
+        z > maxDepth ||
+        y < minHeight ||
+        y > maxHeight ||
+        dx > halfWidth + 0.28
+      )
+        return 1;
+      let inside = false;
+      let nearest = Infinity;
+      for (const [a, b, dz, dy, inv] of edges) {
+        const u = z - a;
+        const v = y - b;
+        const t = Math.max(0, Math.min(1, (u * dz + v * dy) * inv));
+        nearest = Math.min(nearest, (u - dz * t) ** 2 + (v - dy * t) ** 2);
+        if (v < 0 !== v < dy && u < (v * dz) / dy) inside = !inside;
+      }
+      const d = (inside ? -1 : 1) * Math.sqrt(nearest);
+      const bevel = Math.max(0, (d + bevelRadius) / bevelRadius);
+      return (Math.hypot(bevel, dx / halfWidth) - 1) * bevelRadius;
+    };
   }
-  for (const z of columnGrid) block(0, 19.9, z, 59.1, 0.56, 0.42, cedar, cedar);
-  for (const x of [-18, -9, 0, 9, 18])
-    block(x, 20.17, 0, 0.33, 0.33, 59.1, cedar, cedar);
-  for (const s of [-1, 1])
-    local(0, 0, s === 1 ? 0 : -Math.PI / 2, () => {
-      stairFlight(
-        s === 1 ? 8.595 : -41.385,
-        -47.8,
-        3.58,
-        2.98,
-        0.014,
-        Array.from({ length: 11 }, (_, i) => (i + 1) * 0.098 + 0.016),
-        () => ivory,
+
+  const bodyField = profile(torso, 1.12, 0.86);
+  const headField = profile(face, 0.83, 0.49);
+  const frontField = profile(frontLeg, 0.35, 0.3);
+  const rearField = profile(rearLeg, 0.48, 0.42);
+  const wingField = profile(wing, 0.38, 0.31);
+  const tailField = profile(tail, 0.13, 0.17);
+
+  // Sweep the ribs from the shoulder to the rounded outer tips.
+  const ribs = [
+    [
+      [242, 73],
+      [272, 154],
+      [343, 217],
+      [511, 270],
+    ],
+    [
+      [226, 106],
+      [259, 183],
+      [330, 244],
+      [515, 290],
+    ],
+    [
+      [220, 140],
+      [250, 207],
+      [318, 268],
+      [512, 312],
+    ],
+    [
+      [225, 174],
+      [249, 228],
+      [319, 288],
+      [503, 337],
+    ],
+    [
+      [237, 207],
+      [265, 254],
+      [326, 308],
+      [492, 358],
+    ],
+    [
+      [254, 235],
+      [284, 276],
+      [336, 327],
+      [475, 377],
+    ],
+    [
+      [279, 264],
+      [306, 296],
+      [355, 346],
+      [455, 389],
+    ],
+    [
+      [307, 290],
+      [331, 318],
+      [381, 368],
+      [438, 390],
+    ],
+    [
+      [268, 49],
+      [293, 134],
+      [352, 198],
+      [506, 256],
+    ],
+    [
+      [296, 38],
+      [312, 122],
+      [360, 181],
+      [488, 239],
+    ],
+    [
+      [326, 35],
+      [334, 107],
+      [370, 161],
+      [466, 226],
+    ],
+    [
+      [357, 41],
+      [355, 104],
+      [376, 144],
+      [445, 211],
+    ],
+    [
+      [385, 55],
+      [374, 102],
+      [382, 128],
+      [411, 189],
+    ],
+  ].flatMap((curve) => {
+    const [a, b, c, d] = curve.map(([p, q]) => [lengthAt(p), heightAt(q)]);
+    let previous = a;
+    return Array.from({ length: 11 }, (_, i) => {
+      const t = (i + 1) / 11;
+      const u = 1 - t;
+      const current = a.map(
+        (n, j) =>
+          u ** 3 * n +
+          3 * u * u * t * b[j] +
+          3 * u * t * t * c[j] +
+          t ** 3 * d[j],
       );
-      block(0, 0.014, -46.94, 16, 1.066, 2.12, stone, basalt);
-      // The procession is carved into the outboard parapets.
-      for (const side of [-1, 1]) {
+      const [z, y] = previous;
+      const dz = current[0] - z;
+      const dy = current[1] - y;
+      previous = current;
+      return [z, y, dz, dy, 1 / (dz * dz + dy * dy)];
+    });
+  });
+
+  function featherGroove(y, z) {
+    let distance = 0.09 ** 2;
+    for (const [a, b, dz, dy, inv] of ribs) {
+      const u = z - a;
+      const v = y - b;
+      const t = Math.max(0, Math.min(1, (u * dz + v * dy) * inv));
+      distance = Math.min(distance, (u - dz * t) ** 2 + (v - dy * t) ** 2);
+    }
+    return 1 - Math.sqrt(distance) / 0.09;
+  }
+
+  function join(a, b, radius) {
+    const overlap = Math.max(0, radius - Math.abs(a - b)) / radius;
+    return Math.min(a, b) - (overlap * overlap * radius) / 4;
+  }
+
+  function ellipsoid(x, y, z, cx, cy, cz, rx, ry, rz) {
+    return (
+      (Math.hypot((x - cx) / rx, (y - cy) / ry, (z - cz) / rz) - 1) *
+      Math.min(rx, ry, rz)
+    );
+  }
+
+  function sculpt(x, y, z) {
+    const lateral = Math.abs(x);
+    const chest = bodyField(lateral, y, z, 1.01 + 0.21 * Math.cos(z * 0.46));
+    const noseHeight = heightAt(170);
+    const beardHeight = heightAt(244);
+    const beard =
+      0.66 + 0.16 * Math.max(0, 1 - Math.abs((y - beardHeight) / 1.1));
+    const forehead = y > heightAt(111) ? 0.83 : beard;
+    const bridge =
+      Math.max(0, 1 - Math.abs(y - noseHeight) / 0.57) *
+      Math.max(0, Math.min(1, (lengthAt(601) - z) / 0.4));
+    const head = headField(lateral, y, z, forehead * (1 - 0.64 * bridge));
+    let figure = join(chest, head, 0.36);
+
+    const cheek = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.39,
+      heightAt(184),
+      lengthAt(602),
+      0.39,
+      0.36,
+      0.31,
+    );
+    figure = join(figure, cheek, 0.15);
+    const browHeight =
+      heightAt(140) + 0.077 * Math.max(0, 1 - ((lateral - 0.42) / 0.27) ** 2);
+    const brow = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.4,
+      browHeight,
+      lengthAt(611),
+      0.35,
+      0.14,
+      0.25,
+    );
+    figure = join(figure, brow, 0.11);
+    const socket = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.39,
+      heightAt(154),
+      lengthAt(618),
+      0.27,
+      0.142,
+      0.3,
+    );
+    figure = Math.max(figure, -socket);
+    const lid = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.39,
+      heightAt(158),
+      lengthAt(609),
+      0.23,
+      0.082,
+      0.22,
+    );
+    figure = join(figure, lid, 0.11);
+    const nose = ellipsoid(
+      lateral,
+      y,
+      z,
+      0,
+      heightAt(160),
+      lengthAt(620),
+      0.14,
+      0.38,
+      0.24,
+    );
+    const noseTip = ellipsoid(
+      lateral,
+      y,
+      z,
+      0,
+      noseHeight,
+      lengthAt(627),
+      0.235,
+      0.145,
+      0.255,
+    );
+    figure = join(figure, join(nose, noseTip, 0.12), 0.12);
+    const nostril = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.145,
+      heightAt(180),
+      lengthAt(632),
+      0.093,
+      0.074,
+      0.126,
+    );
+    figure = Math.max(figure, -nostril);
+
+    const moustacheHeight = heightAt(194) - lateral * 0.15;
+    const moustache = ellipsoid(
+      lateral,
+      y,
+      z,
+      0.26,
+      moustacheHeight,
+      lengthAt(622),
+      0.29,
+      0.103,
+      0.19,
+    );
+    figure = join(figure, moustache, 0.092);
+    const mouth = ellipsoid(
+      lateral,
+      y,
+      z,
+      0,
+      heightAt(205),
+      lengthAt(629),
+      0.43,
+      0.068,
+      0.23,
+    );
+    figure = Math.max(figure, -mouth);
+
+    // Broaden the buried roots and taper toward the visible wrists and hocks.
+    const shoulder = Math.max(0, Math.min(1, (y - heightAt(459)) / 1.4));
+    const foot = Math.max(0, Math.min(1, (heightAt(522) - y) / 0.45));
+    const foreleg = frontField(
+      Math.abs(lateral - 0.77),
+      y,
+      z + (x > 0 ? 0 : -0.12),
+      0.35 + 0.29 * shoulder,
+      0.3 - 0.19 * foot,
+    );
+    const thigh = Math.max(0, Math.min(1, (y - heightAt(485)) / 1.25));
+    const hindleg = rearField(
+      Math.abs(lateral - 1.11),
+      y,
+      z + (x > 0 ? 0 : 0.16),
+      0.58 + 0.17 * thigh,
+    );
+    figure = join(figure, foreleg, 0.32 + 0.16 * shoulder);
+    figure = join(figure, hindleg, 0.38 + 0.09 * thigh);
+    figure = join(figure, tailField(Math.abs(x + 0.14), y, z), 0.14);
+
+    const wingCenter = 0.97 + 0.15 * (y - 3.7);
+    const wingOffset = Math.abs(lateral - wingCenter);
+    let plume = wingField(wingOffset, y, z);
+    if (Math.abs(plume) < 0.2 && lateral > wingCenter) {
+      plume += 0.064 * featherGroove(y, z);
+    }
+    figure = join(figure, plume, 0.25);
+    return Math.max(figure, base - y);
+  }
+
+  // Adjacent cells share a vertex, so the entire sculpture has a closed skin.
+  const spacing = 0.125;
+  const origin = [-2.9, base - spacing * 0.56, -5.26];
+  const [nx, ny, nz] = [48, 74, 84];
+  const strides = [1, nx, nx * ny];
+  const limits = [nx, ny, nz];
+  const values = new Float32Array(nx * ny * nz);
+  const cells = Array(values.length);
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        values[i + nx * j + nx * ny * k] = sculpt(
+          origin[0] + spacing * i,
+          origin[1] + spacing * j,
+          origin[2] + spacing * k,
+        );
+      }
+    }
+  }
+
+  // Resolve alternating signs before joining the four cells around an edge.
+  // Filling the closest outside corner prevents two sheets sharing that edge.
+  let changed;
+  do {
+    changed = false;
+    for (let k = 0; k < nz - 1; k++) {
+      for (let j = 0; j < ny - 1; j++) {
+        for (let i = 0; i < nx - 1; i++) {
+          const a = i + nx * j + nx * ny * k;
+          for (let axis = 0; axis < 3; axis++) {
+            const u = strides[(axis + 1) % 3];
+            const v = strides[(axis + 2) % 3];
+            const b = a + u;
+            const c = a + v;
+            const d = a + u + v;
+            const inside = values[a] < 0;
+            if (
+              inside !== values[d] < 0 ||
+              inside === values[b] < 0 ||
+              inside === values[c] < 0
+            )
+              continue;
+            const [first, second] = inside ? [b, c] : [a, d];
+            values[values[first] < values[second] ? first : second] = -0.006;
+            changed = true;
+          }
+        }
+      }
+    }
+  } while (changed);
+
+  const corners = Array.from({ length: 8 }, (_, mask) =>
+    strides.reduce(
+      (offset, stride, axis) => offset + ((mask >> axis) & 1) * stride,
+      0,
+    ),
+  );
+  for (let k = 0; k < nz - 1; k++) {
+    for (let j = 0; j < ny - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        const index = i + nx * j + nx * ny * k;
+        const samples = corners.map((offset) => values[index + offset]);
+        if (samples.every((v) => v < 0) || samples.every((v) => v >= 0))
+          continue;
+        const point = [0, 0, 0];
+        let crossings = 0;
+        for (let a = 0; a < 8; a++) {
+          for (let axis = 0; axis < 3; axis++) {
+            if ((a >> axis) & 1) continue;
+            const b = a | (1 << axis);
+            const inside = samples[a] < 0;
+            if (inside === samples[b] < 0) continue;
+            const t = samples[a] / (samples[a] - samples[b]);
+            for (let c = 0; c < 3; c++)
+              point[c] += ((a >> c) & 1) + (c === axis ? t : 0);
+            crossings++;
+          }
+        }
+        cells[index] = [i, j, k].map(
+          (n, axis) => origin[axis] + spacing * (n + point[axis] / crossings),
+        );
+      }
+    }
+  }
+
+  function finish([x, y, z]) {
+    const [px, py] = [342 - z / scale, 558 - (y - base) / scale];
+    const step = 0.105;
+    const dx = sculpt(x + step, y, z) - sculpt(x - step, y, z);
+    const dy = sculpt(x, y + step, z) - sculpt(x, y - step, z);
+    const dz = sculpt(x, y, z + step) - sculpt(x, y, z - step);
+    const sideShade =
+      (0.26 * dx + 0.42 * dy - 0.3 * dz) / (Math.hypot(dx, dy, dz) || 1);
+    const crown = px > 495 && py < 126;
+    const feather =
+      py > 39 &&
+      py < 392 &&
+      px < 552 &&
+      Math.abs(x) >= 1.14 &&
+      Math.abs(x) > 0.97 + 0.15 * (y - 3.7);
+    const beard = px > 568 && py > 208 && py < 286;
+    const eyelid = Math.max(
+      0,
+      1 - ((Math.abs(x) - 0.39) / 0.22) ** 2 - ((py - 155) / 6.6) ** 2,
+    );
+    const lips = Math.max(0, 1 - (x / 0.43) ** 2 - ((py - 205) / 5.9) ** 2);
+    let tone = 0xcbb59a;
+    let pattern = 0;
+    if (crown) {
+      tone = 0xc7ad8e;
+      pattern = 0.13 * Math.cos(py * 0.26);
+    } else if (feather) {
+      tone = 0xd3b795;
+      pattern = -0.5 * featherGroove(y, z);
+    } else if (beard) {
+      tone = 0xbea487;
+      pattern = 0.16 * Math.cos(y * 37) * Math.cos(x * 31);
+    }
+    if (px > 607) pattern -= 0.46 * eyelid + 0.46 * lips;
+    const light = sideShade + pattern;
+    return mixColor(
+      tone,
+      light > 0 ? ivory : 0x8e7666,
+      Math.min(1, Math.abs(light)),
+    );
+  }
+
+  const surface = [];
+  for (let index = 0; index < cells.length; index++) {
+    const point = cells[index];
+    if (!point) continue;
+    const grid = [
+      index % nx,
+      Math.floor(index / nx) % ny,
+      Math.floor(index / strides[2]),
+    ];
+    for (let axis = 0; axis < 3; axis++) {
+      const u = (axis + 1) % 3;
+      const v = (axis + 2) % 3;
+      if (!grid[u] || !grid[v] || grid[axis] >= limits[axis] - 1) continue;
+      const inside = values[index] < 0;
+      if (inside === values[index + strides[axis]] < 0) continue;
+      const face = [
+        point,
+        cells[index - strides[u]],
+        cells[index - strides[u] - strides[v]],
+        cells[index - strides[v]],
+      ];
+      surface.push([finish(point), ...(inside ? face.reverse() : face)]);
+    }
+  }
+  return surface;
+}
+
+const plinthDepth = 10.95;
+const plinthOffset = -0.06;
+
+function lamassu(surface, x, z, angle) {
+  local(x, z, angle, () => {
+    block(0, 0.015, plinthOffset, 6.3, 0.26, plinthDepth, basalt, shade, shade);
+    block(0, 0.279, plinthOffset, 5.94, 0.47, 10.61, stone, shade, warm);
+    block(0, 0.753, plinthOffset, 6.1, 0.103, 10.77, stone, shade, ivory);
+    for (const [color, ...face] of surface) poly(color, ...face);
+  });
+}
+
+// One compact terrace frames the approach, the Gate and the audience hall.
+const gateFront = 11.1;
+const gateRear = 33.9;
+const gateHalfOpening = 4.325;
+const gardenWidth = 14.1;
+const deck = { west: -35, east: 52, front: -14, back: 54, base: -5.5 };
+const courtStone = 0xb8a99b;
+const field = -5.5;
+
+// Two opposed lower flights turn back at their landings and meet at the Gate axis.
+function monumentalStairs(front) {
+  const mid = -2.77;
+  const lower = Array.from(
+    { length: 63 },
+    (_, i) => field + ((mid - field) * (i + 1)) / 63,
+  );
+  const upper = Array.from({ length: 48 }, (_, i) => mid * (1 - (i + 1) / 48));
+  const tread = (i) => (i % 6 === 0 ? ivory : stone);
+  const turnX = 24.115;
+  const center = turnX - 48 * 0.3;
+  for (const side of [-1, 1]) {
+    stairFlight(
+      side > 0 ? 4.9 : -turnX,
+      front - 10,
+      5.5,
+      0.305,
+      field,
+      side > 0 ? lower : lower.toReversed(),
+      tread,
+    );
+    stairFlight(
+      side > 0 ? center : -turnX,
+      front - 2.875,
+      5.75,
+      0.3,
+      field,
+      side > 0 ? upper.toReversed() : upper,
+      tread,
+    );
+    block(
+      side * (turnX + 3.13),
+      field,
+      front - 6.375,
+      6.29,
+      mid - field,
+      12.75,
+      stone,
+      shade,
+    );
+    block(
+      side * (turnX + 6.0),
+      mid + 0.004,
+      front - 6.375,
+      0.48,
+      0.73,
+      12.31,
+      stone,
+      shade,
+      warm,
+    );
+  }
+  block(
+    0,
+    field,
+    front - 2.875,
+    2 * center,
+    -field + 0.005,
+    5.75,
+    stone,
+    shade,
+    courtStone,
+  );
+  block(0, field, front - 15.6, 61, 0.042, 5.72, stone, shade, courtStone);
+  tiledFloor(
+    -30.45,
+    30.45,
+    front - 18.41,
+    front - 12.78,
+    field + 0.049,
+    3.03,
+    [0xb0a194, 0xb9aa9d, 0xaea095, 0xb5a79a],
+  );
+}
+
+function terrace() {
+  const { west, east, front, back, base } = deck;
+  const width = east - west;
+  const depth = back - front;
+  const x = (west + east) / 2;
+  const z = (front + back) / 2;
+  block(x, base, z, width, -base, depth, 0xa49487, 0x9d8d84, courtStone);
+  for (const [cx, cz, angle, span] of [
+    [x, front - 0.019, 0, width],
+    [east + 0.019, z, Math.PI / 2, depth],
+    [x, back + 0.019, Math.PI, width],
+    [west - 0.019, z, -Math.PI / 2, depth],
+  ]) {
+    local(cx, cz, angle, () =>
+      masonry(
+        0,
+        base,
+        0,
+        span,
+        -base,
+        0.94,
+        [0xafa18d, 0xb7aa97, 0xa9998b, 0xb1a095],
+      ),
+    );
+  }
+
+  monumentalStairs(front);
+
+  // Matching end faces let the model builder weld the four corners.
+  const inset = 0.05;
+  const rail = 0.6;
+  const end = inset + rail;
+  for (const side of [-1, 1]) {
+    const outer = side === 1 ? east - end : west + end;
+    const inner = side * 9.94;
+    block(
+      (outer + inner) / 2,
+      0.005,
+      front + inset + rail / 2,
+      Math.abs(outer - inner),
+      0.83,
+      rail,
+      stone,
+      shade,
+      warm,
+    );
+  }
+  block(
+    x,
+    0.005,
+    back - inset - rail / 2,
+    width - 2 * end,
+    0.83,
+    rail,
+    stone,
+    shade,
+    warm,
+  );
+  for (const edge of [west + inset + rail / 2, east - inset - rail / 2]) {
+    block(edge, 0.005, z, rail, 0.83, depth - 2 * end, stone, shade, warm);
+    for (const corner of [front + inset + rail / 2, back - inset - rail / 2])
+      block(edge, 0.005, corner, rail, 0.83, rail, stone, shade, warm);
+    for (let pos = front + 2.2; pos < back - 1.9; pos += 5.4)
+      for (let j = 0; j < 3; j++)
         block(
-          side * 23.45,
-          0.021,
-          -49.67,
-          30.45,
-          2.31,
-          0.48,
+          edge,
+          0.839 + j * 0.141,
+          pos,
+          0.54 - j * 0.105,
+          0.139,
+          1.28 - j * 0.28,
           stone,
           shade,
           ivory,
         );
-        block(side * 23.45, 2.33, -49.67, 30.55, 0.13, 0.57, ivory, shade);
-        for (let i = 0; i < 13; i++)
-          relief(
-            side * (9.1 + i * 2.4),
-            0.14,
-            -49.93,
-            [stone, 0xc7ae96, 0x95a8a1, 0xb78b84][i % 4],
+  }
+
+  // One stone palette ties the arrival court, garden walks and the gate floor together.
+  tiledFloor(
+    west + 0.72,
+    east - 0.72,
+    front + 0.77,
+    back - 0.72,
+    0.013,
+    3.35,
+    [0xb7a89b, 0xbcae9f, 0xb2a398, 0xc0b0a2],
+  );
+  background(() => {
+    // The two buildings share a straight, contrasting crosswalk.
+    paving(16, 22.5, 10.9, 4.75, 0.027, 0x937d7c);
+    for (const side of [-1, 1])
+      paving(16, 22.5 + side * 2.17, 10.9, 0.17, 0.031, warm);
+  });
+}
+
+function gate() {
+  const sides = [-1, 1];
+  const middle = (gateFront + gateRear) / 2;
+  for (const [z, direction] of [
+    [gateFront, 1],
+    [gateRear, -1],
+  ]) {
+    for (const side of sides) {
+      guardianJamb(side * gateHalfOpening, z, side, direction, direction < 0);
+      local(
+        side * 9.55,
+        z - direction * 0.019,
+        direction > 0 ? 0 : Math.PI,
+        () => {
+          masonry(
+            0,
+            0.11,
+            0,
+            5.43,
+            12.66,
+            1.26,
+            [0xc0b1a2, 0xb7a998, 0xc7b6a5],
+          );
+          lotusPanel(0, 8.8, -0.045, 0.93);
+        },
+      );
+    }
+    block(0, 10.88, z + direction * 1.47, 8.65, 3.42, 2.94, stone, shade);
+    local(0, z - direction * 0.176, direction > 0 ? 0 : Math.PI, () => {
+      frieze(0, 13.14, 0, 24.56);
+      ceremonialPanel(0, 12.04, -0.022, 0.65, direction < 0);
+    });
+  }
+  const near = gateFront + 4.81;
+  const far = gateRear - 4.81;
+  block(-11.69, 0.004, middle, 1.34, 14.41, far - near, plaster, stone);
+  for (const [a, b] of [
+    [near, middle - 2.82],
+    [middle + 2.82, far],
+  ])
+    block(11.69, 0.004, (a + b) / 2, 1.34, 14.41, b - a, plaster, stone);
+  block(11.69, 9.81, middle, 1.34, 4.61, 5.638, stone, shade);
+  for (const side of sides)
+    for (const z of [18.32, 26.68])
+      column(side * 5.86, z, 0.015, 13.55, false, true);
+  block(0, 14.43, middle, 25.34, 0.61, 23.39, cedar, cedar, shade);
+  block(0, 15.044, middle, 25.91, 0.49, 24.04, stone, shade, warm);
+  for (const z of [16.83, 19.67, 22.5, 25.33, 28.17])
+    block(0, 14.16, z, 21.84, 0.26, 0.28, cedar, cedar);
+
+  local(-11.0, middle, Math.PI / 2, () => {
+    masonry(0, 0.08, 0, 12.95, 12.9, 1.37, [plaster, 0xb6a9a0, 0xbdb0a1]);
+    ceremonialPanel(0, 7.1, -0.053, 1.36, true);
+    for (const x of [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5])
+      relief(x, 1.31, -0.057, warm);
+  });
+  local(-12.38, middle, -Math.PI / 2, () => {
+    masonry(0, 0.08, 0, 12.94, 13.95, 1.43, [stone, 0xbcac9d, 0xb6a396]);
+    frieze(0, 12.91, -0.18, 12.77);
+    for (const x of [-4, 0, 4]) lotusPanel(x, 8.25, -0.047, 0.92);
+  });
+  for (const x of [-8, 8]) {
+    background(() => paving(x, middle, 0.105, 10.2, 0.025, warm));
+  }
+  background(() => {
+    // Carry the Gate inlay across the threshold in one uninterrupted strip.
+    const start = deck.front + 0.85;
+    const end = gateRear - 0.65;
+    const mid = (start + end) / 2;
+    paving(0, mid, 7.04, end - start, 0.022, 0x8e8281);
+    for (const side of sides)
+      paving(side * 3.26, mid, 0.17, end - start, 0.025, ochre);
+    for (let z = -11.3; z < 32; z += 2.8)
+      poly(
+        teal,
+        [-1.15, 0.028, z],
+        [0, 0.028, z - 0.78],
+        [1.15, 0.028, z],
+        [0, 0.028, z + 0.78],
+      );
+  });
+}
+
+// The portico opens directly onto the Gate's crosswalk.
+function audienceHall() {
+  local(35.6, 27.5, 0, () => {
+    const roof = 14.76;
+    const wallX = 14.52;
+    const wallZ = 14.6;
+    const sideWidth = 1.08;
+    const endWidth = 1.15;
+    const insideX = wallX - sideWidth / 2;
+    const insideZ = wallZ - endWidth / 2;
+    const outsideZ = wallZ + endWidth / 2;
+    const ceiling = roof + 0.015;
+    const entry = 4.08;
+    const sideSpans = (side) =>
+      side < 0
+        ? [
+            [-insideZ, -7.45],
+            [-2.55, insideZ],
+          ]
+        : [[-insideZ, insideZ]];
+
+    // Matching courses across both lintels and all corners give each joint
+    // identical end faces, removed in pairs when the model is assembled.
+    const levels = [0.004, 9.77, 10.44, ceiling];
+    for (let i = 1; i < levels.length; i++) {
+      const y = levels[i - 1];
+      const h = levels[i] - y;
+      for (const side of [-1, 1]) {
+        for (const z of [-wallZ, wallZ]) {
+          block(side * wallX, y, z, sideWidth, h, endWidth, plaster, plaster);
+          block(
+            (side * (insideX + entry)) / 2,
+            y,
+            z,
+            insideX - entry,
+            h,
+            endWidth,
+            plaster,
+            shade,
+          );
+        }
+        block(
+          side * wallX,
+          y,
+          -(18.805 + outsideZ) / 2,
+          sideWidth,
+          h,
+          18.805 - outsideZ,
+          stone,
+          shade,
+        );
+        for (const [left, right] of sideSpans(side))
+          block(
+            side * wallX,
+            y,
+            (left + right) / 2,
+            sideWidth,
+            h,
+            right - left,
+            shade,
+            plaster,
           );
       }
-    });
-  for (const x of [-19.35, 19.35])
-    for (const z of [-18.25, 1.19, 19.12]) brazier(x, hallFloor, z);
-  for (const x of [-22, 22]) brazier(x, hallFloor, -39);
-  background(() => {
-    paving(0, 1.11, 6.56, 49.31, hallFloor + 0.008, 0x7b5566);
-    for (const s of [-1, 1]) {
-      paving(s * 2.97, 1.11, 0.18, 48.8, hallFloor + 0.012, ochre);
-      paving(s * 2.67, 1.11, 0.082, 48.98, hallFloor + 0.013, 0xbb8b79);
+      block(0, y, wallZ, entry * 2, h, endWidth, plaster, shade);
+      if (y >= 10.44) block(0, y, -wallZ, entry * 2, h, endWidth, stone, shade);
+      if (y >= 9.77) block(-wallX, y, -5, sideWidth, h, 4.9, shade, plaster);
     }
-    for (let i = 0; i < 12; i++) {
-      const z = -20.1 + i * 3.82,
-        y = hallFloor + 0.016;
-      poly(
-        0xc99880,
-        [0, y, z - 0.64],
-        [0.83, y, z],
-        [0, y, z + 0.64],
-        [-0.83, y, z],
-      );
-      poly(
-        indigo,
-        [0, y + 0.003, z - 0.36],
-        [0.43, y + 0.003, z],
-        [0, y + 0.003, z + 0.36],
-        [-0.43, y + 0.003, z],
-      );
+
+    for (const z of [-wallZ, wallZ]) {
+      local(0, z, 0, () => {
+        for (const side of [-1, 1]) {
+          masonry(
+            side * 9.28,
+            0.11,
+            -0.595,
+            10.27,
+            roof - 0.32,
+            1.25,
+            [0xb9ab9d, 0xbcb0a7, 0xb2a49d],
+          );
+        }
+        if (z < 0) {
+          ceremonialPanel(0, 12.03, -0.62, 0.76);
+        } else {
+          ceremonialPanel(0, 7.18, -0.624, 1.05, true);
+          for (const side of [-1, 1])
+            lotusPanel(side * 8.44, 7.18, -0.631, 1.27);
+        }
+      });
+    }
+
+    for (const side of [-1, 1])
+      local(side * wallX, 0, (-side * Math.PI) / 2, () => {
+        for (const [left, right] of sideSpans(side)) {
+          const u = (left + right) / 2;
+          masonry(u, 0.09, -0.564, right - left - 0.09, 13.63, 1.43, [
+            plaster,
+            0xb3a5a0,
+            0xbcafa3,
+          ]);
+          if (right - left > 4) {
+            lotusPanel(u, 7.8, -0.586, 1.04);
+            for (let x = left + 1.14; x < right - 1.05; x += 2.1)
+              relief(x, 1.26, -0.583, Math.round(x) % 2 ? warm : stone);
+          }
+        }
+        if (side < 0) {
+          ceremonialPanel(-5, 10.68, -0.583, 0.56);
+          local(-5, 0.583, Math.PI, () =>
+            ceremonialPanel(0, 10.68, 0, 0.56, true),
+          );
+        }
+        frieze(0, 12.65, -0.728, 26.9);
+      });
+
+    local(-15.084, 0, -Math.PI / 2, () => {
+      for (const [left, right] of [
+        [-14, 2.55],
+        [7.45, 14],
+      ]) {
+        const x = (left + right) / 2;
+        masonry(
+          x,
+          0.09,
+          0,
+          right - left - 0.09,
+          13.61,
+          1.32,
+          [0xb7a899, 0xbeb0a1, 0xb4a598, 0xc0b2a4],
+        );
+        for (let i = left + 1.18; i < right - 0.93; i += 2.47)
+          relief(i, 1.04, -0.043, warm);
+        lotusPanel(x, 7.35, -0.041, 1.12);
+      }
+      frieze(0, 12.68, -0.177, 27.9);
+    });
+
+    for (const x of [-10.4, -3.75, 3.75, 10.4]) {
+      column(x, -18.15, 0.017, roof - 0.77, false, true);
+      for (const z of [-9.45, -2.15, 5.35, 11.38])
+        column(x, z, 0.017, roof - 0.77);
+    }
+
+    block(0, ceiling, -2.12, 31.77, 0.51, 35.45, cedar, cedar);
+    block(0, ceiling + 0.51, -2.12, 32.31, 0.69, 36.01, stone, shade);
+    local(0, -19.95, 0, () => frieze(0, roof + 0.05, -0.17, 31.8));
+    for (const z of [-17.8, -12.2, -6.6, -1, 4.6, 10.2])
+      block(0, roof - 0.257, z, 27.76, 0.26, 0.32, cedar, cedar);
+
+    tiledFloor(
+      -13.94,
+      -2.38,
+      -19.15,
+      13.98,
+      0.018,
+      2.24,
+      [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
+    );
+    tiledFloor(
+      2.38,
+      13.94,
+      -19.15,
+      13.98,
+      0.018,
+      2.24,
+      [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
+    );
+    background(() => {
+      paving(0, -2.57, 4.6, 33.13, 0.023, 0x836071);
+      for (const side of [-1, 1])
+        paving(side * 2.11, -2.57, 0.105, 33.1, 0.027, warm);
+      for (let z = -17.6; z < 13; z += 3.7)
+        poly(
+          ochre,
+          [-0.97, 0.028, z],
+          [0, 0.028, z - 0.59],
+          [0.97, 0.028, z],
+          [0, 0.028, z + 0.59],
+        );
+      const y = roof - 0.02;
+      for (const x of [-9.8, 0, 9.8])
+        for (const z of [-9.45, -3.68, 2.1, 7.7, 11.95]) {
+          poly(
+            indigo,
+            [x - 2.34, y, z + 1.97],
+            [x + 2.34, y, z + 1.97],
+            [x + 2.34, y, z - 1.97],
+            [x - 2.34, y, z - 1.97],
+          );
+          poly(
+            ochre,
+            [x - 1.48, y - 0.014, z],
+            [x, y - 0.014, z + 0.95],
+            [x + 1.48, y - 0.014, z],
+            [x, y - 0.014, z - 0.95],
+          );
+        }
+    });
+
+    // Center each pool between the square column bases and clear the walls.
+    for (const side of [-1, 1]) {
+      const x = (side * (3.75 + 10.4)) / 2;
+      brazier(x, 0.019, -11.72, 2);
+      brazier(x, 0.019, 8.36, 2.32);
     }
   });
-  for (const x of [-12.77, 12.77]) {
-    block(x, hallFloor, -27.02, 1.25, 0.35, 1.82, shade, basalt);
-    block(x, 1.47, -27.02, 0.24, 7.5, 1.38, ochre, bronze);
-  }
-});
+}
 
-// Joints in the terrace slabs and warm silhouettes cast by the western jambs.
-background(() => {
-  for (let z = 1.8; z < 39; z += 2.98)
-    for (let i = -7; i <= 7; i++) {
-      const x = i * 3.42 + (Math.floor(z / 2.98) % 2) * 1.71;
-      paving(x, z, 3.36, 0.055, 0.01, 0x98909a);
-      paving(x - 1.67, z + 1.46, 0.055, 2.92, 0.01, 0xa39aa0);
+function garden(x, z) {
+  background(() => {
+    paving(x, z, gardenWidth, 11.5, 0.017, 0x938079);
+    paving(x, z, 13.72, 11.12, 0.021, 0xbcae9b);
+  });
+  gardenFountain(x, z);
+  for (const side of [-1, 1]) {
+    gardenTree(x + side * 5.31, z + 3.33, 4.95 + side * 0.37);
+    gardenTree(x + side * 5.31, z - 3.44, 4.63 - side * 0.2);
+    block(x, 0.025, z + side * 4.93, 7.19, 0.16, 1.15, basalt, shade, 0x827966);
+    for (let i = 0; i < 14; i++) {
+      const fx = x - 3.19 + i * 0.49;
+      const fz = z + side * 4.93 + (i % 2 ? 0.18 : -0.12);
+      const h = 0.47 + (i % 3) * 0.084;
+      turning(
+        fx,
+        fz,
+        [
+          [0.19, 0.041],
+          [h, 0.031],
+        ],
+        5,
+        [0x5b755c, 0x7f9168],
+      );
+      const petal = [0xc97a87, 0xe8c384, 0xa691b6, 0xc76479][i % 4];
+      turning(
+        fx,
+        fz,
+        [
+          [h + 0.004, 0.041],
+          [h + 0.11, 0.148],
+          [h + 0.16, 0.122],
+        ],
+        5,
+        [petal, warm, petal],
+      );
     }
-  for (const s of [-1, 1]) {
-    const x = s * 6.35;
-    poly(
-      0x988895,
-      [x - 1, 0.017, -4.95],
-      [x + 1, 0.017, -4.95],
-      [x + 3.6, 0.017, 4.75],
-      [x + 1.9, 0.017, 4.75],
+  }
+  for (const side of [-1, 1])
+    local(x + side * 3.47, z, Math.PI / 2, () => {
+      for (const end of [-1.03, 1.03])
+        block(end, 0.026, 0, 0.51, 0.43, 0.68, shade, basalt);
+      block(0, 0.459, 0, 2.91, 0.19, 0.95, stone, shade, warm);
+    });
+}
+
+function plain() {
+  block(12, field - 2, 19, 455, 2, 442, 0x82766f, 0x6d646a, 0x887b79);
+  background(() => {
+    for (const direction of [0, 1, -1]) {
+      local(10, 16, (direction * Math.PI) / 2, () => {
+        for (let row = 0; row < 3; row++) {
+          const z = 57 + row * 15;
+          for (let col = -3; col <= 3; col++) {
+            const x = col * 21 + (row % 2) * 5.8;
+            if (direction !== 0 && Math.abs(x) < 24 && z < 69) continue;
+            paving(
+              x,
+              z,
+              14.5 + ((col + 3) % 3),
+              11.8,
+              field + 0.015,
+              [0x8e8872, 0x958775, 0x878674, 0x9a8c7e][(row * 3 + col + 4) % 4],
+            );
+          }
+        }
+      });
+    }
+  });
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 6; col++) {
+      const x = -24 + col * 7.6 + row * 1.7;
+      const z = -53 - row * 8.8 + (col % 3) * 0.86;
+      if (Math.hypot(Math.abs(x - 10) + 3.4, Math.abs(z - 19) + 3.1) > 97)
+        continue;
+      const w = 4.2 + (col % 3) * 0.69;
+      const d = 4.5 + (row % 2) * 0.63;
+      const h = 2.18 + ((row * 3 + col) % 4) * 0.42;
+      const color = [0xb2a095, 0xa9968c, 0xb6a899, 0xaa9c92][(row + col) % 4];
+      local(x, z, Math.PI, () => {
+        block(
+          0,
+          field + 0.004,
+          0,
+          w + 0.22,
+          0.19,
+          d + 0.21,
+          shade,
+          shade,
+          stone,
+        );
+        block(0, field + 0.198, 0, w, h, d, color, 0x9b8a82, stone);
+        block(
+          0,
+          field + h + 0.202,
+          0,
+          w + 0.19,
+          0.21,
+          d + 0.18,
+          0xbeb0a0,
+          0xb5a597,
+          0xc0b1a2,
+        );
+        for (const side of [-1, 1])
+          block(
+            side * (w / 2 - 0.15),
+            field + h + 0.416,
+            0,
+            0.24,
+            0.28,
+            d - 0.13,
+            color,
+            shade,
+          );
+        if ((row + col) % 3 === 0)
+          block(
+            w * 0.16,
+            field + h + 0.416,
+            d * 0.18,
+            0.58,
+            0.71,
+            0.53,
+            0x9e8a7c,
+            shade,
+          );
+        background(() => {
+          const front = -d / 2 - 0.022;
+          const y = field + 0.222;
+          const door = col % 2 ? -w * 0.12 : w * 0.15;
+          poly(
+            cedar,
+            [door - 0.34, y, front],
+            [door + 0.34, y, front],
+            [door + 0.34, y + 1.26, front],
+            [door - 0.34, y + 1.26, front],
+          );
+          const window = col % 2 ? w * 0.26 : -w * 0.22;
+          poly(
+            0x72636a,
+            [window - 0.26, y + 1.06, front],
+            [window + 0.26, y + 1.06, front],
+            [window + 0.26, y + 1.55, front],
+            [window - 0.26, y + 1.55, front],
+          );
+          paving(0, -d / 2 - 0.72, w + 1.06, 1.4, field + 0.02, 0xa79788);
+        });
+      });
+    }
+  }
+
+  // The nearby houses share a well in the open space between the lanes.
+  turning(
+    -13.5,
+    -57.2,
+    [
+      [field + 0.008, 0.96],
+      [field + 0.83, 0.96],
+      [field + 0.9, 0.79],
+      [field + 0.9, 0.65],
+      [field + 0.34, 0.65],
+    ],
+    10,
+    [shade, stone, warm],
+  );
+  for (const side of [-1, 1])
+    turning(
+      -13.5 + side * 1.18,
+      -57.2,
+      [
+        [field + 0.008, 0.12],
+        [field + 2.05, 0.1],
+      ],
+      6,
+      [cedar, bronze],
+    );
+  block(-13.5, field + 2.09, -57.2, 2.94, 0.19, 1.18, cedar, shade, warm);
+}
+
+plain();
+terrace();
+gate();
+audienceHall();
+const lamassuSurface = sculptLamassu();
+lamassu(lamassuSurface, -22.1, gateFront + plinthDepth / 2 - plinthOffset, 0);
+const guardianAxes = [27, 44.2];
+for (const x of guardianAxes) lamassu(lamassuSurface, x, 2.4, 0);
+for (const x of guardianAxes) {
+  const z = -5.65;
+  block(x, 0.018, z, 3.72, 0.47, 1.43, stone, basalt, 0x807c64);
+  for (let i = 0; i < 7; i++) {
+    const fx = x - 1.42 + i * 0.474;
+    const h = 0.79 + (i % 3) * 0.077;
+    turning(
+      fx,
+      z,
+      [
+        [0.491, 0.046],
+        [h, 0.031],
+      ],
+      5,
+      [0x60815f, 0x7c936a],
+    );
+    turning(
+      fx,
+      z,
+      [
+        [h + 0.004, 0.045],
+        [h + 0.13, 0.168],
+        [h + 0.18, 0.128],
+      ],
+      5,
+      [[0xcc7185, 0xe0bc82, 0xaf9abc][i % 3], ivory],
     );
   }
-});
+}
+const gardenAxis = (gateRear + deck.back) / 2;
+const gardenOffset = gateHalfOpening + gardenWidth / 2;
+for (const x of [-gardenOffset, gardenOffset]) garden(x, gardenAxis);
 
-// Inward sky, with the eastern slopes of Kuh-e Rahmat behind the terrace.
-const bands = [
-  [-34, 0x9e7884],
-  [1, 0xbb8791],
-  [17, 0xca9e9d],
-  [33, 0x9c8aaa],
-  [57, 0x67739a],
-  [94, 0x465b85],
-  [135, 0x354974],
-  [192, 0x2d3d64],
+// The open plain is framed by two rings of distant mountain silhouettes.
+const skyColors = [
+  [-34, 0x9f7d8a],
+  [1, 0xf2b58d],
+  [18, 0xd89ea6],
+  [40, 0x9275a0],
+  [65, 0x576694],
+  [101, 0x394a7d],
+  [145, 0x27375e],
+  [192, 0x202c52],
 ];
-const skyRing = (y) => [
-  [-238, y, -206],
-  [371, y, -206],
-  [371, y, 393],
-  [-238, y, 393],
+
+function mixColor(a, b, t) {
+  const blend = (bits) =>
+    Math.round((1 - t) * ((a >> bits) & 255) + t * ((b >> bits) & 255));
+  return (blend(16) << 16) | (blend(8) << 8) | blend(0);
+}
+
+const bands = skyColors.slice(0, -1).flatMap(([y, color], i) => {
+  const [top, next] = skyColors[i + 1];
+  return Array.from({ length: 5 }, (_, j) => [
+    y + ((top - y) * j) / 5,
+    mixColor(color, next, (j + 0.5) / 5),
+  ]);
+});
+bands.push(skyColors.at(-1));
+const skySides = 72;
+const skyPoint = (angle, y, radius) => [
+  10 + Math.sin(angle) * radius,
+  y,
+  19 + Math.cos(angle) * radius,
 ];
+const skyRing = (y) =>
+  Array.from({ length: skySides }, (_, i) =>
+    skyPoint((-i * tau) / skySides, y, 228),
+  );
 for (let i = 0; i + 1 < bands.length; i++) {
-  const a = skyRing(bands[i][0]),
-    b = skyRing(bands[i + 1][0]);
-  for (let j = 0; j < 4; j++) {
-    const k = (j + 1) % 4;
+  const a = skyRing(bands[i][0]);
+  const b = skyRing(bands[i + 1][0]);
+  for (let j = 0; j < skySides; j++) {
+    const k = (j + 1) % skySides;
     poly(bands[i][1], a[j], b[j], b[k], a[k]);
   }
 }
-poly(0x2d3d64, ...skyRing(192).reverse());
+poly(0x202c52, ...skyRing(192).reverse());
 poly(0x9e7884, ...skyRing(-34));
 background(() => {
-  for (const [x, z, y, w, h, c] of [
-    [-125, 291, -14, 150, 58, 0x7780a0],
-    [-38, 246, -14, 110, 69, 0x6a6989],
-    [90, 245, -14, 120, 64, 0x6d6685],
-    [199, 229, -14, 120, 72, 0x5e5b7c],
-    [-87, 210, -14, 112, 43, 0x77708b],
-    [52, 217, -14, 98, 48, 0x69627d],
-    [165, 219, -14, 96, 54, 0x655d79],
-    [256, 221, -14, 108, 59, 0x746783],
-  ])
+  // Each layer follows the azimuth of the same cylinder, across every heading.
+  for (let i = 0; i < 20; i++) {
+    const azimuth = (i * tau) / 20 + 0.048 * Math.sin(i * 7.1);
+    const y = 89 + ((i * 23) % 74);
+    const radius = 164 + (i % 4) * 2.3;
+    const width = 0.16 + ((i * 17) % 11) * 0.019;
+    const height = 6.4 + (i % 5) * 1.42;
+    const color = [0xb5849b, 0x9e799e, 0xb98ca2, 0x8480a6, 0x7074a0][i % 5];
+    const rim = Array.from({ length: 19 }, (_, j) => {
+      const t = j / 18;
+      const a = azimuth + (2 * t - 1) * width;
+      const envelope = j === 18 ? 0 : Math.sin(Math.PI * t);
+      const base = y + (t - 0.5) * height * 0.13;
+      const low = base - envelope * height * 0.14;
+      const high =
+        base + envelope * height * (0.81 + 0.14 * Math.sin(j * 0.63 + i));
+      return [
+        skyPoint(a, low, radius),
+        skyPoint(a, low + (high - low) * 0.35, radius),
+        skyPoint(a, high, radius),
+      ];
+    });
+    for (let j = 1; j < rim.length; j++) {
+      const [a, b, c] = rim[j - 1];
+      const [d, e, f] = rim[j];
+      poly(mixColor(color, 0xd9a0ad, 0.28), a, d, e, b);
+      poly(color, b, e, f, c);
+    }
+  }
+  for (let i = 0; i < 151; i++) {
+    const a = i * 2.399963;
+    const y = 64 + ((i * 71) % 119);
+    const r = i % 9 === 0 ? 0.49 : 0.24 + (i % 4) * 0.042;
+    const distance = 195 + (i % 7) * 0.075;
     poly(
-      c,
-      [x - w, y, z],
-      [x + w, y, z],
-      [x + w * 0.64, y + h * 0.58, z],
-      [x + w * 0.19, y + h * 0.84, z],
-      [x - w * 0.12, y + h, z],
-      [x - w * 0.53, y + h * 0.76, z],
-    );
-  for (const [r, z, c] of [
-    [10, 284, 0x8495b0],
-    [6.75, 283.9, 0xaeb9c5],
-    [4.9, 283.8, 0xf4dfbe],
-  ])
-    disk(-93, 95, z, r, c, 36);
-  for (let i = 0; i < 67; i++) {
-    const x = -175 + ((i * 119) % 470),
-      y = 57 + ((i * 101) % 120);
-    const z = 323 + i * 0.11,
-      r = 0.17 + (i % 5) * 0.066;
-    poly(
-      i % 4 === 0 ? 0xe4c7b1 : 0xabb4c9,
-      [x - r, y, z],
-      [x, y - r, z],
-      [x + r, y, z],
-      [x, y + r, z],
+      i % 4 === 0 ? 0xe6c8c4 : 0xbfc4db,
+      skyPoint(a - r / distance, y, distance),
+      skyPoint(a, y - r, distance),
+      skyPoint(a + r / distance, y, distance),
+      skyPoint(a, y + r, distance),
     );
   }
+  const facets = 52;
+  const crest = (angle, valley, radius, phase) =>
+    radius +
+    18 * valley +
+    7 * Math.sin(angle * 5 + phase) +
+    5 * Math.cos(angle * 3);
+  const nearRadius = 149;
+  const nearPhase = 0.35;
+  for (const [radius, baseHeight, range, shadow, light, phase] of [
+    [184, 26, 29, 0x797596, 0x8b829f, 1.9],
+    [nearRadius, 8, 19, 0x6c647e, 0x83748a, nearPhase],
+  ]) {
+    const ridge = Array.from({ length: facets }, (_, i) => {
+      const angle = (i * tau) / facets;
+      const valley = Math.max(0, -Math.cos(angle)) ** 6;
+      const r = crest(angle, valley, radius, phase);
+      const elevation = Math.max(
+        0,
+        Math.sin(angle * 5 + phase) * 0.44 +
+          Math.cos(angle * 9 - phase) * 0.31 +
+          Math.sin(angle * 17) * 0.17 +
+          0.64,
+      );
+
+      // The outer foothills start beyond the inner skyline at every shared angle.
+      const foot =
+        radius === nearRadius
+          ? r - 48 + 12 * valley - 13 * Math.sin(angle * 7 + phase)
+          : crest(angle, valley, nearRadius, nearPhase) + 5;
+      const h = baseHeight + range * elevation;
+      const point = (distance, y) => [
+        10 + Math.sin(angle) * distance,
+        y,
+        19 + Math.cos(angle) * distance,
+      ];
+      return [
+        point(foot, field - 0.2),
+        point(
+          (foot + r) * 0.5,
+          field + (h - field) * (0.37 + 0.11 * Math.cos(angle * 6 + phase)),
+        ),
+        point(r, h),
+      ];
+    });
+    for (let i = 0; i < ridge.length; i++) {
+      const [footA, slopeA, topA] = ridge[i];
+      const [footB, slopeB, topB] = ridge[(i + 1) % ridge.length];
+      const tint = Math.max(
+        0.06,
+        Math.min(0.94, 0.5 + (topA[1] - topB[1]) / 43),
+      );
+      const foothill = mixColor(shadow, 0x8b8186, 0.34 + tint * 0.46);
+      poly(foothill, footA, footB, slopeB, slopeA);
+      poly(mixColor(shadow, light, tint), slopeA, slopeB, topB, topA);
+    }
+  }
+  for (const [r, z, c] of [
+    [9, 166, 0x8495b0],
+    [6, 165.9, 0xaeb9c5],
+    [4.4, 165.8, 0xf4dfbe],
+  ])
+    disk(-76, 74, z, r, c, 36);
 });
 
 console.log(
   save(
     process.argv[2] ?? new URL("../../docs/models/ARYAN.TXT", import.meta.url),
-    555,
+    520,
   ),
 );

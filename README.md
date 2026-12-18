@@ -33,11 +33,11 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 
-[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/models/ARYAN.TXT) · 59.121 vertici e 84.078 triangoli. Il BSP conta 148.436 frammenti.
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/models/ARYAN.TXT) · 128.520 vertici e 218.702 triangoli. Il BSP conta 328.425 frammenti.
 
-La scena rappresenta il settore nord-ovest della terrazza achemenide intorno al 430 a.C. La doppia scalinata, la Porta di Tutte le Nazioni e l’Apadana si basano sulla [pianta archeologica](https://assets.cambridge.org/97810093/61293/excerpt/9781009361293_excerpt.pdf#page=5) e sulle [descrizioni dei monumenti](https://www.iranicaonline.org/articles/persepolis/). Le misure principali e la disposizione delle colonne seguono le fonti. Le sculture sono semplificate e la distribuzione dei colori, la luce e il belvedere sono interpretazioni sceniche.
+La visita inizia di fronte alla sala d’udienza, con i due lamassu che incorniciano il portico. A sinistra, sopra la doppia scalinata, si trova la Porta con i guardiani scolpiti. Un passaggio laterale in piano collega i due edifici. Un terzo lamassu affianca il cammino verso i giardini.
 
-La visita inizia sul pianerottolo superiore. Attraversa la Porta e gira a destra per l’Apadana, oppure segui il bordo occidentale verso il belvedere. La doppia scalinata si vede dall’alto e la pianura è resa con sagome colorate. Per rigenerare il mondo esegui `node tools/worlds/aryan.js`.
+La pianta è una composizione scenografica ispirata a [Persepoli achemenide](https://www.iranicaonline.org/articles/persepolis/). I pannelli con la figura alata riprendono l’[iconografia achemenide](https://www.iranicaonline.org/articles/achaemenid-visual-reps/), e il villaggio e i campi sullo sfondo si ispirano alle [ricerche sulla pianura](https://archeologie.culture.gouv.fr/en/persepolis). Per rigenerare il mondo esegui `node tools/worlds/aryan.js`.
 
 ### Brumalia
 
