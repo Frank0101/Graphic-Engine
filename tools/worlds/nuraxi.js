@@ -1,7 +1,7 @@
 // Run with node tools/worlds/nuraxi.js [output.TXT]. Coordinates in metres,
 // Y up, the ground at y = -6. Rebuilt from NURAXI.TXT: the original script,
 // written in Python, is lost. Its triangles are drawn one by one, as it did.
-import { createModel } from "../model.js";
+import { createWorld } from "../model.js";
 import {
   montagne,
   stelle,
@@ -17,8 +17,8 @@ import {
   erba,
 } from "./data/nuraxi.js";
 
-const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, background, save } = model;
+const model = createWorld("nuraxi", { decimals: 3 });
+const { poly, disk, doubleSided, boundary, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -155,20 +155,23 @@ const sky = [
   0x10182b,
 ];
 const [W, E, S, N] = [-142, 142, -64, 202];
-sky.forEach((col, i) => {
-  const a = -28 + 12 * i,
-    b = a + 12;
-  tri(col, [E, a, S], [W, a, S], [E, b, S]);
-  tri(col, [W, b, S], [E, b, S], [W, a, S]);
-  tri(col, [W, a, S], [W, a, N], [W, b, N]);
-  tri(col, [W, b, N], [W, b, S], [W, a, S]);
-  tri(col, [W, a, N], [E, a, N], [E, b, N]);
-  tri(col, [E, b, N], [W, b, N], [W, a, N]);
-  tri(col, [E, a, N], [E, a, S], [E, b, N]);
-  tri(col, [E, b, S], [E, b, N], [E, a, S]);
+boundary(() => {
+  sky.forEach((col, i) => {
+    const a = Math.max(-6, -28 + 12 * i),
+      b = -16 + 12 * i;
+    if (b <= a) return;
+    tri(col, [E, a, S], [W, a, S], [E, b, S]);
+    tri(col, [W, b, S], [E, b, S], [W, a, S]);
+    tri(col, [W, a, S], [W, a, N], [W, b, N]);
+    tri(col, [W, b, N], [W, b, S], [W, a, S]);
+    tri(col, [W, a, N], [E, a, N], [E, b, N]);
+    tri(col, [E, b, N], [W, b, N], [W, a, N]);
+    tri(col, [E, a, N], [E, a, S], [E, b, N]);
+    tri(col, [E, b, S], [E, b, N], [E, a, S]);
+  });
+  tri(0x10182b, [W, 152, S], [W, 152, N], [E, 152, N]);
+  tri(0x10182b, [E, 152, N], [E, 152, S], [W, 152, S]);
 });
-tri(0x10182b, [W, 152, S], [W, 152, N], [E, 152, N]);
-tri(0x10182b, [E, 152, N], [E, 152, S], [W, 152, S]);
 
 // The sun and the stars face the village.
 background(() => {
@@ -218,21 +221,28 @@ background(() =>
 );
 
 // ── Ground ──────────────────────────────────────────────────────────
-tri(0x403338, [W, -6.1, S], [E, -6.1, S], [E, -6.1, N]);
-tri(0x403338, [E, -6.1, N], [W, -6.1, N], [W, -6.1, S]);
+boundary(() => {
+  for (const [x, u, z, v] of [
+    [W, E, S, -35],
+    [W, E, 165, N],
+    [W, -88, -35, 165],
+    [88, E, -35, 165],
+  ])
+    poly(0x403338, [x, -6, z], [u, -6, z], [u, -6, v], [x, -6, v]);
 
-// Fields in cells of 8 m and the path to the nuraghe.
-for (let j = 0; j < 25; j++)
-  for (let i = 0; i < 22; i++) {
-    const x = -88 + 8 * i,
-      z = -35 + 8 * j,
-      col = shade(
-        i === 10 || i === 11 ? 0x503d38 : 0x403534,
-        +suolo[22 * j + i],
-      );
-    tri(col, [x, -6, z], [x + 8, -6, z], [x + 8, -6, z + 8]);
-    tri(col, [x + 8, -6, z + 8], [x, -6, z + 8], [x, -6, z]);
-  }
+  // Fields in cells of 8 m and the path to the nuraghe.
+  for (let j = 0; j < 25; j++)
+    for (let i = 0; i < 22; i++) {
+      const x = -88 + 8 * i,
+        z = -35 + 8 * j,
+        col = shade(
+          i === 10 || i === 11 ? 0x503d38 : 0x403534,
+          +suolo[22 * j + i],
+        );
+      tri(col, [x, -6, z], [x + 8, -6, z], [x + 8, -6, z + 8]);
+      tri(col, [x + 8, -6, z + 8], [x, -6, z + 8], [x, -6, z]);
+    }
+});
 for (const [x, z, w, d, slant, s, t = s] of sentiero) {
   tri(
     shade(0x5d4640, s),
@@ -838,8 +848,6 @@ for (const [x, z] of corners)
     };
   });
 
-  // The tunnel into the chamber runs under the lintel, as far as its ring.
-  keep.lintel = rows.find(({ y0 }) => Math.abs(y0 - entrance.top) < 1e-6).r0;
   rows.forEach(({ y0, y1, r0, cuts, tones }, c) => {
     const next = rows[c + 1],
       [o0, o1] = [cuts[0][1], cuts.at(-1)[1]];
@@ -904,6 +912,18 @@ for (const [x, z] of corners)
       );
     }
     top.push({ a: o1, p: at(r0)(o1, y1) });
+
+    // The last open course meets the straight lintel on a trapezoid.
+    // Reuse the four ends of the ledges and stop the tunnel at its lip.
+    if (next && underDoor(y0) && !underDoor(y1)) {
+      const point = at(next.r0);
+      keep.lintel = toward(centre, [
+        point(o0, y1),
+        point(o1, y1),
+        point(next.cuts.at(-2)[0], y1),
+        point(next.cuts[0][0], y1),
+      ]);
+    }
 
     // The capstone closes the last ring.
     if (!next)
@@ -990,26 +1010,11 @@ function tunnel(z0, z1) {
   }
 }
 chance("tunnels");
-{
-  const { z, lintel } = keep,
-    w = entrance.half,
-    y1 = entrance.top,
-    // Under the inner lintel, whose straight edge leaves the round ledges.
-    z1 = z - lintel * Math.cos(Math.asin((w + 1.4) / lintel)) + 0.3;
-  tunnel(z - towerRadius(keep.r0, keep.top)(-6) - 0.3, z1);
-  poly(
-    roll(0x222a2a, 14),
-    ...toward(
-      [0, -2, z1],
-      [
-        [-w - 1.5, y1 - 0.01, z - lintel - 0.2],
-        [w + 1.5, y1 - 0.01, z - lintel - 0.2],
-        [w + 1.5, y1 - 0.01, z1],
-        [-w - 1.5, y1 - 0.01, z1],
-      ],
-    ),
-  );
-}
+tunnel(
+  keep.z - towerRadius(keep.r0, keep.top)(-6) - 0.3,
+  Math.min(...keep.lintel.map((p) => p[2])),
+);
+poly(roll(0x222a2a, 14), ...keep.lintel);
 
 // Curtain walls. A face lies along x or z from u0 to u1, its outside
 // towards outward; battered faces lean inwards by lean metres per metre.
@@ -1444,7 +1449,7 @@ doubleSided(() => {
 
 console.log(
   save(
-    process.argv[2] ?? new URL("../../docs/models/NURAXI.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/worlds/NURAXI.TXT", import.meta.url),
     550,
   ),
 );

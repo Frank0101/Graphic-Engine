@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cameraRotation, lightRotation } from "../docs/src/trig.js";
+import { cameraRotation, lightRotation } from "../../docs/engine/trig.js";
 
 test("Camera interpolates between samples, including the short interval before 2π", () => {
   const turn = 2 * Math.PI;

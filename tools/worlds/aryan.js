@@ -1,8 +1,9 @@
-import { createModel, tau } from "../model.js";
+import { createWorld, tau } from "../model.js";
 
-const { background, box, disk, local, paving, poly, save } = createModel({
-  shadePolygon: (color, points) => shadeStone(color, points, carvedNormal),
-});
+const { boundary, background, box, disk, local, paving, poly, save } =
+  createWorld("aryan", {
+    shadePolygon: (color, points) => shadeStone(color, points, carvedNormal),
+  });
 const stone = 0xbeb1a5;
 const warm = 0xd8b791;
 const shade = 0x807b8d;
@@ -560,6 +561,7 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
   // incident triangles then compute the same point, regardless of winding.
   function contour(raised, flat, face, lower, upper) {
     const axis = face ? 2 : 0;
+
     // Keep the shared edge of the first sample next to the corner intact.
     // Its other triangle wraps around the jamb and is split at the arris.
     if (face && raised[0] < (center - Math.min(lower[0], upper[0])) / halfSteps)
@@ -1981,12 +1983,14 @@ function monumentalStairs(front) {
       warm,
     );
   }
+
+  // Match both upper flights so their shared end faces cancel exactly.
   block(
     0,
     field,
     front - 2.875,
     2 * center,
-    -field + 0.005,
+    -field,
     5.75,
     stone,
     shade,
@@ -2431,7 +2435,6 @@ function garden(x, z) {
 }
 
 function plain() {
-  block(12, field - 2, 19, 455, 2, 442, 0x82766f, 0x6d646a, 0x887b79);
   background(() => {
     for (const direction of [0, 1, -1]) {
       local(10, 16, (direction * Math.PI) / 2, () => {
@@ -2611,7 +2614,7 @@ lighting = false;
 
 // The open plain is framed by two rings of distant mountain silhouettes.
 const skyColors = [
-  [-34, 0x9f7d8a],
+  [field, 0x9f7d8a],
   [1, 0xf2b58d],
   [18, 0xd89ea6],
   [40, 0x9275a0],
@@ -2645,16 +2648,18 @@ const skyRing = (y) =>
   Array.from({ length: skySides }, (_, i) =>
     skyPoint((-i * tau) / skySides, y, 228),
   );
-for (let i = 0; i + 1 < bands.length; i++) {
-  const a = skyRing(bands[i][0]);
-  const b = skyRing(bands[i + 1][0]);
-  for (let j = 0; j < skySides; j++) {
-    const k = (j + 1) % skySides;
-    poly(bands[i][1], a[j], b[j], b[k], a[k]);
+boundary(() => {
+  for (let i = 0; i + 1 < bands.length; i++) {
+    const a = skyRing(bands[i][0]);
+    const b = skyRing(bands[i + 1][0]);
+    for (let j = 0; j < skySides; j++) {
+      const k = (j + 1) % skySides;
+      poly(bands[i][1], a[j], b[j], b[k], a[k]);
+    }
   }
-}
-poly(0x202c52, ...skyRing(192).reverse());
-poly(0x9e7884, ...skyRing(-34));
+  poly(0x202c52, ...skyRing(192).reverse());
+  poly(0x887b79, ...skyRing(field));
+});
 background(() => {
   // Each layer follows the azimuth of the same cylinder, across every heading.
   for (let i = 0; i < 20; i++) {
@@ -2764,7 +2769,7 @@ background(() => {
 
 console.log(
   save(
-    process.argv[2] ?? new URL("../../docs/models/ARYAN.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/worlds/ARYAN.TXT", import.meta.url),
     520,
   ),
 );

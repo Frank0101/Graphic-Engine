@@ -1,6 +1,6 @@
-import { createModel, tau } from "../model.js";
+import { createWorld, tau } from "../model.js";
 
-const { background, doubleSided, poly, save } = createModel();
+const { boundary, background, doubleSided, poly, save } = createWorld("umbra");
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const rgb = (r, g, b) =>
   (Math.round(255 * clamp(r)) << 16) |
@@ -59,7 +59,7 @@ function nebula([x, y, z]) {
     0.12 + 0.61 * magenta + 0.53 * teal - 0.15 * dust + glint,
   );
 }
-sphere([0, 0, 0], 238, 72, 42, nebula, true);
+boundary(() => sphere([0, 0, 0], 238, 72, 42, nebula, true));
 
 function random(seed) {
   return () => {
@@ -252,7 +252,7 @@ background(() => {
 // Keep the published asset path available to cached releases.
 console.log(
   save(
-    process.argv[2] ?? new URL("../../docs/models/UMBRA.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/worlds/UMBRA.TXT", import.meta.url),
     560,
   ),
 );

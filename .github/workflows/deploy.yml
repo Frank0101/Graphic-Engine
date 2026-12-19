@@ -22,14 +22,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      - run: node --test
+      - run: npm test
       - name: Keep browser modules from the same release together
         run: |
-          # Relative imports inherit this directory, including nested imports.
-          # Keep src/ available to older HTML during the Pages cache window.
-          cp -R docs/src "docs/src-$GITHUB_SHA"
-          sed -i "s|./src/main.js|./src-$GITHUB_SHA/main.js|;s|./style.css|./style.css?v=$GITHUB_SHA|" docs/index.html
-          test -s "docs/src-$GITHUB_SHA/main.js"
+          # Keep relative imports and the BSP worker inside one versioned tree.
+          release="release-$GITHUB_SHA"
+          mkdir "docs/$release"
+          cp -R docs/app docs/engine "docs/$release/"
+          sed -i.bak "s|[.]/app/main.js|./$release/app/main.js|;s|[.]/style.css|./style.css?v=$GITHUB_SHA|" docs/index.html
+          rm docs/index.html.bak
+          grep -Fq "./$release/app/main.js" docs/index.html
+          test -s "docs/$release/app/main.js"
+          test -s "docs/$release/engine/bsp.js"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

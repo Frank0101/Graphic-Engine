@@ -1,6 +1,7 @@
-import { createModel, tau } from "../model.js";
+import { createWorld, tau } from "../model.js";
 
-const { background, disk, doubleSided, local, poly, save } = createModel();
+const { boundary, background, disk, doubleSided, local, poly, save } =
+  createWorld("ninfea");
 const segments = 64;
 const poolZ = 18;
 const waterY = -0.36;
@@ -50,7 +51,7 @@ function ground() {
     [3.18, 0.6],
     [4.1, 0.5],
   ];
-  background(() => {
+  boundary(() => {
     for (let i = 0; i < segments; i++) {
       for (let j = 0; j + 1 < contours.length; j++) {
         const a = poolPoint(i, ...contours[j]);
@@ -61,6 +62,23 @@ function ground() {
         poly(pick(r, floor), a, c, d);
       }
     }
+
+    // Connect the outer contour to all four sides of the forest.
+    const edgePoint = (i) => {
+      const a = (i * tau) / segments,
+        x = Math.cos(a),
+        z = Math.sin(a),
+        r = 85 / Math.max(Math.abs(x), Math.abs(z));
+      return [x * r, 0.5, poolZ + z * r];
+    };
+    for (let i = 0; i < segments; i++)
+      poly(
+        floor[i % floor.length],
+        poolPoint(i, 4.1, 0.5),
+        edgePoint(i),
+        edgePoint(i + 1),
+        poolPoint(i + 1, 4.1, 0.5),
+      );
     const radii = [0.14, 0.35, 0.57, 0.76, 0.9, 1];
     for (let i = 0; i < segments; i++) {
       poly(
@@ -622,7 +640,7 @@ function sky() {
   const edge = 85,
     z = poolZ,
     levels = [
-      [-8, 0x344967],
+      [0.5, 0x344967],
       [8, 0x334967],
       [19, 0x3b5072],
       [33, 0x2d3d62],
@@ -645,9 +663,8 @@ function sky() {
     }
   }
   poly(0x1e2442, ...ring(88).reverse());
-  poly(0x344967, ...ring(-8));
 }
-sky();
+boundary(sky);
 
 background(() => {
   for (const [radius, z, color] of [
@@ -746,7 +763,7 @@ background(() => {
 
 console.log(
   save(
-    process.argv[2] ?? new URL("../../docs/models/NINFEA.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/worlds/NINFEA.TXT", import.meta.url),
     520,
   ),
 );

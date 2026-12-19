@@ -208,3 +208,20 @@ export function buildBSP(world, state) {
     xy: new Float64Array(v.length * 2),
   };
 }
+
+function bspWorker({ data }) {
+  const tree = buildBSP(data.world, data);
+  const buffers = Object.values(tree)
+    .filter(ArrayBuffer.isView)
+    .map((value) => value.buffer);
+  self.postMessage(tree, buffers);
+}
+
+// Register only when this module is the worker entry point.
+if (
+  typeof WorkerGlobalScope !== "undefined" &&
+  self instanceof WorkerGlobalScope &&
+  self.location.href === import.meta.url
+) {
+  self.onmessage = bspWorker;
+}

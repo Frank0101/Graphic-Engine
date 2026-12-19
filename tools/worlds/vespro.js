@@ -1,6 +1,6 @@
 // Run with node tools/worlds/vespro.js [output.TXT]. Coordinates in metres, Y up.
 // The ground lies at y = -6. Rebuilt from VESPRO.TXT: the original script is lost.
-import { createModel } from "../model.js";
+import { createWorld } from "../model.js";
 import {
   colline,
   selciato,
@@ -14,8 +14,8 @@ import {
   stelle,
 } from "./data/vespro.js";
 
-const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, background, save } = model;
+const model = createWorld("vespro", { decimals: 3 });
+const { poly, disk, doubleSided, boundary, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -100,7 +100,7 @@ function lancet(x, y, z, w, h, col) {
 // ── Sky ─────────────────────────────────────────────────────────────
 // A closed box seen from inside, in horizontal bands up to the zenith.
 const skyBands = [
-  [-16, 0xce8551],
+  [-6, 0xce8551],
   [-5, 0xb86a52],
   [6, 0x975256],
   [17, 0x713e50],
@@ -116,15 +116,17 @@ const skyBands = [
   [137],
 ];
 const [W, E, S, N] = [-160, 160, -155, 78];
-for (let i = 0; i + 1 < skyBands.length; i++) {
-  const [a, col] = skyBands[i],
-    b = skyBands[i + 1][0];
-  poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-  poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-  poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-  poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-}
-poly(0x0d1223, [W, 137, S], [W, 137, N], [E, 137, N], [E, 137, S]);
+boundary(() => {
+  for (let i = 0; i + 1 < skyBands.length; i++) {
+    const [a, col] = skyBands[i],
+      b = skyBands[i + 1][0];
+    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+  }
+  poly(0x0d1223, [W, 137, S], [W, 137, N], [E, 137, N], [E, 137, S]);
+});
 
 // The setting sun behind the tree.
 background(() => {
@@ -248,17 +250,21 @@ const ground = 0x242336,
   kerb = 0x997150;
 
 // The village floor in strips of 5 m, so that the BSP has short pieces.
+boundary(() => {
+  for (let z = -55; z < 60; z += 5) {
+    flat(ground, -54, -8, z, z + 5);
+    flat(street, -8, 8, z, z + 5);
+    flat(ground, 8, 54, z, z + 5);
+  }
+  flat(ground, -160, -54, -55, 60);
+  flat(ground, 54, 160, -55, 60);
+  flat(ground, -160, 160, 60, 78);
+  flat(ground, -160, 160, -155, -55);
+});
 for (let z = -55; z < 60; z += 5) {
-  flat(ground, -54, -8, z, z + 5);
-  flat(street, -8, 8, z, z + 5);
-  flat(ground, 8, 54, z, z + 5);
   flat(kerb, -8, -7.5, z, z + 5, -5.96);
   flat(kerb, 7.5, 8, z, z + 5, -5.96);
 }
-flat(ground, -160, -54, -55, 60);
-flat(ground, 54, 160, -55, 60);
-flat(ground, -160, 160, 60, 78);
-flat(ground, -160, 160, -155, -55);
 
 // The road out of the village.
 flat(street, -8, 8, -110, -55, -5.98);
@@ -589,7 +595,7 @@ for (let k = 0; k < 8; k++) {
 
 console.log(
   save(
-    process.argv[2] ?? new URL("../../docs/models/VESPRO.TXT", import.meta.url),
+    process.argv[2] ?? new URL("../../docs/worlds/VESPRO.TXT", import.meta.url),
     570,
   ),
 );

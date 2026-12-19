@@ -1,6 +1,13 @@
-// Run with node tools/part.js MODEL.TXT primo-triangolo [quanti]
 // Prints the triangles of a part with architectural points (Y up) and colours.
+import { showHelp } from "./cli.js";
 import { readFileSync } from "node:fs";
+
+showHelp(`node tools/part.js MODEL.TXT primo-triangolo [quanti]
+Stampa vertici, colori e flag a partire dal triangolo indicato (indice da 0).
+Parte da 1 triangolo o dalla quantità richiesta e include i successivi
+finché condividono vertici con quelli già inclusi. Y verso l’alto.
+Esempio: node tools/part.js docs/worlds/ARYAN.TXT 0 3`);
+
 const [file, first, count = 1] = process.argv.slice(2);
 const lines = readFileSync(file, "utf8").trim().split("\n");
 const nv = +lines[1].split(",")[0];

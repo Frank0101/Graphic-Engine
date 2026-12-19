@@ -1,9 +1,9 @@
 import { selectWorld } from "./worlds.js";
 import { phoneControls } from "./touch.js";
-import { RotateLight } from "./light.js";
-import { Engine, Depth } from "./engine.js";
-import { buildBSP } from "./bsp.js";
-import { createFuture } from "./future.js";
+import { RotateLight } from "../engine/light.js";
+import { Engine, Depth } from "../engine/engine.js";
+import { buildBSP } from "../engine/bsp.js";
+import { createFuture } from "../engine/future.js";
 const $ = (id) => document.getElementById(id),
   cv = $("cv"),
   surface = $("surface"),
@@ -63,7 +63,7 @@ async function prepareTree(world, state, signal) {
   if (typeof Worker === "undefined") return buildBSP(world, state);
   let worker;
   try {
-    worker = new Worker(new URL("./bsp-worker.js", import.meta.url), {
+    worker = new Worker(new URL("../engine/bsp.js", import.meta.url), {
       type: "module",
     });
     return await new Promise((resolve, reject) => {
@@ -89,7 +89,7 @@ async function prepareTree(world, state, signal) {
 
 async function loadWorld(selected, signal) {
   const response = await fetch(
-    new URL("../models/" + selected.file, import.meta.url),
+    new URL("./worlds/" + selected.file, document.baseURI),
     { signal },
   );
   if (!response.ok) throw Error(selected.file + " · HTTP " + response.status);

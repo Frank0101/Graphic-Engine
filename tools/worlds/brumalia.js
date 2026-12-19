@@ -2,11 +2,11 @@
 // at dusk: a lane of wooden huts leads from the gate to a square with an ice
 // rink and the great tree, among snowy hills, firs and far mountains.
 // Coordinates in metres, Y up, the snow of the market at y = 0, written 6 m
-// lower: the ground of every world lies at y = -6.
-import { createModel, tau } from "../model.js";
+// lower to align the market with the initial camera.
+import { createWorld, tau } from "../model.js";
 
-const model = createModel(),
-  { background, local, save } = model;
+const model = createWorld("brumalia"),
+  { boundary, background, local, save } = model;
 const poly = (color, ...points) =>
   model.poly(color, ...points.map(([x, y, z]) => [x, y - 6, z]));
 
@@ -213,18 +213,20 @@ const dusk = [
   0x46528d, 0x3a4881, 0x313f74, 0x2a3768, 0x24305d, 0x1f2a53, 0x1b254a,
   0x182143, 0x161e3d,
 ];
-const [W, E, S, N, T] = [-230, 230, -230, 230, 232];
-for (let i = 0; i < 21; i++) {
-  const col = dusk[i] ?? 0x141b37,
-    a = -20 + 12 * i,
-    b = a + 12;
-  poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-  poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-  poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-  poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-}
-poly(0x131a35, [W, T, S], [W, T, N], [E, T, N], [E, T, S]);
-
+const [W, E, S, N, T] = [-230, 230, -228, 232, 232];
+boundary(() => {
+  for (let i = 0; i < 21; i++) {
+    const col = dusk[i] ?? 0x141b37,
+      a = Math.max(24, -20 + 12 * i),
+      b = -8 + 12 * i;
+    if (b <= a) continue;
+    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+  }
+  poly(0x131a35, [W, T, S], [W, T, N], [E, T, N], [E, T, S]);
+});
 background(() => {
   // The moon over the mountains, and the first stars.
   const moon = [70, 138, 226];
@@ -289,6 +291,7 @@ const lamps = [];
 const market = (x, z) => Math.max(Math.abs(x) / 52, Math.abs(z - 2) / 70);
 
 function height(x, z) {
+  if (Math.abs(x) === 230 || Math.abs(z - 2) === 230) return 24;
   const d = market(x, z);
   const bumps =
     3 * Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.05 - 0.4) +
@@ -316,7 +319,7 @@ function snow(x, z) {
 }
 
 function ground() {
-  background(() => {
+  boundary(() => {
     for (let j = 0; j + 1 < zs.length; j++)
       for (let i = 0; i + 1 < xs.length; i++) {
         const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
@@ -599,7 +602,7 @@ function fir(
   if (trunk) {
     const r = H * 0.045;
     loft(
-      [ring(x, base - 0.3, z, r, 6), ring(x, base + H * 0.14, z, r * 0.8, 6)],
+      [ring(x, base, z, r, 6), ring(x, base + H * 0.14, z, r * 0.8, 6)],
       0x4e3424,
       false,
     );
@@ -973,7 +976,7 @@ for (let i = 0; i < 260; i++) {
 console.log(
   save(
     process.argv[2] ??
-      new URL("../../docs/models/BRUMALIA.TXT", import.meta.url),
+      new URL("../../docs/worlds/BRUMALIA.TXT", import.meta.url),
     520,
   ),
 );

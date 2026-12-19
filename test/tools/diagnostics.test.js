@@ -1,0 +1,146 @@
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { diagnostics } from "../../tools/diagnostics.js";
+import { command } from "../fixtures/cli.js";
+
+function capture(t, options) {
+  const log = t.mock.method(console, "error", () => {});
+  const { report, finish } = diagnostics(options);
+  return {
+    report,
+    result() {
+      finish({ triangoli: 20 });
+      return log.mock.calls[0].arguments[0];
+    },
+  };
+}
+
+test("Bounds include the full edge or triangle and preserve global counts", (t) => {
+  const { report, result } = capture(t, { bounds: [-2, 2, 0, 4] });
+  report("allineati", [-2, 100, 0], [2, 0, 4], [0, 1, 1]);
+  report("allineati", [0, 0, 0], [1, 0, 1], [3, 0, 1]);
+  report("aperti", [0, 0, 0], [1, 0, -1]);
+  const text = result();
+  assert.match(text, /allineati: 1 in zona su 2/);
+  assert.match(text, /aperti: 0 in zona su 1/);
+  assert.doesNotMatch(text, /3,0,1|1,0,-1/);
+});
+
+test("Errors outside the selected area still block the save", () => {
+  const { report, finish } = diagnostics({
+    bounds: [0, 1, 0, 1],
+    groups: true,
+  });
+  report("invertiti", [2, 0, 2], [3, 0, 2]);
+  assert.throws(() => finish({}), /ERRORE invertiti: 0 in zona su 1/);
+});
+
+test("The eight busiest cubes are ranked per category after filtering", (t) => {
+  const { report, result } = capture(t, {
+    groups: true,
+    bounds: [-10, 100, 0, 1],
+  });
+  for (let i = 0; i < 9; i++)
+    report("aperti", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
+  for (let i = 0; i < 3; i++) report("aperti", [-9, 0, 0], [-1, 0, 0]);
+  report("aperti", [-12, 0, 0], [-1, 0, 0]);
+  report("allineati", [64, 0, 0], [65, 0, 0], [66, 0, 1]);
+  const text = result();
+  assert.match(text, /aperti: 12 in zona su 13\n  \[-8,0,0\] 3/);
+  assert.equal(text.match(/^  \[/gm).length, 9);
+  assert.match(text, /allineati: 1 in zona su 1\n  \[64,0,0\] 1/);
+});
+
+test("The CLI explains its options and rejects invalid input before generation", (t) => {
+  const { run } = command(t, "diagnostics");
+  assert.match(run("--help"), /--groups.*--bounds/);
+  assert.throws(() => run("../model"), /diagnostics.js/);
+});
+
+test("Groups use the first edge after rounding both ends to centimetres", (t) => {
+  const { report, result } = capture(t, { groups: true });
+  report("allineati", [7.996, 0, 20], [7.996, 1, 20], [5, 0, 20]);
+  report("aperti", [-8.004, 0, 20], [-8.004, 1, 20]);
+  const text = result();
+  assert.match(text, /allineati: 1\n  \[8,0,16\] 1/);
+  assert.match(text, /aperti: 1\n  \[-8,0,16\] 1/);
+});
+
+test("CLI bounds include or exclude a whole double-sided piece as in closed.js", (t) => {
+  const { file } = command(t, "diagnostics");
+  mkdirSync(file("tools/worlds"), { recursive: true });
+  writeFileSync(file("package.json"), '{"type":"module"}');
+  symlinkSync(
+    fileURLToPath(new URL("../../docs", import.meta.url)),
+    file("docs"),
+    "dir",
+  );
+  for (const name of ["diagnostics", "model", "solids", "shell"])
+    copyFileSync(
+      new URL("../../tools/" + name + ".js", import.meta.url),
+      file("tools/" + name + ".js"),
+    );
+  writeFileSync(
+    file("tools/worlds/sample.js"),
+    `
+    import {createModel} from "../model.js";
+    const model=createModel();
+    const a=[7.996,0,20], b=[7.996,1,20];
+    model.doubleSided(()=>{
+      model.poly(0x010203,a,b,[5,0,20]);
+      model.poly(0x010203,b,a,[10,1,20]);
+    });
+    model.poly(0x010203,[9,2,20],[9,2,20],[9,3,20]);
+    model.save(process.argv[2]);
+    console.log(process.argv[2]);
+  `,
+  );
+
+  function run(...args) {
+    return spawnSync(
+      process.execPath,
+      [file("tools/diagnostics.js"), "sample", ...args],
+      { encoding: "utf8" },
+    );
+  }
+  const partial = run("--bounds", "5", "8", "20", "20", "--groups");
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.match(partial.stderr, /doppi: 0 in zona su 2/);
+  assert.doesNotMatch(partial.stderr, /\[8,0,16\]/);
+  assert.match(
+    partial.stderr,
+    /INFO poligoni collassati scartati: 0 in zona su 1/,
+  );
+  const full = run("--groups", "--bounds", "5", "10", "20", "20");
+  assert.equal(full.status, 0, full.stderr);
+  assert.match(
+    full.stderr,
+    /INFO poligoni collassati scartati: 1 in zona su 1\n  \[8,0,16\] 1  9,2,20/,
+  );
+  assert.match(
+    full.stderr,
+    /INFO triangoli con vertici ripetuti scartati: 1 in zona su 1/,
+  );
+  assert.match(full.stderr, /doppi: 2 in zona su 2\n  \[8,0,16\] 2/);
+  assert.ok(full.stdout.trim() && !existsSync(full.stdout.trim()));
+  assert.equal(run("--bounds", "10", "5", "20", "20").status, 1);
+});
+
+test("Reports are ordered by severity, including automatic changes", () => {
+  const { report, finish } = diagnostics();
+  for (const kind of ["doppi", "quasi sepolti", "invertiti"])
+    report(kind, [0, 0, 0], [1, 0, 0]);
+  assert.throws(
+    () => finish({ riorientati: 2 }),
+    /^Error: ERRORE invertiti.*\nAVVISO quasi sepolti.*\nINFO doppi.*\nINFO riorientati: 2$/,
+  );
+});

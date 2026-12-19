@@ -1,7 +1,7 @@
-import { createModel, tau } from "../model.js";
+import { createWorld, tau } from "../model.js";
 
-const { background, box, disk, local, panel, paving, poly, save } =
-  createModel();
+const { boundary, background, box, disk, local, panel, paving, poly, save } =
+  createWorld("albaris");
 const ivory = 0xefcd99,
   limestone = 0xd9b37e,
   amber = 0xbd8e62,
@@ -1257,7 +1257,7 @@ for (const x of [-10, 10]) statue(x, -40, -58, 0, 1.6);
 // wide enough to hold the whole map within sight of every street.
 const sky = { z: 120, r: 390 };
 const skyBands = [
-  [-170, 0xc98a7c, 390],
+  [-82, 0xc98a7c, 390],
   [-30, 0xf1b48c, 390],
   [10, 0xf4be8d, 390],
   [44, 0xffd39c, 390],
@@ -1272,16 +1272,26 @@ const skyRing = (y, r) =>
     const a = ((-135 + 22.5 * k) * Math.PI) / 180;
     return [r * Math.cos(a), y, sky.z + r * Math.sin(a)];
   });
-for (let j = 0; j + 1 < skyBands.length; j++) {
-  const a = skyRing(skyBands[j][0], skyBands[j][2]),
-    b = skyRing(skyBands[j + 1][0], skyBands[j + 1][2]);
-  for (let i = 0; i < 16; i++) {
-    const k = (i + 1) % 16;
-    poly(skyBands[j][1], a[i], b[i], b[k], a[k]);
+boundary(() => {
+  for (let j = 0; j + 1 < skyBands.length; j++) {
+    const a = skyRing(skyBands[j][0], skyBands[j][2]),
+      b = skyRing(skyBands[j + 1][0], skyBands[j + 1][2]);
+    for (let i = 0; i < 16; i++) {
+      const k = (i + 1) % 16;
+      poly(skyBands[j][1], a[i], b[i], b[k], a[k]);
+    }
   }
-}
-poly(0x7089ac, ...skyRing(328, 104).reverse());
-poly(0xc98a7c, ...skyRing(-170, 390));
+  poly(0x7089ac, ...skyRing(328, 104).reverse());
+
+  // The valley floor meets the foot of the citadel and the surrounding slopes.
+  const foot = skyRing(-100, 310),
+    outer = skyRing(-82, 390);
+  poly(0xc98a7c, ...foot);
+  for (let i = 0; i < 16; i++) {
+    const j = (i + 1) % 16;
+    poly(0xc98a7c, foot[i], outer[i], outer[j], foot[j]);
+  }
+});
 
 // The sun, the clouds and the far hills lie against the sky. Seen from the
 // arrival terrace, each keeps its look: its middle goes along the line of
@@ -1398,7 +1408,7 @@ background(() => {
 console.log(
   save(
     process.argv[2] ??
-      new URL("../../docs/models/ALBARIS.TXT", import.meta.url),
+      new URL("../../docs/worlds/ALBARIS.TXT", import.meta.url),
     670,
   ),
 );

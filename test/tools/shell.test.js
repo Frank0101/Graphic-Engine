@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateShell, topology, cap } from "../../tools/shell.js";
+import { tiers } from "../fixtures/geometry.js";
+
+test("Only the inward shell surrounding the camera encloses the world", () => {
+  const { P, F } = tiers(1, 0);
+  const inward = F.concat([
+    [2, 1, 0],
+    [3, 2, 0],
+  ]).map((f) => f.toReversed());
+  const eye = [0, 0.5, 0];
+  validateShell(P, inward, eye);
+  assert.throws(() => validateShell(P, inward, [0, 2, 0]), /esterna/);
+  assert.throws(
+    () =>
+      validateShell(
+        P,
+        inward.map((f) => f.toReversed()),
+        eye,
+      ),
+    /invertito/,
+  );
+  assert.throws(
+    () => validateShell(P, [inward[0].toReversed(), ...inward.slice(1)], eye),
+    /invertiti/,
+  );
+  assert.throws(
+    () => validateShell(P, inward.concat([inward[0]]), eye),
+    /condivisi/,
+  );
+});
+
+test("Only opposite walks cancel along a subdivided edge", () => {
+  const P = [
+    [0, 0, 0],
+    [2, 0, 0],
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, -1, 0],
+  ];
+  const F = [
+    [0, 1, 3],
+    [1, 2, 4],
+    [2, 0, 4],
+  ];
+  const { root, rims, broken } = topology(P, F);
+  assert.equal(broken.size, 0);
+  assert.equal(root(0), root(2));
+  assert.equal(rims.get(root(0)).length, 4);
+  assert.ok(topology(P, [F[0].toReversed(), ...F.slice(1)]).broken.size);
+});
+
+test("A concave cap follows the notch on tilted planes in either direction", () => {
+  const ring = [
+    [0, 0],
+    [3, 0],
+    [3, 3],
+    [2, 3],
+    [2, 1],
+    [1, 1],
+    [1, 3],
+    [0, 3],
+  ];
+  for (const loop of [ring, ring.toReversed()]) {
+    const P = loop.map(([x, z]) => [x, x + 2 * z, z]);
+    const triangles = cap(
+      P,
+      P.map((_, i) => [i, (i + 1) % P.length]),
+    );
+    assert.equal(triangles.length, 6);
+    const areas = triangles.map(
+      ([a, b, c]) =>
+        ((b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0])) / 2,
+    );
+    assert.ok(areas.every((v) => Math.sign(v) === Math.sign(areas[0])));
+    assert.equal(
+      areas.reduce((a, b) => a + b),
+      loop === ring ? -7 : 7,
+    );
+  }
+});
+
+test("Crossed, folded and non-planar rims cannot certify a solid", () => {
+  const edges = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+  ];
+  for (const p of [
+    [-1, 0, 2],
+    [1, 0, 0],
+    [2, 1, 2],
+  ]) {
+    assert.equal(cap([[0, 0, 0], [2, 0, 0], p, [0, 0, 2]], edges), null);
+  }
+});

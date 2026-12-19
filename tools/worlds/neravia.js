@@ -2,7 +2,7 @@
 // Y up, the ground at y = -6. Rebuilt from NERAVIA.TXT: the original script
 // is lost. Its shapes are those of Vespro, copied here so that each world
 // can change on its own.
-import { createModel } from "../model.js";
+import { createWorld } from "../model.js";
 import {
   suolo,
   montagne,
@@ -11,8 +11,8 @@ import {
   case as case_,
 } from "./data/neravia.js";
 
-const model = createModel({ decimals: 3 });
-const { poly, disk, doubleSided, background, save } = model;
+const model = createWorld("neravia", { decimals: 3 });
+const { poly, disk, doubleSided, boundary, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -39,9 +39,26 @@ const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z1],
 ];
 
+// A quay or pier over water needs its own base. Test the footprint
+// against the canal grid rather than treating all street-level rims alike.
+function crossesWater(points) {
+  const xs = points.map((p) => (p[0] + 120) / 8),
+    zs = points.map((p) => (p[2] + 27) / 8);
+  for (let i = Math.floor(Math.min(...xs)); i < Math.max(...xs); i++)
+    for (let j = Math.floor(Math.min(...zs)); j < Math.max(...zs); j++)
+      if (i < 0 || i >= 30 || j < 0 || j >= 30 || canal(i, j)) return true;
+  return false;
+}
+
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
-function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
+function solid(
+  bottom,
+  top,
+  material,
+  lid = true,
+  base = bottom[0][1] > -6 || crossesWater(bottom),
+) {
   const n = bottom.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -79,16 +96,19 @@ const dusk = [
   0x4d2b4c, 0x3a2546, 0x29213c, 0x211f38, 0x191c36, 0x141931, 0x11162a,
 ];
 const [W, E, S, N] = [-158, 158, -49, 253];
-for (let i = 0; i < 23; i++) {
-  const col = dusk[i] ?? 0x0b1123,
-    a = -27 + 12 * i,
-    b = a + 12;
-  poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-  poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-  poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-  poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-}
-poly(0x0b1123, [W, 249, S], [W, 249, N], [E, 249, N], [E, 249, S]);
+boundary(() => {
+  for (let i = 0; i < 23; i++) {
+    const col = dusk[i] ?? 0x0b1123,
+      a = Math.max(-6.45, -27 + 12 * i),
+      b = -15 + 12 * i;
+    if (b <= a) continue;
+    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+  }
+  poly(0x0b1123, [W, 249, S], [W, 249, N], [E, 249, N], [E, 249, S]);
+});
 background(() => {
   // The eclipse: halos around a dark moon.
   for (const [r, z, col] of [
@@ -135,22 +155,44 @@ const canal = (i, j) =>
   ([12, 13, 16, 17].includes(i) &&
     (j <= 4 || (j >= 6 && j <= 11) || j === 14 || j === 15)) ||
   ((j === 19 || j === 20) && i % 8 < 6);
-for (let j = 0; j < 30; j++)
-  for (let i = 0; i < 30; i++) {
-    const x = -120 + 8 * i,
-      z = -27 + 8 * j,
-      tone = +suolo[30 * j + i];
-    if (canal(i, j)) flat(water[tone], x, x + 8, z, z + 8, -6.45);
-    else
-      flat(
-        i === 14 || i === 15 ? paving[tone] : ground[tone],
-        x,
-        x + 8,
-        z,
-        z + 8,
-        -6,
-      );
-  }
+boundary(() => {
+  // Extend the harbour to the horizon without a second floor below the city.
+  flat(water[0], W, E, S, -27, -6.45);
+  flat(water[0], W, E, 213, N, -6.45);
+  flat(water[0], W, -120, -27, 213, -6.45);
+  flat(water[0], 120, E, -27, 213, -6.45);
+  for (let j = 0; j < 30; j++)
+    for (let i = 0; i < 30; i++) {
+      const x = -120 + 8 * i,
+        z = -27 + 8 * j,
+        tone = +suolo[30 * j + i];
+      if (!canal(i, j)) {
+        const rim = rect(x, x + 8, z, z + 8, -6);
+        const neighbours = [
+          [i, j - 1],
+          [i + 1, j],
+          [i, j + 1],
+          [i - 1, j],
+        ];
+        neighbours.forEach(([u, v], k) => {
+          if (u >= 0 && u < 30 && v >= 0 && v < 30 && !canal(u, v)) return;
+          const a = rim[k],
+            b = rim[(k + 1) % 4];
+          poly(0x302d40, b, a, [a[0], -6.45, a[2]], [b[0], -6.45, b[2]]);
+        });
+      }
+      if (canal(i, j)) flat(water[tone], x, x + 8, z, z + 8, -6.45);
+      else
+        flat(
+          i === 14 || i === 15 ? paving[tone] : ground[tone],
+          x,
+          x + 8,
+          z,
+          z + 8,
+          -6,
+        );
+    }
+});
 const ripple = [0x52d6c8, 0x208198, 0x255a76];
 for (const [x0, x1, z, tone] of increspature)
   flat(ripple[tone], x0, x1, z, z + 0.16, -6.4);
@@ -195,7 +237,14 @@ for (const z of [77, 101, 145, 199])
 
 // ── Street lamps ────────────────────────────────────────────────────
 function lamp(x, z) {
-  square(x, z, 0.725, -6, -4.2, masonry);
+  square(
+    x,
+    z,
+    0.725,
+    canal(Math.floor((x + 120) / 8), Math.floor((z + 27) / 8)) ? -6.45 : -6,
+    -4.2,
+    masonry,
+  );
   square(x, z, 0.32, -4.2, -0.8, slate);
   square(x, z, 0.825, -0.8, -0.4, bronze);
   square(x, z, 0.43, -0.4, 1.6, glass);
@@ -497,9 +546,12 @@ poly(glass, [-1.1, 0, 195], [0, 2.3, 195], [1.1, 0, 195], [0, -2.3, 195]);
 
   // The frieze is open below, towards the columns; the bottom of the roof
   // is the ceiling.
-  doubleSided(() => prism(x, z, 12, 13, 12.09, 14, 17, masonry, false, false));
-  prism(x, z, 12, 12, 9.6, 17, 24, slate, false, false);
-  poly(masonry[3], ...ring(x, z, 12, 17, 12).toReversed());
+  const rimRadius = 12;
+  doubleSided(() =>
+    prism(x, z, 12, 13, rimRadius, 14, 17, masonry, false, false),
+  );
+  prism(x, z, 12, rimRadius, 9.6, 17, 24, slate, false, false);
+  poly(masonry[3], ...ring(x, z, rimRadius, 17, 12).toReversed());
   pyramid(ring(x, z, 9.6, 24, 12), [x, 31, z], slate, false);
   pyramid(ring(x, z, 0.8, 31, 6), [x, 39, z], gold);
   disk(x, 5, z - 1, 5, 0x248b94, 24);
@@ -652,7 +704,7 @@ function house(x, z0, h, facade) {
 console.log(
   save(
     process.argv[2] ??
-      new URL("../../docs/models/NERAVIA.TXT", import.meta.url),
+      new URL("../../docs/worlds/NERAVIA.TXT", import.meta.url),
     520,
   ),
 );

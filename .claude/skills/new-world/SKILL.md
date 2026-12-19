@@ -1,115 +1,251 @@
 ---
 name: new-world
-description: Procedura e controlli per creare, ampliare o correggere un mondo esplorabile del Graphic Engine (modelli TXT in docs/models, generatori in tools/worlds/). Usala ogni volta che l'utente chiede un nuovo mondo, una nuova scena, città, edificio o ambientazione, o di modificare la geometria di un mondo esistente (Neravia, Vespro, Nuraxi, Auréval), anche se non nomina la skill.
+description: Procedura e controlli per creare, ampliare o correggere un mondo esplorabile del Graphic Engine (modelli TXT in docs/worlds, generatori in tools/worlds/). Usala ogni volta che l'utente chiede un nuovo mondo, una nuova scena, città, edificio o ambientazione, o di modificare la geometria di un mondo esistente (Neravia, Vespro, Nuraxi, Auréval), anche se non nomina la skill.
 ---
 
-# Creare un nuovo mondo
+# Creare o modificare un mondo
 
-Un mondo è un file TXT nel formato del 2003, prodotto da un generatore JavaScript e visualizzato senza modifiche al motore. Il generatore è la fonte: per correggere un mondo modifica il generatore e rigenera il TXT, mai il TXT a mano. Le regole generali del progetto sono in `AGENTS.md`. Rispondi all'utente in italiano.
+## 1. Principi generali
 
-## Regole del progetto
+Un mondo è un file TXT nel formato del 2003, prodotto da un generatore JavaScript. Rispondi all'utente in italiano e segui le regole generali di `AGENTS.md`.
 
-- Solo triangoli e colori RGB: niente texture, niente Z-buffer, niente modifiche al motore per far funzionare un modello.
-- Il formato TXT resta invariato:
-  ```text
-  Risoluzione,ViewportX,ViewportY,Zoom,Modalità
-  NumeroVertici,NumeroTriangoli
-  X,Y,Z                          (una riga per vertice)
-  V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
-  ```
-  Culling: `0` visibile dalla vista iniziale, `1` nascosto, `2` due facce.
-- Luoghi reali solo come ispirazione, con un nome di fantasia e la dicitura "ispirata a" nel README, come Auréval per Notre-Dame.
+- **Modifica sempre il generatore** e rigenera il TXT. Non correggere il TXT a mano.
+- Usa solo triangoli e colori RGB. Niente texture, Z-buffer o modifiche al motore per far funzionare un modello.
+
+## 2. Progettazione
+
 - Prima di iniziare, concorda con l'utente ambientazione, nome e atmosfera se non li ha già indicati.
+- Usa sempre le immagini di riferimento fornite dall'utente per guidare la modellazione. Segui i contorni, le proporzioni e i dettagli distintivi visibili. Se hai solo una descrizione, interpreta liberamente gli aspetti che l'utente lascia aperti.
+- Luoghi reali solo come ispirazione, con un nome di fantasia e la dicitura "ispirata a" nel README, come Auréval per Notre-Dame.
 
-## 1. Generatore
+### Posizione iniziale
 
-Crea `tools/worlds/<id>.js` e importa le primitive condivise da `tools/model.js`. In `tools/` stanno solo gli strumenti generici: i generatori dei mondi vanno tutti in `tools/worlds/`.
+Se il mondo ha un soggetto principale, genera una prima inquadratura dalla posizione iniziale appena la sua forma di base è pronta. Verifica che sia ben inquadrato e riconoscibile dalla silhouette prima di rifinire il resto della scena. Usa il comando della sezione 8 anche per questa prima prova.
+
+## 3. Generatore
+
+### Struttura e percorso di uscita
+
+Registra l’identificatore e la posizione iniziale in `docs/app/worlds.js` prima di chiamare `createWorld(id)`. Per i modelli di prova isolati puoi usare `createModel()`.
+
+Per un mondo esistente parti dal suo generatore. Per uno nuovo crea `tools/worlds/<id>.js` e importa le primitive condivise da `tools/model.js`.
 
 ```js
-import { createModel } from "../model.js";
-const { local, doubleSided, poly, save } = createModel();
-// ... geometria ...
-console.log(
-  save(new URL("../../docs/models/<FILE>.TXT", import.meta.url), 690),
-);
+import { createWorld } from "../model.js";
+
+const { boundary, local, doubleSided, poly, save } = createWorld("<id>");
+
+boundary(() => {
+  // Draw the inward shell, including the terrain and water.
+});
+
+// Build the geometry here.
+
+const output =
+  process.argv[2] ?? new URL("../../docs/worlds/<FILE>.TXT", import.meta.url);
+console.log(save(output, 690));
 ```
 
-**Ogni mondo ha il suo vocabolario di forme.** `model.js` offre solo strumenti neutri (`poly`, `local`, `doubleSided`, `save` e qualche rettangolo, scatola e disco) e non impone uno stile. Le forme di un mondo, con la sua tavolozza e la sua "luce", restano nel suo generatore: `lancet`, `rose`, `portal` e l'arco acuto `arch` in `aureval.js`, le pietre in rilievo e le capanne in `nuraxi.js`. Tra mondi diversi non si condividono forme: se due mondi hanno qualcosa in comune, ognuno tiene la sua copia nel proprio generatore, così ciascuno resta libero di cambiare senza toccare gli altri. Vespro, Neravia e Nuraxi hanno per questo una copia ciascuno di prismi e anelli. In comune c'è solo `model.js`. Inventa forme nuove quando il mondo lo chiede, invece di riusare le stesse per abitudine.
+Per una prova senza modificare `docs/worlds/`, passa il percorso di uscita al generatore con `node tools/worlds/<id>.js /scratchpad/X.TXT`.
 
-Se modifichi `model.js`, verifica che i generatori esistenti producano lo stesso TXT (`npm test` lo controlla).
+### Primitive condivise e forme proprie del mondo
 
-- **Dettagli casuali**: usa un generatore pseudo-casuale con un seme fisso, così il TXT è riproducibile. Mai `Math.random()`. Dai a ogni elemento una sequenza propria ricavata dal suo nome, come `chance()` in `nuraxi.js`: così modificare un elemento non cambia i dettagli casuali degli altri.
-- Per scrivere i triangoli con decimali a 3 cifre, come i modelli più vecchi, usa `createModel({ decimals: 3 })`.
+`model.js` offre primitive neutre come `poly`, `local`, `doubleSided`, `save`, rettangoli, scatole e dischi. Se modifichi una primitiva, verificane il comportamento con le fixture in `test/fixtures/models.js`.
+
+Mantieni forme, tavolozza e illuminazione nel generatore di ciascun mondo. Non importare forme da altri mondi. Inventane di nuove quando lo richiede la scena.
+
+- In `aureval.js` trovi `lancet`, `rose`, `portal` e l'arco acuto `arch`.
+- In `nuraxi.js` trovi le pietre in rilievo e le capanne.
+- Vespro, Neravia e Nuraxi hanno ciascuno la propria copia di prismi e anelli, così possono evolvere indipendentemente.
+
+### Coordinate, precisione e riproducibilità
 
 - Coordinate in metri, con Y verso l'alto. `vertex()` inverte la Y per il motore e unisce i vertici coincidenti, arrotondati a 4 decimali.
-- `poly()` divide i poligoni a ventaglio dal primo vertice, quindi ogni poligono deve essere **convesso**.
-- L'ordine dei vertici decide la faccia visibile. Mantieni lo stesso verso di `box()`: la faccia superiore è `(x-,z-) → (x+,z-) → (x+,z+) → (x-,z+)`, e la faccia opposta usa l'ordine inverso.
-- **Flag di culling**: non scriverli a mano. `save()` li ricava dal motore stesso: carica il modello con `Engine()` e imposta `1` dove `PoliCull(1)` avrebbe scambiato i vertici.
-- Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo per le superfici senza spessore fatte di più pezzi non complanari: stendardi, vele, fogliame, tetti di paglia, gusci di muri sottili, colline. Tutto ciò che ha uno spessore è un solido chiuso a una faccia. Un pezzo piatto (tutto su un piano) decide da solo, e non va mai chiuso in `doubleSided()`: `save()` lo lascia a una faccia se è appoggiato a qualcosa, cioè ogni suo punto ha una superficie entro 50 cm dietro o sta affondato in un solido, come una finestra su un muro; lo gira se è appoggiato dal lato visibile; lo toglie se è sepolto da entrambi i lati; altrimenti lo disegna a due facce. Lo sfondo conta come superficie che copre. Un tetto e un muro possono restare solidi separati quando appoggiarli produce una giunzione pulita. Uniscili se serve a correggere fessure, culling o facce interne visibili e se il raccordo è più economico.
-- Gli elementi appoggiati a una parete (finestre, rosoni, decorazioni) vanno staccati di qualche centimetro (`0.02`–`0.15`). Due superfici complanari si contendono l'ordine di disegno.
-- Lo sfondo va modellato: `CLS` pulisce lo schermo di nero, quindi cielo, sole, stelle e orizzonte sono triangoli (vedi `bands` in `aureval.js`). Il cielo deve avvolgere tutto il mondo e stare entro la distanza visibile di 640 da ogni punto esplorabile.
-- Orienta il cielo verso l'interno. Per stelle, dischi e sagome all'orizzonte usa `background(() => ...)` e orienta le facce verso la zona esplorabile. I bordi liberi di queste sagome sono intenzionali.
-- Le intestazioni usano `3,1024,768,<Zoom>,2`. Lo zoom è una scelta del mondo: 690 per Auréval, 520 per gli altri.
-- Il generatore accetta un percorso di uscita (`node tools/worlds/<id>.js /scratchpad/X.TXT`), utile per provare senza toccare `docs/models/`. Aggiungi il mondo a `test/worlds.test.js`, che verifica che il TXT pubblicato coincida con quello generato.
+- Per usare tre decimali come nei modelli più vecchi, imposta `createWorld("<id>", { decimals: 3 })`.
+- **Dettagli casuali**. Usa un generatore pseudo-casuale con un seme fisso, così il TXT è riproducibile. Mai `Math.random()`. Dai a ogni elemento una sequenza propria ricavata dal suo nome, come `chance()` in `nuraxi.js`. Così modificare un elemento non cambia i dettagli casuali degli altri.
 
-## 2. Controlli geometrici
+### Formato TXT
 
-Prima di dichiarare finito un mondo, controlla questi punti:
-
-- **Niente che sporga**: solai, soffitti e travi devono seguire la pianta delle pareti. Esempio: il soffitto rettangolare del coro di Auréval usciva dall'abside a semi-decagono. Controlla soprattutto le absidi, le piante circolari e le coperture.
-- **Niente fessure**: pareti, volte, tetti e raccordi devono chiudersi. Dove cambia l'altezza del soffitto servono i pennacchi di riempimento.
-- **Interni e esterni coerenti**: le finestre interne e quelle esterne devono essere allineate e alla stessa altezza.
-- **Dimensione**: il BSP si ferma solo oltre 30 secondi di costruzione o 200 livelli, ma ogni vertice si proietta a ogni fotogramma e ogni frammento in vista si disegna, anche se più piccolo di un pixel. Albaris, con 1,1 milioni di frammenti, gira a circa 15 FPS su un cellulare. Auréval ha circa 60.000 triangoli e ne produce circa 180.000 dopo il BSP: misura i frammenti con `render.js` e confronta la fluidità con gli altri mondi.
-
-- **Illuminazione statica in modalità Z**. Precalcola nel generatore i colori RGB dei volumi usando le normali e le posizioni delle sorgenti visibili (luna, sole, bracieri). Mantieni continua la luce tra superfici dello stesso rilievo. Conserva i colori delle lastre del pavimento e verifica la resa da più angolazioni.
-- **Contatti e costo BSP**: appoggia i solidi separati senza farli penetrare quando il contatto basta. Usa un piccolo distacco per evitare facce coincidenti che si contendono il disegno. Una base piatta parzialmente coperta può costare meno di ritagliarne il bordo attorno a un fusto. Verifica il risultato da fuori e confronta i frammenti BSP prima di ripetere il raccordo nel mondo.
-- **Solidi chiusi**: ogni superficie a una faccia deve far parte di un solido chiuso, oppure essere un pezzo piatto appoggiato; il resto va disegnato a due facce. Due solidi che si toccano faccia a faccia (scatole in fila, tronchi di guglia sovrapposti) si uniscono da soli: `save()` toglie le due facce identiche e opposte, che restano dentro. Toglie anche i solidi che stanno tutti dentro un altro solido chiuso (al più aperto sul suolo), che non si vedono mai, e ogni faccia che sta tutta dentro un solo solido chiuso, come la base di un comignolo affondato nel tetto, purché quel solido resti intero: è lui a chiudere il buco, e `closed.js` considera chiuso uno spigolo che vi resta dentro. Non devono invece toccarsi su uno spigolo soltanto. Due superfici a due facce sullo stesso piano si contendono l'ordine di disegno: staccale di qualche centimetro. `node tools/closed.js docs/models/<FILE>.TXT` deve dare zero facce invertite e zero spigoli condivisi, e i bordi aperti rimasti devono avere una ragione (il suolo li chiude già). Per le facce a due lati deve dare zero pezzi chiusi (da rifare come solidi), zero sepolti e zero appoggiati (da fare a una faccia); le altre, gusci sottili e billboard, devono avere una ragione.
-
-## 3. Verifica visiva
-
-Se il mondo ha un soggetto principale, genera una prima inquadratura dalla posizione iniziale appena la sua forma di base è pronta. Verifica che sia ben inquadrato e riconoscibile dalla silhouette prima di rifinire il resto della scena.
-
-Usa `tools/render.js`, che disegna un fotogramma con il rasterizzatore software senza browser:
-
-```bash
-node tools/render.js docs/models/<FILE>.TXT /percorso/scratchpad/vista.png x y z yaw pitch [VSolid|VLight|VShade]
+```text
+Risoluzione,ViewportX,ViewportY,Zoom,Modalità
+NumeroVertici,NumeroTriangoli
+X,Y,Z                          (una riga per vertice)
+V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
 ```
 
-- Le coordinate sono nello spazio del motore: la Y è verso il basso, quindi `y = -10` significa 10 metri d'altezza. `yaw = 0` guarda verso +Z e `yaw = π` verso −Z.
+Il campo `Culling` vale `0` per una faccia visibile dalla vista iniziale, `1` per una nascosta e `2` per una visibile da entrambi i lati. La sezione 5 spiega come vengono assegnati i flag.
+
+L'intestazione è `3,1024,768,<Zoom>,2`. Scegli lo zoom in base all'inquadratura. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
+
+## 4. Modellazione
+
+`poly()` divide i poligoni a ventaglio dal primo vertice, quindi ogni poligono deve essere **convesso**.
+
+### Architettura
+
+- Fai seguire a solai, soffitti e travi la pianta delle pareti. Controlla soprattutto absidi, piante circolari e coperture. Ad esempio, il soffitto rettangolare del coro di Auréval usciva dall'abside a semi-decagono.
+- Chiudi le fessure tra pareti, volte, tetti e raccordi. Dove cambia l'altezza del soffitto usa pennacchi di riempimento.
+- Allinea le finestre interne ed esterne e mantienile alla stessa altezza.
+
+### Forme complesse e organiche
+
+Per forme complesse o organiche, ricava i profili geometrici dai contorni delle immagini disponibili. Confronta la silhouette con il riferimento dalla stessa angolazione e controlla il volume da altri punti di vista prima di aggiungere i dettagli. Preferisci superfici continue quando assemblare primitive produce forme innaturali o compenetrazioni.
+
+### Contatti e bassorilievi
+
+- Un tetto e un muro possono restare solidi separati quando appoggiarli produce una giunzione pulita. Uniscili se serve a correggere fessure, culling o facce interne visibili e se il raccordo è più economico.
+- Distanzia finestre, rosoni e decorazioni piane dalla parete di qualche centimetro (`0.02`–`0.15` m). Anche due superfici a due facce sullo stesso piano si contendono l'ordine di disegno. Distanziale di qualche centimetro.
+- **Rilievi e superfici appoggiate**. Un elemento a una faccia, anche tridimensionale, può restare aperto sul retro se il supporto lo chiude completamente. Per un bassorilievo come i guardiani di Aryan, mantieni il muro semplice e verifica che ogni bordo libero del rilievo poggi sul supporto. Elimina le porzioni complanari sovrapposte e controlla il raccordo da vicino, di fronte e di lato. Confronta i frammenti BSP se il rilievo si ripete.
+
+## 5. Visibilità e culling
+
+### Orientamento e solidi chiusi
+
+L'ordine dei vertici decide la faccia visibile. Mantieni lo stesso verso di `box()`: la faccia superiore è `(x-,z-) → (x+,z-) → (x+,z+) → (x-,z+)`, e la faccia opposta usa l'ordine inverso.
+
+Lascia che `save()` calcoli i flag di culling. La funzione carica il modello con `Engine()` e imposta `1` dove `PoliCull(1)` avrebbe scambiato i vertici.
+
+Modella gli oggetti indipendenti dotati di spessore come solidi chiusi a una faccia. Evita che due solidi si tocchino soltanto lungo uno spigolo. Al salvataggio `save()` applica queste semplificazioni.
+
+- Elimina le facce identiche e opposte a contatto, unendo ad esempio scatole in fila o tronchi di guglia sovrapposti.
+- Valuta tutti i triangoli sui solidi originali, anche quando il contenitore perderà a sua volta una faccia. Decide le rimozioni insieme, senza ricostruire i volumi dopo ogni taglio.
+- Un indice spaziale e gli ingombri dei solidi individuano i possibili contenitori. Un oggetto può chiudersi appoggiandosi all’involucro del mondo o a un solido già verificato. Lo stack risolve le dipendenze a partire dai supporti certi. Un ciclo da solo non dimostra la chiusura.
+- Per le aperture piane semplici, anche più di una sullo stesso piano, si verifica la copertura dell’intera area. I contorni convessi si triangolano a ventaglio e quelli concavi con ear clipping. I contorni autointersecanti o non complanari restano esclusi. Le chiusure temporanee servono solo all’analisi. Se la forma è ambigua, il pezzo non può certificare altri oggetti. Una T-junction è ammessa quando i tratti coincidono e hanno versi opposti.
+- La verifica geometrica ammette un triangolo interno che tocca il confine del contenitore con un vertice o uno spigolo. Una base complanare di un solido si può eliminare solo se il supporto la copre interamente dal lato visibile. La base inferiore di una colonna può quindi sparire, mentre una finestra visibile sulla parete va conservata.
+- **Elimina solo triangoli interi.** Conserva quelli parzialmente visibili, separati dal supporto o di contenimento incerto. Non ritagliare fori, suddividere superfici o aggiungere raccordi per eliminare parti nascoste. Sotto una colonna può bastare un piano di due triangoli. Confronta anche i frammenti BSP.
+
+### Superfici a due facce
+
+Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo solo per superfici senza spessore composte da più parti non complanari e visibili da entrambi i lati, come stendardi, vele, fogliame, tetti di paglia, gusci di muri sottili e colline.
+
+**Non racchiudere un pezzo interamente piano in `doubleSided()`.** Lo sfondo conta come superficie di copertura. Per ogni pezzo piano `save()` decide in base a cosa lo copre.
+
+| Situazione                                                                                               | Comportamento            |
+| -------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Ogni punto ha una superficie entro 50 cm dietro o è affondato in un solido, come una finestra su un muro | Mantiene una sola faccia |
+| Il supporto è dal lato visibile                                                                          | Inverte il verso         |
+| Ogni triangolo è confermato interno da entrambi i lati                                                   | Lo elimina               |
+| Entrambi i lati restano esposti                                                                          | Lo disegna a due facce   |
+
+Il generatore proietta le superfici di supporto nella fascia da 1 mm a 50 cm lungo la normale. Verifica che la loro unione copra tutto il triangolo, tenendo conto delle porzioni dentro i solidi e dei contatti diretti con le loro pareti. Anche un bordo libero deve risultare coperto per tutta la lunghezza. I ritagli sono temporanei e non aggiungono triangoli al TXT.
+
+### Cielo e sfondi
+
+`CLS` pulisce lo schermo di nero. Modella cielo, sole, stelle e orizzonte con triangoli, come in `bands` di `aureval.js`. Il cielo deve avvolgere tutto il mondo e restare entro la distanza visibile di 640 da ogni punto esplorabile.
+
+Raggruppa in una o più chiamate a `boundary(() => ...)` tutte le superfici che delimitano lo spazio esplorabile. La funzione opera solo nel generatore. Il TXT non contiene metadati aggiuntivi. Gli spigoli devono chiudersi e la posizione iniziale deve essere interna. La quota del terreno è libera.
+
+- Unisci pareti del cielo, terreno e acqua. Dove la strada è più alta del canale servono le sponde, come in Neravia. Evita fondi artificiali sotto un terreno bucato.
+- Un piano può oltrepassare le pareti come la Senna in Auréval. Il controllo ritaglia una copia delle pareti e verifica che il piano copra tutta la sezione piana. Se il raccordo è più complesso, fai coincidere i bordi nel generatore.
+- In uno spazio senza suolo, come Umbra, la sfera celeste può costituire da sola l’involucro.
+
+Orienta il cielo verso l'interno. Per sole, stelle, nuvole, dischi e sagome all'orizzonte usa `background(() => ...)` con una sola faccia orientata verso la zona esplorabile. I bordi liberi di queste sagome sono intenzionali.
+
+## 6. Illuminazione e colori
+
+**Illuminazione statica in modalità Z**. Precalcola nel generatore i colori RGB dei volumi usando le normali e le posizioni delle sorgenti visibili (luna, sole, bracieri). Mantieni continua la luce tra superfici dello stesso rilievo. Conserva i colori delle lastre del pavimento e verifica la resa da più angolazioni.
+
+## 7. Ottimizzazione
+
+Appoggia i solidi separati senza farli penetrare quando il contatto basta. Usa un piccolo distacco per evitare facce coincidenti che si contendono il disegno. Una base piatta parzialmente coperta può costare meno di ritagliarne il bordo attorno a un fusto. Verifica il risultato da fuori e confronta i frammenti BSP prima di ripetere il raccordo nel mondo.
+
+Misura con `render.js` il numero di triangoli prima e dopo il BSP e confronta la fluidità con gli altri mondi. Ogni vertice viene proiettato a ogni fotogramma e ogni frammento in vista viene disegnato, anche se più piccolo di un pixel. La costruzione del BSP si interrompe oltre 30 secondi o 200 livelli.
+
+**Esempi dalle prove.** Auréval passava da circa 60.000 triangoli a circa 180.000 frammenti dopo il BSP. Albaris, con 1,1 milioni di frammenti, girava a circa 15 FPS su un cellulare.
+
+## 8. Verifiche
+
+### Controlli geometrici
+
+Genera il mondo e leggi la diagnostica di `save()` su stderr. Per una prova usa un percorso di uscita separato. Ad esempio, `node tools/worlds/aryan.js /tmp/ARYAN.TXT` verifica Aryan senza modificare il modello pubblicato.
+
+I controlli usano i solidi prima della rimozione delle facce interne e verificano gli spigoli rimasti dopo le ottimizzazioni. Le coordinate degli esempi sono in metri, con Y verso l'alto, nello spazio del generatore. Ogni categoria riporta il totale e fino a tre esempi.
+
+| Livello | Risultato                          | Come intervenire                                                                                                                                                                         |
+| ------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Errore  | `involucro`                        | Verifica i raccordi, il verso delle facce, la posizione iniziale e le superfici incluse in `boundary()`.                                                                                 |
+| Errore  | `fessure`                          | Un bordo libero segue tutto il perimetro di una superficie piana di un solido lasciando una striscia scoperta. Verifica il raccordo e riusa le stesse coordinate per entrambi i profili. |
+| Errore  | `invertiti`, `condivisi`           | Correggi gli spigoli percorsi due volte nello stesso verso o da più di due triangoli.                                                                                                    |
+| Errore  | `degeneri`                         | Controlla i vertici dei poligoni interamente privi di area dopo l'arrotondamento.                                                                                                        |
+| Errore  | `doppi chiusi`                     | Rifai i pezzi chiusi come solidi a una faccia.                                                                                                                                           |
+| Avviso  | `aperti`                           | Giustifica i bordi liberi o chiudi le fessure. Sono esclusi i bordi intenzionali dello sfondo e i raccordi riconosciuti come chiusi dal supporto.                                        |
+| Avviso  | `quasi appoggiati`                 | Controlla le dimensioni dei pezzi piani a due facce rispetto al supporto, ad esempio una fascia che oltrepassa il muro.                                                                  |
+| Avviso  | `quasi sepolti`                    | Verifica la parte di triangolo che sporge da un solido.                                                                                                                                  |
+| Avviso  | `quasi chiusi`                     | Verifica il raccordo di un’apertura piana con i volumi di appoggio.                                                                                                                      |
+| Avviso  | `allineati`                        | Un triangolo del ventaglio ha area nulla. Verifica se i vertici suddividono un bordo condiviso prima di rimuoverli.                                                                      |
+| Avviso  | `doppi dentro`, `doppi appoggiati` | Devono essere zero nel modello finito. Elimina i pezzi sepolti e rendi a una faccia quelli appoggiati.                                                                                   |
+| Info    | `appoggiati`, `doppi`              | Sono ammessi i bordi di pezzi piani appoggiati. Giustifica ogni elemento a due facce rimasto, come un guscio sottile o un billboard.                                                     |
+
+Il controllo delle fessure cerca anelli complanari con lati corrispondenti, anche su gusci a due facce. La distanza perpendicolare massima è 10 cm e può variare fino a 2 mm lungo ciascun lato. Gli estremi devono distare al massimo il 5% della lunghezza del lato e comunque meno di 20 cm. Controlla anche visivamente giunti parziali o con suddivisioni diverse.
+
+I tre avvisi `quasi` indicano una copertura di almeno il 99% con area residua positiva. Controlla le coordinate e l’area scoperta prima di modificare il generatore. La soglia vale solo per la diagnostica.
+
+Gli errori interrompono la generazione prima della scrittura. Gli avvisi richiedono una valutazione anche se il TXT viene salvato. Il riepilogo distingue i poligoni collassati scartati, i triangoli coincidenti opposti e interni rimossi, i triangoli scartati per vertici ripetuti, le conversioni a una o due facce, i riorientamenti e i conteggi finali. Il TXT mantiene il formato del 2003.
+
+### Localizzare le anomalie
+
+Anche le INFO sulle modifiche automatiche riportano fino a tre esempi per categoria. Per i poligoni collassati e i triangoli scartati per vertici ripetuti, le coordinate precedono l’arrotondamento. Usa i gruppi per individuare conversioni ricorrenti e controlla il generatore prima di correggerle. I totali nel riepilogo restano globali.
+
+Quando i tre esempi non bastano, usa `diagnostics.js`. Il comando esegue una volta il generatore e raccoglie le segnalazioni di `save()`. Scrive in una cartella temporanea che elimina anche se la generazione fallisce. Il TXT pubblicato resta intatto.
+
+```bash
+node tools/diagnostics.js aryan --groups
+node tools/diagnostics.js aryan --bounds -20 20 40 80
+node tools/diagnostics.js aryan --groups --bounds -20 20 40 80
+```
+
+- `--groups` mostra per categoria gli otto cubi di 8 m di lato con più segnalazioni, con un esempio per cubo. Le coordinate indicano l’angolo minimo X, Y, Z. Il cubo dipende dal punto medio dello spigolo (il primo lato per i triangoli), dopo aver arrotondato gli estremi al centimetro.
+- `--bounds xMin xMax zMin zMax` seleziona gli spigoli e i triangoli con tutti i vertici nel rettangolo X/Z, estremi inclusi. Per i pezzi a due facce deve rientrare tutta la componente connessa. Il filtro precede il raggruppamento. I totali globali restano visibili e gli errori fuori zona bloccano comunque la generazione.
+
+### Verifica visiva
+
+Usa `tools/render.js`, che disegna un fotogramma con il rasterizzatore software senza browser.
+
+```bash
+node tools/render.js docs/worlds/<FILE>.TXT /percorso/scratchpad/vista.png x y z yaw pitch [VSolid|VLight|VShade]
+```
+
+- Le coordinate sono nello spazio del motore. La Y è verso il basso, quindi `y = -10` significa 10 metri d'altezza. `yaw = 0` guarda verso +Z e `yaw = π` verso −Z.
 - Lo script stampa vertici, triangoli, percentuale double-sided, triangoli BSP, triangoli disegnati e pixel neri.
-- Fai almeno queste inquadrature: punto di partenza, interni principali, retro, una vista dall'alto e una ravvicinata a ogni elemento appena costruito. Guarda davvero le immagini.
+- Riprendi almeno il punto di partenza, gli interni principali, il retro e una vista dall'alto. Aggiungi una vista ravvicinata di ogni elemento appena costruito. Guarda davvero le immagini.
 - I **pixel neri** contano solo dove il cielo dovrebbe coprire tutto. Nei mondi notturni come Neravia il cielo è scuro per scelta.
 - Quando correggi qualcosa, salva la stessa inquadratura prima e dopo e confrontale.
 
-## 4. Pubblicazione
+### Test
 
-1. Aggiungi la voce in `docs/src/worlds.js`, con `id` uguale al nome del mondo in minuscolo e senza accenti. Questo diventa il link `?world=<id>`. Imposta `name`, `subtitle`, `file: "<FILE>.TXT?v=1"` e `spawn` con il punto di partenza verificato con `render.js`.
-2. **A ogni modifica di un modello già pubblicato aumenta `?v=`**, altrimenti i browser possono tenere il TXT vecchio in cache.
-3. Se rinomini un mondo, aggiungi il vecchio `id` alla tabella `renamed` in `worlds.js`, così i link pubblicati restano validi.
-4. Aggiungi una sezione al README con il link diretto, il link al TXT, il numero di vertici e triangoli, la quota di double-sided se rilevante e il comando per rigenerare il modello.
-5. Aggiungi il mondo a `test/worlds.test.js` e, se serve, un test di caricamento in `test/engine.test.js`.
-6. Formatta con il Prettier dell'estensione VS Code:
-   ```bash
-   node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.{js,mjs}" README.md AGENTS.md ".claude/**/*.md"
-   ```
-7. Fai refactoring se serve ed esegui `npm test`. A mondo finito e verificato, fai commit e push su `master` senza chiedere conferma, poi verifica che il deploy di GitHub Pages sia andato a buon fine con `gh run list`.
+Per provare i controlli di `save()` usa `npm run test:tools`. Prima della pubblicazione esegui `npm test`. La suite verifica il codice senza rigenerare i mondi. Per un refactoring confronta anche i fotogrammi dalle stesse inquadrature. Devono restare identici.
 
-## Strumenti
+## 9. Integrazione e pubblicazione
 
-Gli script che scrivi per costruire o verificare un mondo vanno salvati in `tools/`, non nello scratchpad, così sono disponibili la volta successiva. Prima di scriverne uno nuovo controlla cosa c'è già:
+### Nuovo mondo
+
+1. Verifica la voce già creata in `docs/app/worlds.js`, con `id` uguale al nome del mondo in minuscolo e senza accenti. Questo diventa il link `?world=<id>`. Imposta `name`, `subtitle`, `file: "<FILE>.TXT?v=1"` e `spawn` con il punto di partenza verificato con `render.js`.
+2. Aggiungi una sezione al README con il link diretto, il link al TXT, il numero di vertici e triangoli, la quota di double-sided se rilevante e il comando per rigenerare il modello.
+3. Se il mondo fa emergere un errore nel motore o negli strumenti, riproducilo con una fixture sintetica in `test/fixtures/` e verifica la correzione nel test del modulo interessato.
+
+### Mondo esistente
+
+- **A ogni modifica di un modello già pubblicato aumenta `?v=`**, altrimenti i browser possono tenere il TXT vecchio in cache.
+- Se rinomini un mondo, aggiungi il vecchio `id` alla tabella `renamed` in `worlds.js`, così i link pubblicati restano validi.
+- Aggiorna le statistiche del README quando cambiano.
+
+### Pubblicazione
+
+Segui la sezione «Verifiche e pubblicazione» di `AGENTS.md` per refactoring, formattazione con Prettier di VS Code, `npm test`, commit, push su `master` e verifica del deploy con `gh run list`. Se in `tools/` sono presenti anche file `.mjs`, includili nella formattazione con il pattern `tools/**/*.{js,mjs}`.
+
+Pubblica solo quando Francesco ha visto e approvato il lavoro finito oppure quando lo chiede esplicitamente.
+
+## 10. Strumenti disponibili
+
+Controlla prima gli strumenti esistenti. Salva gli script generici riutilizzabili in `tools/` e aggiungili a questo elenco. I generatori dei mondi vanno in `tools/worlds/`.
 
 - `tools/model.js` — primitive neutre e salvataggio del TXT con i flag di culling.
 - `tools/render.js` — un fotogramma con il rasterizzatore software, più le statistiche del modello.
 - `tools/compare.js` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione.
 - `tools/analyze.js` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/part.js` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
-- `tools/solids.js` — i solidi di un modello e il test «dentro un altro solido», condiviso da `model.js` e `closed.js`.
-- `tools/closed.js` — verifica che i triangoli a una faccia compongano solidi chiusi e orientati: segnala bordi aperti (fessure), bordi di pezzi piatti appoggiati (ammessi), facce girate al contrario, spigoli condivisi da più di due triangoli e facce che stanno dentro un altro solido, nascoste da fuori e visibili da dentro: triangoli sprecati, a meno che i due solidi non debbano compenetrarsi. Divide poi i pezzi a due facce in chiusi, sepolti, appoggiati e gli altri, che vanno spiegati.
+- `tools/diagnostics.js` — localizza le segnalazioni del generatore per zona o per gruppi. Vedi `node tools/diagnostics.js --help`.
+- `tools/shell.js` — spigoli, contorni delle aperture e controllo dell’involucro.
+- `tools/solids.js` — analisi dei solidi, contenimento, superfici appoggiate e verifica degli spigoli durante `save()`.
+- `test/fixtures/models.js` — piccoli modelli isolati per verificare `save()`. Senza argomenti elenca i casi. Per confrontare un rilievo con e senza muro, genera `node test/fixtures/models.js supportedRelief /tmp/con.TXT` e `node test/fixtures/models.js relief /tmp/senza.TXT`. I casi volutamente errati devono fallire prima della scrittura. Queste fixture non sono mondi da pubblicare.
 - `tools/worlds/` — un generatore per ogni mondo, con i dati casuali in `tools/worlds/data/`.
-
-Se uno strumento nuovo è utile in generale, aggiungilo all'elenco qui sopra.
-
-## Da valutare nella prossima revisione
-
-- Rilievi su muri piani, come i guardiani di Aryan. Confrontare lo stipite scolpito con un muro semplice e una mesh a una faccia aperta sul retro. Verificare che ogni bordo libero poggi sul muro, tagliare le porzioni complanari agli spigoli e controllare entrambi i profili da vicino. Misurare i triangoli prima e dopo il BSP.
-- Distinguere nei controlli i bordi chiusi dal supporto dalle fessure reali. Segnalare anche le superfici piane suddivise inutilmente e le sovrapposizioni complanari parziali, che il solo conteggio degli spigoli può non rilevare.

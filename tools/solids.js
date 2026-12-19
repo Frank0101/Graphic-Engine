@@ -1,13 +1,9 @@
 // The solids of a model: one-sided triangles joined by their edges.
 // P holds the points with Y up, F the one-sided faces [a, b, c, ...] and
 // D the double-sided ones.
-//  - hidden(i): face i lies inside other solids, closed all round or on
-//    the ground only, where it is never seen from outside;
 //  - enclosure(i): the one solid face i lies all inside, if any;
 //  - sunk(a, b, own): the edge from a to b of solid own lies in another
 //    solid, which closes it;
-//  - buried(t, n, own, sides): the same test for any triangle t, also
-//    double-sided, on the given sides of its normal n;
 //  - pieces(skip): the double-sided triangles in pieces joined by their
 //    edges, leaving out those in skip;
 //  - loose(s): solid s is a flat piece with open edges;
@@ -18,32 +14,20 @@
 //    drawn the wrong way round: never seen from the front, it is laid once
 //    turned.
 
-// The ground of every world lies at y = -6; paths and stones just over it.
-export const ground = (p) => p[1] < -5.9;
+import {
+  cap,
+  openings,
+  topology,
+  normal,
+  dot,
+  validateShell,
+} from "./shell.js";
 
-// cover: more triangles, such as the background, that only cover others.
-export function solids(P, F, D = [], cover = []) {
-  const parent = F.map((_, i) => i);
-  const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
-  const walks = new Map();
-  F.forEach((f, i) => {
-    for (let k = 0; k < 3; k++) {
-      const a = f[k],
-        b = f[(k + 1) % 3],
-        key = a < b ? `${a} ${b}` : `${b} ${a}`;
-      if (walks.has(key)) parent[root(i)] = root(walks.get(key)[0]);
-      else walks.set(key, []);
-      walks.get(key).push(i);
-    }
-  });
-
-  // An edge walked once is open, unless it lies on the ground.
-  const open = new Set();
-  for (const [key, list] of walks) {
-    const [a, b] = key.split(" ").map(Number);
-    if (list.length === 1 && !(ground(P[a]) && ground(P[b])))
-      open.add(root(list[0]));
-  }
+// World surfaces are certified separately and can support an opening,
+// but the air inside the world is never a solid host.
+export function solids(P, F, D = [], cover = [], world = []) {
+  const { parent, root, walks, rims, joined, broken } = topology(P, F);
+  const open = new Set(rims.keys());
 
   // With Y up, the right-hand normal of a one-sided face points into its
   // solid, and the volume of a solid comes out negative. A solid seen from
@@ -58,49 +42,29 @@ export function solids(P, F, D = [], cover = []) {
       a[2] * (b[0] * c[1] - b[1] * c[0]);
     volume.set(root(i), (volume.get(root(i)) ?? 0) + v);
   });
-  const host = (s) => volume.get(s) < 0 && !open.has(s);
+  const supported = new Set();
+  const host = (s) =>
+    supported.has(s) || (volume.get(s) < 0 && !open.has(s) && !broken.has(s));
 
-  // The right-hand normal of a triangle, of length 1.
-  const normal = ([a, b, c]) => {
-    const u = b.map((v, k) => v - a[k]),
-      w = c.map((v, k) => v - a[k]),
-      n = [
-        u[1] * w[2] - u[2] * w[1],
-        u[2] * w[0] - u[0] * w[2],
-        u[0] * w[1] - u[1] * w[0],
-      ],
-      l = Math.hypot(...n);
-    return l < 1e-12 ? null : n.map((v) => v / l);
-  };
   const normals = corners.map(normal);
 
-  // Points over a face, on a grid of the given step that shrinks by 2%
-  // towards the centre, keeping the corners a little inside.
-  function* grid([a, b, c], step, least = 1) {
-    const u = b.map((v, k) => v - a[k]),
-      w = c.map((v, k) => v - a[k]),
-      side = Math.max(
-        Math.hypot(...u),
-        Math.hypot(...w),
-        Math.hypot(...b.map((v, k) => v - c[k])),
-      ),
-      steps = Math.max(least, Math.ceil(side / step)),
-      f = 0.98 / steps;
-    for (let s = 0; s <= steps; s++)
-      for (let t = 0; s + t <= steps; t++) {
-        const x = (s - steps / 3) * f + 1 / 3,
-          y = (t - steps / 3) * f + 1 / 3;
-        yield [0, 1, 2].map((k) => a[k] + x * u[k] + y * w[k]);
-      }
-  }
-
-  // A point is inside a solid when a ray going up from it crosses the solid
-  // an odd number of times; going up, a solid open at the ground counts too.
+  // Index only certified material. Temporary caps participate in parity
+  // and boundary tests but never become exported faces.
   // Triangles are binned by cells of 2 m seen from above.
   const cell = (x, z) => `${Math.floor(x / 2)} ${Math.floor(z / 2)}`;
   const cells = new Map();
-  corners.forEach((t, i) => {
-    if (!host(root(i))) return;
+  const bounds = new Map();
+
+  function indexFace(t, i) {
+    const s = root(i);
+    if (!host(s)) return;
+    if (!bounds.has(s)) bounds.set(s, { lo: [...t[0]], hi: [...t[0]] });
+    const { lo, hi } = bounds.get(s);
+    for (const p of t)
+      for (let k = 0; k < 3; k++) {
+        lo[k] = Math.min(lo[k], p[k]);
+        hi[k] = Math.max(hi[k], p[k]);
+      }
     const xs = t.map((p) => p[0]),
       zs = t.map((p) => p[2]);
     for (let x = Math.floor(Math.min(...xs) / 2); x <= Math.max(...xs) / 2; x++)
@@ -113,14 +77,40 @@ export function solids(P, F, D = [], cover = []) {
         if (!cells.has(key)) cells.set(key, []);
         cells.get(key).push(i);
       }
-  });
+  }
+  corners.forEach(indexFace);
+
+  // Any enclosing box must include the cell of the first vertex. Index
+  // whole host footprints, including empty cells between their walls.
+  const hosts = new Map();
+
+  function* footprint({ lo, hi }) {
+    for (let x = Math.floor(lo[0] / 2); x <= Math.floor(hi[0] / 2); x++)
+      for (let z = Math.floor(lo[2] / 2); z <= Math.floor(hi[2] / 2); z++)
+        yield x + " " + z;
+  }
+
+  function indexBounds(index, s, box) {
+    for (const key of footprint(box)) {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(s);
+    }
+  }
 
   function above([x, y, z], [a, b, c]) {
     const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
     if (Math.abs(d) < 1e-12) return false;
     const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d,
       v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d;
-    if (u < 0 || v < 0 || u + v > 1) return false;
+
+    // A ray on a shared diagonal counts exactly one incident triangle.
+    const owns = (p, q) =>
+      d > 0
+        ? q[2] > p[2] || (q[2] === p[2] && q[0] < p[0])
+        : q[2] < p[2] || (q[2] === p[2] && q[0] > p[0]);
+    const accepts = (w, p, q) => w > 1e-12 || (w >= -1e-12 && owns(p, q));
+    if (!accepts(u, c, a) || !accepts(v, a, b) || !accepts(1 - u - v, b, c))
+      return false;
     return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) > y;
   }
 
@@ -134,65 +124,113 @@ export function solids(P, F, D = [], cover = []) {
     }
     return [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
   }
-  const inside = (p, own) => holders(p, own).length > 0;
 
-  // Whether the edge from a to b of solid own lies in another solid, or
-  // against it, even along one of its corners: half a centimetre off its
-  // middle, one way or another, is inside it. There, the other solid closes
-  // it, as the roof closes a chimney without its foot.
-  const ways = [-1, 0, 1]
-    .flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z])))
-    .filter((w) => w.some(Boolean));
-
-  function sunk(a, b, own) {
-    const m = a.map((v, k) => (v + b[k]) / 2 + [1.3e-5, 0, 2.9e-5][k]);
-    return ways.some((w) =>
-      inside(
-        m.map((v, k) => v + 0.005 * w[k]),
-        own,
-      ),
-    );
-  }
-
-  // Triangle t is buried when every point of a grid of 50 cm over it, half
-  // a centimetre off it on each of the given sides of n, lies inside a
-  // solid other than own.
-  function buried(t, n, own, sides) {
-    for (const q of grid(t, 0.5))
-      for (const side of sides) {
-        const p = q.map(
-          (v, k) => v + side * 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k],
-        );
-        if (!inside(p, own)) return false;
-      }
-    return true;
-  }
-
-  // A face is hidden when it is buried on its outer side.
-  function hidden(i) {
-    const n = normals[i];
-    if (!n || corners[i].every(ground)) return false;
-    return buried(corners[i], n, root(i), [-1]);
-  }
-
-  // The solid that holds every point of a fine grid over face i, on its
-  // outer side, if any: a face only partly in a solid, or between two, as a
-  // stem from a stone to a cap, has none.
+  // Test the original triangle against the host boundary. Only a solid
+  // can lose a flush base: an open decoration may need its winding fixed.
   function enclosure(i) {
-    const n = normals[i];
-    if (!n || corners[i].every(ground)) return null;
-    let common = null;
-    for (const q of grid(corners[i], 0.25, 8)) {
-      const p = q.map((v, k) => v - 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k]),
-        here = holders(p, root(i));
-      common = common ? common.filter((s) => here.includes(s)) : here;
-      if (!common.length) return null;
+    return container(corners[i], normals[i], root(i));
+  }
+
+  function container(t, n, own) {
+    if (!n) return null;
+
+    const candidates = hosts.get(cell(t[0][0], t[0][2]));
+    if (!candidates) return null;
+    for (const s of candidates) {
+      if (s === own) continue;
+      const { lo, hi } = bounds.get(s);
+      if (t.some((p) => p.some((v, k) => v < lo[k] || v > hi[k]))) continue;
+
+      if (coveredBoundary(t, n, s, host(own))) return s;
     }
-    return common[0];
+    return null;
+  }
+
+  function coveredBoundary(t, n, s, allowBase) {
+    let flush = false;
+    for (const j of nearby(t, s)) {
+      const u = corners[j];
+      const m = normals[j];
+      if (separated(t, n, u, m)) continue;
+      if (!m) return false;
+
+      // Host normals point inward. An edge or corner may touch the
+      // boundary if the triangle stays in the inner half-space.
+      const distances = t.map((p) => distance(p, u[0], m));
+      if (Math.min(...distances) < -contactTolerance) return false;
+      if (Math.max(...distances) > contactTolerance) continue;
+
+      // A coplanar base is hidden only when the visible side (-n)
+      // faces into the host. Side walls reject any unsupported overhang.
+      if (!allowBase || dot(n, m) > -1 + contactTolerance) return false;
+      flush = true;
+    }
+    if (flush) return true;
+
+    // After excluding boundary crossings, one interior point distinguishes
+    // a triangle inside the host from one outside a concave wall.
+    const probe = t[0].map(
+      (v, k) => 0.317 * v + 0.431 * t[1][k] + 0.252 * t[2][k],
+    );
+    return holders(probe, -1).includes(s);
+  }
+
+  // The faces of each solid, and whether it is flat: all its faces on one
+  // plane, turned the same way.
+  const members = new Map();
+  F.forEach((_, i) => {
+    if (!members.has(root(i))) members.set(root(i), []);
+    members.get(root(i)).push(i);
+  });
+
+  const pending = new Map();
+  for (const [s, edges] of rims) {
+    if (broken.has(s)) continue;
+    const patches = openings(P, edges);
+    if (!patches) continue;
+    const base = patches[0][0],
+      n = normal(patches[0]);
+    pending.set(s, {
+      patches,
+      base,
+      n,
+      depth: 0,
+      lo: [...base],
+      hi: [...base],
+    });
+  }
+  corners.forEach((t, i) => {
+    const item = pending.get(root(i));
+    if (!item) return;
+    for (const p of t) {
+      for (let k = 0; k < 3; k++) {
+        item.lo[k] = Math.min(p[k], item.lo[k]);
+        item.hi[k] = Math.max(p[k], item.hi[k]);
+      }
+      const d = distance(p, item.base, item.n);
+      if (d < -epsilon) {
+        pending.delete(root(i));
+        return;
+      }
+      item.depth = Math.max(item.depth, d);
+    }
+  });
+  for (const [s, item] of pending) {
+    if (item.depth <= epsilon) {
+      pending.delete(s);
+      continue;
+    }
+    item.start = corners.length;
+    for (const t of item.patches) {
+      parent.push(s);
+      corners.push(t);
+      normals.push(normal(t));
+    }
   }
 
   // Every triangle, one- and double-sided, binned by cubes of 2 m.
-  const all = [...corners, ...D, ...cover],
+  const worldStart = corners.length + D.length + cover.length;
+  const all = [...corners, ...D, ...cover, ...world],
     cubes = new Map(),
     cube = (p) => p.map((v) => Math.floor(v / 2));
   all.forEach((t, i) => {
@@ -207,62 +245,191 @@ export function solids(P, F, D = [], cover = []) {
         }
   });
 
-  // Whether the segment from p to q crosses triangle t.
-  function crosses(p, q, [a, b, c]) {
-    const d = q.map((v, k) => v - p[k]),
-      e1 = b.map((v, k) => v - a[k]),
-      e2 = c.map((v, k) => v - a[k]),
-      h = [
-        d[1] * e2[2] - d[2] * e2[1],
-        d[2] * e2[0] - d[0] * e2[2],
-        d[0] * e2[1] - d[1] * e2[0],
-      ],
-      det = e1[0] * h[0] + e1[1] * h[1] + e1[2] * h[2];
-    if (Math.abs(det) < 1e-12) return false;
-    const s = p.map((v, k) => v - a[k]),
-      u = (s[0] * h[0] + s[1] * h[1] + s[2] * h[2]) / det;
-    if (u < 0 || u > 1) return false;
-    const g = [
-        s[1] * e1[2] - s[2] * e1[1],
-        s[2] * e1[0] - s[0] * e1[2],
-        s[0] * e1[1] - s[1] * e1[0],
-      ],
-      v = (d[0] * g[0] + d[1] * g[1] + d[2] * g[2]) / det;
-    if (v < 0 || u + v > 1) return false;
-    const t = (e2[0] * g[0] + e2[1] * g[1] + e2[2] * g[2]) / det;
-    return t >= 0 && t <= 1;
+  // Visit each potentially relevant surface once, even across cell boundaries.
+  function* nearby(points, owner) {
+    const lo = [0, 1, 2].map(
+      (k) => Math.min(...points.map((p) => p[k])) - epsilon,
+    );
+    const hi = [0, 1, 2].map(
+      (k) => Math.max(...points.map((p) => p[k])) + epsilon,
+    );
+    const a = cube(lo),
+      b = cube(hi),
+      seen = new Set();
+    for (let x = a[0]; x <= b[0]; x++)
+      for (let y = a[1]; y <= b[1]; y++)
+        for (let z = a[2]; z <= b[2]; z++)
+          for (const j of cubes.get(x + " " + y + " " + z) ?? []) {
+            if (
+              owner !== undefined &&
+              (j >= corners.length || root(j) !== owner)
+            )
+              continue;
+            if (seen.has(j)) continue;
+            seen.add(j);
+            const u = all[j];
+            if (
+              !lo.some(
+                (v, k) =>
+                  u.every((p) => p[k] < v) || u.every((p) => p[k] > hi[k]),
+              )
+            )
+              yield j;
+          }
   }
 
-  // Triangle t, number self among the one- and double-sided ones, is
-  // covered along n when, from every point of a grid of 1 m over it, a
-  // segment of 50 cm going that way meets another triangle. Given the solid
-  // own of t, a point just off t that way inside another solid counts too.
-  function covered(t, n, self, own) {
-    for (const p of grid(t, 1)) {
+  // Split at every possible change of solid membership. Between boundary
+  // planes the entire interval or convex polygon has one classification.
+  function enclosed(parts, own, direction, misses, only) {
+    if (!parts.length) return true;
+
+    // Subtract only actual coplanar world triangles, never a height band.
+    if (world.length && only === undefined)
+      for (const j of nearby(parts.flat())) {
+        if (j < worldStart) continue;
+        const u = all[j],
+          m = normal(u);
+        if (!m || (direction && dot(direction, m) < 0)) continue;
+        parts = parts.flatMap((part) =>
+          part.every((p) => Math.abs(distance(p, u[0], m)) < contactTolerance)
+            ? subtract(part, u, m)
+            : [part],
+        );
+        if (!parts.length) return true;
+      }
+    const facingAway = new Map();
+    for (const j of nearby(parts.flat(), only)) {
       if (
-        own !== undefined &&
-        inside(
-          p.map((v, k) => v + 0.005 * n[k] + [1.3e-5, 0, 2.9e-5][k]),
-          own,
-        )
+        j >= corners.length ||
+        !normals[j] ||
+        root(j) === own ||
+        !host(root(j))
       )
         continue;
-      const from = p.map((v, k) => v + 0.001 * n[k]),
-        to = p.map((v, k) => v + 0.5 * n[k]),
-        [lo, hi] = [from, to].map(cube),
-        seen = new Set();
-      let found = false;
-      for (let x = Math.min(lo[0], hi[0]); x <= Math.max(lo[0], hi[0]); x++)
-        for (let y = Math.min(lo[1], hi[1]); y <= Math.max(lo[1], hi[1]); y++)
-          for (let z = Math.min(lo[2], hi[2]); z <= Math.max(lo[2], hi[2]); z++)
-            for (const j of cubes.get(`${x} ${y} ${z}`) ?? [])
-              if (j !== self && !seen.has(j)) {
-                seen.add(j);
-                if (crosses(from, to, all[j])) found = true;
-              }
-      if (!found) return false;
+      const u = corners[j],
+        m = normals[j];
+      const plane = (p) => distance(p, u[0], m);
+      const next = [];
+      for (const part of parts) {
+        const [front, back] = split(part, plane);
+        if (!front.length && !back.length) {
+          // A coplanar patch covers only its actual footprint.
+          if (direction && dot(direction, m) < 0) {
+            facingAway.set(j, root(j));
+            next.push(part);
+          } else next.push(...subtract(part, u, m));
+        } else {
+          if (front.length) next.push(front);
+          if (back.length) next.push(back);
+        }
+      }
+      parts = next;
+      if (!parts.length) return true;
     }
-    return true;
+    const inside = (part) => {
+      const center = [0, 1, 2].map(
+        (k) => part.reduce((sum, p) => sum + p[k], 0) / part.length,
+      );
+      return holders(center, own).some((s) => {
+        if (only !== undefined && s !== only) return false;
+
+        // A ray starting on a wall can count its far side. Reject that
+        // host if the requested direction actually points out of it.
+        for (const [j, owner] of facingAway)
+          if (
+            owner === s &&
+            Math.abs(distance(center, corners[j][0], normals[j])) <
+              contactTolerance &&
+            !subtract([center], corners[j], normals[j]).length
+          )
+            return false;
+        return true;
+      });
+    };
+    if (!misses) return parts.every(inside);
+    for (const part of parts) if (!inside(part)) misses.push(part);
+    return !misses.length;
+  }
+
+  // Wake a dependent only when a potential support actually closes.
+  // Cycles without an independently certified support cannot bootstrap.
+  const candidates = new Map();
+  for (const [s, box] of pending) indexBounds(candidates, s, box);
+  const stack = [...pending.keys()],
+    waiting = new Map(),
+    queued = new Set(stack);
+  while (stack.length) {
+    const s = stack.pop(),
+      item = pending.get(s);
+    queued.delete(s);
+    if (!item) continue;
+    if (
+      !item.patches.every((t) =>
+        enclosed(
+          [t],
+          s,
+          item.n.map((x) => -x),
+        ),
+      )
+    ) {
+      // An opening may be entirely inside a future host, away from
+      // every boundary triangle. Register overlapping bounds as well.
+      for (const key of footprint(item))
+        for (const other of candidates.get(key) ?? []) {
+          if (!pending.has(other)) continue;
+          const { lo, hi } = pending.get(other);
+          if (
+            other === s ||
+            lo.some((v, k) => v > item.hi[k] || hi[k] < item.lo[k])
+          )
+            continue;
+          if (!waiting.has(other)) waiting.set(other, new Set());
+          waiting.get(other).add(s);
+        }
+      continue;
+    }
+    pending.delete(s);
+    open.delete(s);
+    supported.add(s);
+    for (const j of members.get(s)) indexFace(corners[j], j);
+    item.patches.forEach((t, k) => indexFace(t, item.start + k));
+    for (const other of waiting.get(s) ?? [])
+      if (pending.has(other) && !queued.has(other)) {
+        queued.add(other);
+        stack.push(other);
+      }
+  }
+  for (const [s, box] of bounds) indexBounds(hosts, s, box);
+
+  function sunk(a, b, own) {
+    return enclosed([[a, b]], own);
+  }
+
+  // Project the union of nearby supports along the normal. Only the
+  // uncovered fragments survive each subtraction, never entering the TXT.
+  function covered(t, n, self, own, misses) {
+    let remaining = [t];
+    const far = t.map((p) => p.map((v, k) => v + 0.5 * n[k]));
+    const depth = (p) => distance(p, t[0], n);
+    for (const j of nearby([...t, ...far])) {
+      if (j === self || (j >= F.length && j < corners.length && !host(root(j))))
+        continue;
+      let patch = all[j];
+      const h = patch.map(depth);
+      if (Math.max(...h) < 0.001 || Math.min(...h) > 0.5) continue;
+      if (Math.min(...h) < 0.001)
+        patch = split(patch, (p) => depth(p) - 0.001)[0];
+      if (Math.max(...h) > 0.5) patch = split(patch, (p) => 0.5 - depth(p))[0];
+      if (patch.length < 3) continue;
+      const m = normal(all[j]);
+      if (!m) continue;
+      const facing = dot(m, n);
+      if (Math.abs(facing) < 1e-12) continue;
+      if (facing < 0) patch = [...patch].reverse();
+      remaining = remaining.flatMap((part) => subtract(part, patch, n));
+      if (!remaining.length) return true;
+    }
+    return enclosed(remaining, own, n, misses);
   }
 
   // Whether nothing is seen of face i from the side of n: a surface right
@@ -272,14 +439,6 @@ export function solids(P, F, D = [], cover = []) {
   // A face is laid when it is shut behind. With Y up, the right-hand
   // normal points behind a one-sided face.
   const behind = (i) => !normals[i] || shut(i, normals[i]);
-
-  // The faces of each solid, and whether it is flat: all its faces on one
-  // plane, turned the same way.
-  const members = new Map();
-  F.forEach((_, i) => {
-    if (!members.has(root(i))) members.set(root(i), []);
-    members.get(root(i)).push(i);
-  });
 
   function flat(s) {
     const list = members.get(s).filter((i) => normals[i]);
@@ -314,11 +473,17 @@ export function solids(P, F, D = [], cover = []) {
   // The double-sided triangles in pieces joined by their edges, each with
   // whether it is closed, whether it lies in solids on both sides, and,
   // for a flat piece, the side nothing of it is seen from, if any.
-  function pieces(skip = new Set()) {
-    const parent = D.map((_, i) => i),
+  function pieces(skip = new Set(), promoted = []) {
+    // Keep the original spatial index even when save promotes a flat piece.
+    const triangles = promoted.length
+      ? D.concat(promoted.map((i) => corners[i]))
+      : D;
+    const self = (i) =>
+      i < D.length ? corners.length + i : promoted[i - D.length];
+    const parent = triangles.map((_, i) => i),
       top = (i) => (parent[i] === i ? i : (parent[i] = top(parent[i]))),
       walked = new Map();
-    D.forEach((t, i) => {
+    triangles.forEach((t, i) => {
       if (skip.has(i)) return;
       for (let k = 0; k < 3; k++) {
         const [a, b] = [t[k], t[(k + 1) % 3]].map((p) => p.join(" ")),
@@ -332,23 +497,22 @@ export function solids(P, F, D = [], cover = []) {
     for (const list of walked.values())
       if (list.length !== 2) open.add(top(list[0]));
     const groups = new Map();
-    D.forEach((_, i) => {
+    triangles.forEach((_, i) => {
       if (skip.has(i)) return;
       if (!groups.has(top(i))) groups.set(top(i), []);
       groups.get(top(i)).push(i);
     });
     return [...groups].map(([g, list]) => {
-      const n0 = list.map((i) => normal(D[i])).find(Boolean),
-        a = D[list[0]][0],
-        dot = (u, v) => u.reduce((s, x, k) => s + x * v[k], 0),
+      const n0 = list.map((i) => normal(triangles[i])).find(Boolean),
+        a = triangles[list[0]][0],
         flat =
           n0 &&
           list.every((i) => {
-            const n = normal(D[i]);
+            const n = normal(triangles[i]);
             return (
               !n ||
               (Math.abs(dot(n, n0)) > 0.9999 &&
-                D[i].every(
+                triangles[i].every(
                   (p) =>
                     Math.abs(
                       dot(
@@ -359,36 +523,452 @@ export function solids(P, F, D = [], cover = []) {
                 ))
             );
           });
+      let support = null,
+        near;
+      if (flat)
+        for (const direction of [n0, n0.map((x) => -x)]) {
+          const misses = [];
+          for (const i of list)
+            covered(triangles[i], direction, self(i), -1, misses);
+          if (!misses.length) {
+            support = direction;
+            near = undefined;
+            break;
+          }
+          near ??= coverage(
+            list.map((i) => triangles[i]),
+            misses,
+          );
+        }
       return {
         list,
         closed: !open.has(g),
         sunk:
           !!n0 &&
           list.every((i) => {
-            const n = normal(D[i]);
-            return !n || buried(D[i], n, -1, [-1, 1]);
+            const n = normal(triangles[i]);
+            return !n || container(triangles[i], n, -1) !== null;
           }),
-        shut: flat
-          ? ([1, -1]
-              .map((side) => n0.map((v) => side * v))
-              .find((n) =>
-                list.every((i) => covered(D[i], n, corners.length + i, -1)),
-              ) ?? null)
-          : null,
+        shut: support,
+        near,
       };
     });
   }
+
+  // A free rim can miss a closed lid even when both pieces pass their
+  // individual checks. Require a complete matching loop on one solid.
+  function checkSeams(twoSided, gone, reportPiece) {
+    // Limit the gap to 10 cm. Allow for the longer diagonal at corners.
+    const limit = 0.1;
+    const delta = (a, b) => a.map((v, k) => v - b[k]);
+    const length = (a, b) => Math.hypot(...delta(a, b));
+
+    // A separate coplanar trim can already bridge the seam.
+    function exposed(quad, face, n) {
+      let strip = [quad];
+      for (const k of nearby(quad)) {
+        if (
+          k === face ||
+          (k >= F.length && k < corners.length) ||
+          (k < F.length && gone.has(F[k]))
+        )
+          continue;
+        const patch = all[k];
+        if (!patch.every((p) => Math.abs(distance(p, quad[0], n)) <= epsilon))
+          continue;
+        const facing = normal(patch);
+        if (!facing) continue;
+        const cut = dot(facing, n) > 0 ? patch : patch.toReversed();
+        strip = strip.flatMap((part) => subtract(part, cut, n));
+        if (!strip.length) return false;
+      }
+      return area(strip) > contactTolerance;
+    }
+
+    function match(a, b, n, owner) {
+      const radius = Math.min(2 * limit, length(a, b) * 0.05);
+      const box = [a.map((v) => v - radius), a.map((v) => v + radius)];
+      for (const j of nearby(box)) {
+        if (
+          j >= F.length ||
+          gone.has(F[j]) ||
+          !host(root(j)) ||
+          root(j) === owner
+        )
+          continue;
+        const t = corners[j],
+          m = normals[j];
+        if (
+          !m ||
+          Math.abs(dot(n, m)) < 1 - 1e-8 ||
+          Math.abs(distance(a, t[0], m)) > epsilon
+        )
+          continue;
+        for (let i = 0; i < 3; i++) {
+          const u = t[i];
+          if (length(a, u) > radius) continue;
+          for (const step of [1, 2]) {
+            const v = t[(i + step) % 3],
+              w = t[(i + 3 - step) % 3];
+            if (length(b, v) > radius) continue;
+            const edge = delta(v, u),
+              inside = delta(w, u);
+            const projection = dot(inside, edge) / dot(edge, edge);
+            const offset = inside.map((x, k) => x - edge[k] * projection);
+            const scale = Math.hypot(...offset);
+            const gap = (p) => -dot(delta(p, u), offset) / scale;
+            const d = gap(a),
+              e = gap(b);
+            if (
+              Math.min(d, e) <= epsilon ||
+              Math.max(d, e) > limit ||
+              Math.abs(d - e) > 0.002
+            )
+              continue;
+            if (!exposed([a, b, v, u], j, m)) continue;
+            return { s: root(j), u, v, width: Math.max(d, e) };
+          }
+        }
+      }
+    }
+
+    function check(edges, owner) {
+      const next = new Map(edges);
+      if (next.size !== edges.length) return;
+      while (next.size) {
+        const start = next.keys().next().value,
+          loop = [];
+        let i = start;
+        while (next.has(i)) {
+          const j = next.get(i);
+          next.delete(i);
+          loop.push([i, j]);
+          i = j;
+        }
+        if (i !== start || loop.length < 3) continue;
+        const n = normal(loop.slice(0, 3).map(([a]) => P[a]));
+        if (
+          !n ||
+          loop.some(([a]) => Math.abs(distance(P[a], P[start], n)) > epsilon)
+        )
+          continue;
+        const matches = [];
+        for (const [a, b] of loop) {
+          const hit = match(P[a], P[b], n, owner);
+          if (
+            !hit ||
+            (matches.length &&
+              (hit.s !== matches[0].s || hit.u !== matches.at(-1).v))
+          )
+            break;
+          matches.push(hit);
+        }
+        if (
+          matches.length === loop.length &&
+          matches.at(-1).v === matches[0].u
+        ) {
+          const width = Math.max(...matches.map((hit) => hit.width));
+          reportPiece(
+            "fessure",
+            [[P[start], P[loop[0][1]], matches[0].u]],
+            "larghezza massima " +
+              width.toFixed(4) +
+              " m · " +
+              loop.length +
+              " lati",
+          );
+        }
+      }
+    }
+    for (const [s, edges] of rims) if (!host(s) && !flat(s)) check(edges, s);
+    const sheets = twoSided.filter((f) => !gone.has(f) && f[6] === 2);
+    const sheetTopology = topology(P, sheets);
+    for (const edges of sheetTopology.rims.values()) check(edges, -1);
+  }
+
+  // Only measure retained geometry. Residual fragments never enter the model.
+  function checkNear(gone, twoSided, reportPiece) {
+    checkSeams(twoSided, gone, reportPiece);
+
+    for (const [s, { patches, n }] of pending) {
+      const misses = [];
+      const direction = n.map((x) => -x);
+      for (const t of patches) enclosed([t], s, direction, misses);
+      const note = coverage(patches, misses);
+      if (note) reportPiece("quasi chiusi", [misses[0]], note);
+    }
+
+    function check(t, own) {
+      // If the centroid is outside the box, at least 4/9 of the area is outside.
+      const center = t[0].map((v, k) => (v + t[1][k] + t[2][k]) / 3);
+      for (const s of hosts.get(cell(center[0], center[2])) ?? []) {
+        if (s === own) continue;
+        const { lo, hi } = bounds.get(s);
+        if (center.some((v, k) => v <= lo[k] || v >= hi[k])) continue;
+        const misses = [];
+        enclosed([t], own, undefined, misses, s);
+        const note = coverage([t], misses);
+        if (note) {
+          reportPiece("quasi sepolti", [t], note);
+          return;
+        }
+      }
+    }
+    F.forEach((f, i) => {
+      if (!gone.has(f) && normals[i]) check(corners[i], root(i));
+    });
+    twoSided.forEach((f, i) => {
+      if (!gone.has(f)) check(D[i], -1);
+    });
+  }
+
+  // Reuse the original edge walks and intact hosts. An edge exposed by
+  // removing an enclosed neighbour already has a known support.
+  function checkEdges(gone, attached, report, reoriented = new Set()) {
+    const extra = new Map();
+    for (const f of attached) {
+      for (let k = 0; k < 3; k++) {
+        const a = f[k],
+          b = f[(k + 1) % 3];
+        const key = a < b ? a + " " + b : b + " " + a;
+        if (!extra.has(key)) extra.set(key, []);
+        extra.get(key).push(f);
+      }
+    }
+
+    function check(key, list, added = []) {
+      const kept = list.filter((i) => !gone.has(F[i]) && F[i][6] !== 2);
+      const count = kept.length + added.length;
+      if (!count) return;
+      const [a, b] = key.split(" ").map(Number);
+      if (count === 1 && joined.has(key) && list.length === 1) return;
+      if (count === 1) {
+        if (added.length || list.some((i) => gone.has(F[i]))) return;
+        const s = root(kept[0]);
+        if (host(s) || sunk(P[a], P[b], s)) return;
+
+        // turned() already verified the support using the corrected direction.
+        // Keep the original normals for containment tests.
+        if (!supports.has(s)) supports.set(s, reoriented.has(s) || laid(s));
+        report(supports.get(s) ? "appoggiati" : "aperti", P[a], P[b]);
+      } else if (count > 2) report("condivisi", P[a], P[b]);
+      else {
+        const [f, g] = kept.map((i) => F[i]).concat(added);
+        const forward = (t) => t[(t.indexOf(a) + 1) % 3] === b;
+        if (forward(f) === forward(g)) report("invertiti", P[a], P[b]);
+      }
+    }
+    const supports = new Map();
+    for (const [key, list] of walks) check(key, list, extra.get(key));
+    for (const [key, added] of extra)
+      if (!walks.has(key)) check(key, [], added);
+  }
+
   return {
+    checkEdges,
+    checkNear,
+    normals,
     pieces,
     enclosure,
+    container,
     sunk,
     root,
-    hidden,
     members,
     loose,
     laid,
     turned,
     normal,
-    buried,
   };
+}
+
+// Clipping leaves convex polygons. Sum their areas in the original 3D plane.
+function area(parts) {
+  let total = 0;
+  for (const points of parts) {
+    const a = points[0];
+    for (let i = 2; i < points.length; i++) {
+      const [x, y, z] = points[i - 1].map((v, k) => v - a[k]);
+      const [u, v, w] = points[i].map((value, k) => value - a[k]);
+      total += Math.hypot(y * w - z * v, z * u - x * w, x * v - y * u) / 2;
+    }
+  }
+  return total;
+}
+
+function coverage(parts, misses) {
+  const residual = area(misses);
+  if (residual <= contactTolerance) return;
+  const fraction = residual / area(parts);
+  if (fraction <= 0.01 + Number.EPSILON)
+    return (
+      "copertura " +
+      (100 * (1 - fraction)).toFixed(3) +
+      "% · residuo " +
+      Number(residual.toPrecision(4)) +
+      " m²"
+    );
+}
+
+// Separating axis test. Require a positive gap on a face normal or on
+// the cross product of two edges. Contact and ambiguous overlaps stay.
+const epsilon = 1e-7;
+const contactTolerance = 1e-10;
+
+function separated(t, n, u, m) {
+  if (!m) return false;
+
+  function gap(axis) {
+    const length = Math.hypot(...axis);
+    if (length < 1e-12) return false;
+    const dot = (p) => axis[0] * p[0] + axis[1] * p[1] + axis[2] * p[2];
+    const a = t.map(dot),
+      b = u.map(dot);
+    return (
+      Math.max(...a) + epsilon * length < Math.min(...b) ||
+      Math.max(...b) + epsilon * length < Math.min(...a)
+    );
+  }
+  if (gap(n) || gap(m)) return true;
+  const edges = (tri) =>
+    tri.map((p, i) => p.map((v, k) => v - tri[(i + 1) % 3][k]));
+
+  // Parallel face normals need in-plane axes to separate coplanar patches.
+  if (Math.abs(dot(n, m)) > 1 - contactTolerance) {
+    const [a, b, c] = n;
+    for (const [x, y, z] of [...edges(t), ...edges(u)])
+      if (gap([y * c - z * b, z * a - x * c, x * b - y * a])) return true;
+  }
+  const other = edges(u);
+  for (const [x, y, z] of edges(t))
+    for (const [a, b, c] of other)
+      if (gap([y * c - z * b, z * a - x * c, x * b - y * a])) return true;
+  return false;
+}
+
+function distance(p, a, n) {
+  return (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2];
+}
+
+// Clip a convex polygon or an edge against one plane. Two empty lists
+// denote a coplanar input. Avoid duplicating the cut on an open segment.
+function split(points, plane) {
+  const d = points.map((p) => {
+    const h = plane(p);
+    return Math.abs(h) < contactTolerance ? 0 : h;
+  });
+  const pos = d.some((h) => h > 0),
+    neg = d.some((h) => h < 0);
+  if (!pos || !neg) return [pos ? points : [], neg ? points : []];
+  const front = [],
+    back = [];
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i],
+      j = (i + 1) % points.length;
+    if (d[i] >= 0) front.push(a);
+    if (d[i] <= 0) back.push(a);
+    if (d[i] * d[j] < 0 && !(points.length === 2 && i === 1)) {
+      const t = d[i] / (d[i] - d[j]);
+      const q = a.map((v, k) => v + t * (points[j][k] - v));
+      front.push(q);
+      back.push(q);
+    }
+  }
+  return [front, back];
+}
+
+// Each side of the projected patch bounds an inward half-space.
+// Save the outside strip and pass only the inside on to the next side.
+function subtract(part, patch, n) {
+  const original = part,
+    outside = [];
+  for (let i = 0; i < patch.length; i++) {
+    const a = patch[i],
+      b = patch[(i + 1) % patch.length];
+    const x = b[0] - a[0],
+      y = b[1] - a[1],
+      z = b[2] - a[2];
+    const side = [
+      n[1] * z - n[2] * y,
+      n[2] * x - n[0] * z,
+      n[0] * y - n[1] * x,
+    ];
+    const len = Math.hypot(...side);
+    if (len < 1e-12) continue;
+    const [inner, outer] = split(part, (p) => distance(p, a, side) / len);
+    if (outer.length) outside.push(outer);
+    if (!inner.length && outer.length) return [original];
+    if (inner.length) part = inner;
+  }
+  return outside;
+}
+
+// A planar surface can extend beyond the walls. Clip only the analysis
+// copy and prove coverage of the entire opening before accepting the cap.
+export function validateWorld(P, F, eye) {
+  const mesh = topology(P, F);
+  if (!mesh.broken.size && mesh.rims.size === 2 && !F.some((f) => f[6] === 2)) {
+    for (const s of mesh.rims.keys()) {
+      const plane = [],
+        walls = [];
+      F.forEach((f, i) =>
+        (mesh.root(i) === s ? plane : walls).push(
+          f.slice(0, 3).map((j) => P[j]),
+        ),
+      );
+      const n = normal(plane[0]);
+      if (!n) continue;
+      const depth = (p) => distance(p, plane[0][0], n);
+      if (
+        depth(eye) >= 0 ||
+        plane.some(
+          (t) =>
+            t.some((p) => Math.abs(depth(p)) > epsilon) ||
+            !normal(t) ||
+            dot(normal(t), n) < 1 - epsilon,
+        )
+      )
+        continue;
+      const points = [],
+        ids = new Map(),
+        faces = [];
+
+      function index(p) {
+        const key = p.map((v) => Math.round(v * 1e8)).join();
+        if (!ids.has(key)) {
+          ids.set(key, points.length);
+          points.push(p);
+        }
+        return ids.get(key);
+      }
+      for (const t of walls) {
+        const part = split(t, depth)[1].map(index);
+        for (let j = 2; j < part.length; j++)
+          faces.push([part[0], part[j - 1], part[j]]);
+      }
+      const { rims, broken } = topology(points, faces);
+      if (broken.size || rims.size !== 1) continue;
+      const patch = cap(points, [...rims.values()][0]);
+      if (
+        !patch ||
+        patch.some(
+          (t) =>
+            t.some((p) => Math.abs(depth(p)) > epsilon) ||
+            dot(normal(t), n) < 1 - epsilon,
+        )
+      )
+        continue;
+      let rest = patch;
+      for (const t of plane)
+        rest = rest.flatMap((part) => subtract(part, t, n));
+      if (!rest.length) {
+        validateShell(
+          points,
+          faces.concat(patch.map((t) => t.map(index))),
+          eye,
+        );
+        return;
+      }
+    }
+  }
+  validateShell(P, F, eye);
 }

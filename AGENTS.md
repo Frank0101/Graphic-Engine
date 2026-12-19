@@ -23,29 +23,34 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 
 ## Struttura
 
-| Percorso        | Contenuto                                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docs/`         | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                          |
-| `docs/models/`  | I mondi in formato TXT                                                                                                                        |
-| `tools/`        | Strumenti generici: `model.js` (primitive), `render.js`, `compare.js`, `analyze.js`, `part.js`, `solids.js`, `closed.js` (verifica e analisi) |
-| `tools/worlds/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/worlds/data/`                                                  |
-| `test/`         | Test con `node --test`                                                                                                                        |
+| Percorso        | Contenuto                                                                                                                                                      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/`         | La demo pubblicata su GitHub Pages: motore, rasterizzatori e modelli                                                                                           |
+| `docs/app/`     | Demo, comandi, navigazione e catalogo dei mondi                                                                                                                |
+| `docs/engine/`  | Motore grafico, rasterizzatori e worker BSP                                                                                                                    |
+| `docs/worlds/`  | I mondi in formato TXT                                                                                                                                         |
+| `tools/`        | Strumenti generici: `model.js` (primitive), `render.js`, `compare.js`, `analyze.js`, `part.js`, `diagnostics.js`, `shell.js`, `solids.js` (verifica e analisi) |
+| `tools/worlds/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/worlds/data/`                                                                   |
+| `test/`         | Test del motore in `test/engine/`, degli strumenti in `test/tools/` e modelli di prova in `test/fixtures/`                                                     |
 
 Per creare, ampliare o correggere un mondo segui la skill [new-world](.claude/skills/new-world/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
 
 ## Strumenti
 
-Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in `tools/`, non lasciati in cartelle temporanee. Controlla cosa c'è già prima di scriverne uno nuovo.
+Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in `tools/`, non lasciati in cartelle temporanee. Controlla cosa c'è già prima di scriverne uno nuovo. Per sintassi ed esempi di `analyze`, `compare`, `diagnostics`, `part` e `render` esegui `node tools/<strumento>.js --help`.
 
 ## Verifiche e pubblicazione
 
+- Crea ogni mondo con `createWorld(id)`. Includi in `boundary()` le superfici che racchiudono davvero la posizione iniziale, compresi terreno, acqua e sponde. Evita fondi artificiali. Un involucro aperto blocca il salvataggio. Non dedurre la chiusura dalla quota. Solo l’involucro verificato e i solidi già certificati possono chiudere le aperture degli altri volumi. Mantieni le T-junction geometricamente continue e rimuovi soltanto triangoli interamente nascosti.
 - I cieli guardano verso l'interno. Sole, stelle, nuvole e sagome distanti sono a una faccia, orientata verso la zona esplorabile. I bordi liberi delle sagome sono intenzionali.
 
-- `npm test` deve passare.
-- I triangoli a una faccia devono comporre solidi chiusi: ogni spigolo percorso una volta in un verso e una nell'altro. Quelli a due facce sono billboard; un pezzo piatto appoggiato a una superficie, come una finestra su un muro, può restare a una faccia. Controlla con `node tools/closed.js MODELLO.TXT`: facce invertite e spigoli condivisi devono essere zero, e ogni bordo aperto va spiegato. Evita le compenetrazioni tra oggetti separati quando basta appoggiarli. Usa superfici di contatto semplici: una faccia piatta parzialmente coperta può costare meno di un raccordo triangolato. Scegli in base alla resa visibile e, quando il dettaglio si ripete, confronta i triangoli dopo il BSP. Anche i pezzi a due facce chiusi, sepolti o appoggiati devono essere zero, e ogni faccia a due lati rimasta va spiegata.
+- `npm test` deve passare. Organizza i test per modulo in `test/engine/` e `test/tools/`. Usa fixture sintetiche indipendenti dai mondi pubblicati. In `test/fixtures/`, `geometry.js` prepara dati geometrici, `models.js` costruisce oggetti con le primitive del generatore e `cli.js` esegue i comandi su file temporanei.
+- `save()` in `tools/model.js` verifica la geometria prima di scrivere il TXT. Leggi la diagnostica del generatore. Gli errori bloccano il salvataggio. Esamina gli avvisi e giustifica i bordi aperti e le superfici a due facce rimaste. Per localizzare le anomalie usa `node tools/diagnostics.js <mondo> --groups` su un TXT temporaneo. Con `--bounds xMin xMax zMin zMax` restringi gli esempi alla zona in esame. Per i dettagli vedi la sezione 8 della skill `new-world`. Per verificare rapidamente questi controlli usa `npm run test:tools`. Mantieni la geometria dei casi di prova in `test/fixtures/models.js` e le aspettative in `test/tools/model.test.js`.
+- Modella i solidi indipendenti a una faccia con ogni spigolo percorso una volta per verso. Un rilievo può restare aperto sul retro se il supporto lo chiude. Correggi le facce invertite e gli spigoli condivisi da più di due triangoli. Riserva le due facce a superfici visibili da entrambi i lati, come i billboard. I pezzi a due facce chiusi, sepolti o appoggiati devono essere zero.
+- Evita le compenetrazioni tra oggetti separati quando basta appoggiarli. Usa superfici di contatto semplici. Una faccia piatta parzialmente coperta può costare meno di un raccordo triangolato. Scegli in base alla resa visibile e, quando il dettaglio si ripete, confronta i triangoli dopo il BSP.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.js`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
-  1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I modelli generati devono restare identici (`npm test` lo verifica).
+  1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I refactoring devono preservare la geometria e la resa dei modelli interessati.
   2. Prettier dell'estensione VS Code su tutti i file supportati:
      ```bash
      node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md ".claude/**/*.md"
@@ -55,5 +60,5 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
   4. Commit su `master` e push.
   5. Verifica che il deploy di GitHub Pages sia andato a buon fine (`gh run list`).
 - Si lavora direttamente su `master`, quindi ogni commit è subito pubblico. Pubblica solo quando il lavoro è finito e Francesco ha visto e approvato il risultato, oppure quando te lo chiede; a quel punto segui la routine qui sopra senza chiedere altro. Non committare mai passi intermedi, misure o strumenti non ancora usati.
-- Quando cambia un TXT già pubblicato, aumenta il suo `?v=` in `docs/src/worlds.js`. I moduli JavaScript sono versionati automaticamente dal deploy.
+- Quando cambia un TXT già pubblicato, aumenta il suo `?v=` in `docs/app/worlds.js`. I moduli JavaScript sono versionati automaticamente dal deploy.
 - Tieni aggiornati i numeri del README (vertici, triangoli, test) quando cambiano.

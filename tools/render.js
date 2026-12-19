@@ -1,10 +1,16 @@
-// Run with node tools/render.js MODEL.TXT out.png x y z yaw pitch [VSolid|VLight|VShade]
 // Renders one frame with Future Software. Y is down in engine space: y = -10 is 10 m up.
+import { showHelp } from "./cli.js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { Engine, Depth } from "../docs/src/engine.js";
-import { buildBSP } from "../docs/src/bsp.js";
-import { createFuture } from "../docs/src/future.js";
+import { Engine, Depth } from "../docs/engine/engine.js";
+import { buildBSP } from "../docs/engine/bsp.js";
+import { createFuture } from "../docs/engine/future.js";
+
+showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VSolid|VLight|VShade]
+Salva un fotogramma PNG con il rasterizzatore software e stampa le statistiche.
+Posizione in metri con Y verso il basso. Angoli in radianti, yaw 0 verso +Z.
+Modalità predefinita VSolid.
+Esempio: node tools/render.js docs/worlds/ARYAN.TXT /tmp/vista.png 0 0 0 0 0 VSolid`);
 
 const [file, out, ...rest] = process.argv.slice(2);
 if (!file || !out || rest.length < 5) {

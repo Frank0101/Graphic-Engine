@@ -1,0 +1,283 @@
+import { tiers } from "../fixtures/geometry.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { solids } from "../../tools/solids.js";
+
+// A tetrahedron with inward normals and an interior bounded by x+y+z < 10.
+const points = [
+  [0, 0, 0],
+  [10, 0, 0],
+  [0, 10, 0],
+  [0, 0, 10],
+];
+const faces = [
+  [0, 1, 2],
+  [0, 3, 1],
+  [1, 3, 2],
+  [2, 3, 0],
+];
+
+test("An intact host contains a whole triangle but not one crossing its boundary", () => {
+  const P = [...points, [1, 1, 1], [2, 1, 1], [1, 2, 1], [12, 1, 1]];
+  const { enclosure, root } = solids(P, [...faces, [4, 5, 6], [4, 6, 7]]);
+  assert.equal(enclosure(4), root(0));
+  assert.equal(enclosure(5), null);
+});
+
+test("Only a closed outward-facing solid can support another component", () => {
+  for (const [shape, expected] of [
+    [faces, true],
+    [faces.slice(1), false],
+    [faces.map((f) => [...f].reverse()), false],
+  ]) {
+    const { sunk, root } = solids(points, shape);
+    assert.equal(sunk([1, 1, 1], [1, 2, 1], -1), expected);
+    assert.equal(sunk([1, 1, 1], [1, 2, 1], root(0)), false);
+  }
+});
+
+test("Edge checks distinguish open edges, wrong winding and excess incidence", () => {
+  function issues(shape) {
+    const kinds = [];
+    solids(points, shape).checkEdges(new Set(), [], (kind) => kinds.push(kind));
+    return kinds;
+  }
+  assert.deepEqual(issues(faces), []);
+  assert.deepEqual(issues(faces.slice(1)), ["aperti", "aperti", "aperti"]);
+  assert.deepEqual(issues([[2, 1, 0], ...faces.slice(1)]), [
+    "invertiti",
+    "invertiti",
+    "invertiti",
+  ]);
+  assert.deepEqual(issues([...faces, faces[0]]), [
+    "condivisi",
+    "condivisi",
+    "condivisi",
+  ]);
+});
+
+test("Double-sided components are grouped by shared edges, excluding removed faces", () => {
+  const D = faces.map((f) => f.map((i) => points[i]));
+  const { pieces } = solids([], [], D);
+  const [whole] = pieces();
+  assert.equal(whole.closed, true);
+  const [open] = pieces(new Set([0]));
+  assert.equal(open.closed, false);
+  assert.deepEqual(open.list, [1, 2, 3]);
+});
+
+test("A nearby support identifies the visible side of a flat piece", () => {
+  const P = [...points, [1, 1, -0.05], [2, 1, -0.05], [1, 2, -0.05]];
+  for (const [f, backwards] of [
+    [[4, 5, 6], false],
+    [[4, 6, 5], true],
+  ]) {
+    const { root, laid, turned } = solids(P, [...faces, f]);
+    assert.equal(laid(root(4)), !backwards);
+    assert.equal(turned(root(4)), backwards);
+  }
+});
+
+test("Even a tiny exposed tip keeps the entire triangle", () => {
+  const P = [...points, [1, 1, 1], [2, 1, 1], [1, 8.001, 1]];
+  const { enclosure } = solids(P, [...faces, [4, 5, 6]]);
+  assert.equal(enclosure(4), null);
+});
+
+test("An interior face may touch its host at a vertex or along one edge", () => {
+  for (const y of [0, 1]) {
+    const P = [...points, [1, 0, 1], [2, y, 1], [1, 1, 2]];
+    const { root, enclosure } = solids(P, [...faces, [4, 5, 6]]);
+    assert.equal(enclosure(4), root(0));
+  }
+});
+
+test("A flush open decoration stays intact in either winding", () => {
+  const P = [...points, [1, 0, 1], [2, 0, 1], [1, 0, 2]];
+  for (const f of [
+    [4, 5, 6],
+    [4, 6, 5],
+  ])
+    assert.equal(solids(P, [...faces, f]).enclosure(4), null);
+});
+
+test("A concave host can pierce a triangle without touching its edges", () => {
+  // Replace the z=0 side of the tetrahedron with three inward slopes.
+  const P = [...points, [2.1, 2.1, 1.001], [1, 1, 1], [5, 1, 1], [1, 5, 1]];
+  const shell = [faces[1], faces[2], faces[3], [0, 1, 4], [1, 2, 4], [2, 0, 4]];
+  const { enclosure } = solids(P, [...shell, [5, 6, 7]]);
+  assert.equal(enclosure(6), null);
+});
+
+test("A triangle just inside a wall survives the broad phase", () => {
+  const P = [...points, [1, 1, 0.001], [2, 1, 0.001], [1, 2, 0.001]];
+  const { enclosure, root } = solids(P, [...faces, [4, 5, 6]]);
+  assert.equal(enclosure(4), root(0));
+});
+
+test("An unsupported rim stays open even at the old ground height", () => {
+  const P = points.map(([x, y, z]) => [x, y - 6, z]);
+  const shell = [faces[0], faces[2], faces[3]];
+  for (const y of [-6, -6.001]) {
+    const { enclosure, root } = solids(
+      [...P, [1, y, 1], [2, y, 1], [1, -5, 1]],
+      [...shell, [4, 5, 6]],
+    );
+    assert.equal(enclosure(3), null);
+  }
+});
+
+test("An unsupported sloping rim does not define a solid", () => {
+  const P = points.map(([x, y, z]) => [x, y - 6, z]);
+  P[0][1] = -5.95;
+  const shell = [faces[0], faces[2], faces[3]];
+  const { enclosure } = solids(
+    [...P, [1, -5.97, 1], [2, -5.97, 1], [1, -5, 1]],
+    [...shell, [4, 5, 6]],
+  );
+  assert.equal(enclosure(3), null);
+});
+
+// Two independently triangulated wall panels can overlap or leave a slit.
+function panels(leftEnd, rightStart) {
+  const panel = (x0, x1) => {
+    const a = [x0, 0, 0.1],
+      b = [x1, 0, 0.1],
+      c = [x1, 1, 0.1],
+      d = [x0, 1, 0.1];
+    return [
+      [a, b, c],
+      [a, c, d],
+    ];
+  };
+  return [...panel(0, leftEnd), ...panel(rightStart, 1)];
+}
+
+test("Support is the union of projected faces, including narrow gaps and overlaps", () => {
+  const t = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+  ];
+  for (const [left, right, full] of [
+    [0.31, 0.31, true],
+    [0.4, 0.3, true],
+    [0.31, 0.311, false],
+  ]) {
+    const wall = panels(left, right);
+    const one = solids(t, [[0, 1, 2]], [], wall);
+    assert.equal(one.laid(0), full);
+    assert.equal(one.turned(0), false);
+    const [piece] = solids([], [], [t], wall).pieces();
+    assert.equal(Boolean(piece.shut), full);
+  }
+});
+
+test("An inclined support stops where it exceeds the depth limit", () => {
+  const t = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+  ];
+  for (const z of [0.5, 0.5001]) {
+    const wall = [
+      [0, 0, 0.1],
+      [1, 0, z],
+      [0, 1, 0.1],
+    ];
+    assert.equal(solids(t, [[0, 1, 2]], [], [wall]).laid(0), z === 0.5);
+  }
+});
+
+test("An edge is unsupported if even one end leaves the solid", () => {
+  const { sunk } = solids(points, faces);
+  assert.ok(sunk([1, 1, 0], [8, 1, 0], -1));
+  assert.equal(sunk([1, 1, 0], [9.001, 1, 0], -1), false);
+  assert.equal(sunk([1, 1, 1], [8.001, 1, 1], -1), false);
+});
+
+test("Direct wall contact supports only the inward side of a decoration", () => {
+  const P = [...points, [1, 1, 0], [2, 1, 0], [1, 2, 0]];
+  for (const f of [
+    [4, 5, 6],
+    [4, 6, 5],
+  ]) {
+    const { laid, turned, root } = solids(P, [...faces, f]);
+    assert.equal(laid(root(4)), f[1] === 5);
+    assert.equal(turned(root(4)), f[1] === 6);
+  }
+});
+
+test("A supported chain closes in either traversal order at any height", () => {
+  for (const base of [-35, 7])
+    for (const reverse of [true, false]) {
+      const { P, F, world } = tiers(6, base, reverse);
+      const { sunk } = solids(P, F, [], [], world);
+      assert.ok(sunk([0, base + 5.1, 0.1], [0, base + 5.9, 0.1], -1));
+      assert.ok(!sunk([0, base - 1, 0.1], [0, base - 0.5, 0.1], -1));
+    }
+});
+
+test("Neither a backdrop nor partial support can start a dependency chain", () => {
+  const { P, F, world } = tiers(3, -12);
+  for (const [cover, base] of [
+    [world, []],
+    [[], world.slice(1)],
+  ]) {
+    const { sunk } = solids(P, F, [], cover, base);
+    assert.equal(sunk([0, -9.8, 0.1], [0, -9.1, 0.1], -1), false);
+  }
+});
+
+test("Overlapping open shells cannot certify one another", () => {
+  const { P, F } = tiers(1, -2);
+  const offset = P.length;
+  const other = P.map(([x, y, z]) => [x + 0.1, -3.5 - y, z]);
+  const joined = F.concat(F.map((f) => f.map((i) => i + offset).reverse()));
+  const { sunk } = solids(P.concat(other), joined);
+  assert.equal(sunk([0, -1.4, 0.1], [0, -1.1, 0.1], -1), false);
+});
+
+test("A rim inside a pending support is revisited without surface contact", () => {
+  const { P, F, world } = tiers(2, 0);
+  for (const p of P.slice(8)) if (p[1] === 1) p[1] = 0.7;
+  const { sunk } = solids(P, F, [], [], world);
+  assert.ok(sunk([0, 1.2, 0.2], [0, 1.8, 0.2], -1));
+});
+
+test("Only a fully supported concave footprint can hide a chimney base", () => {
+  const outline = [
+    [0, 0],
+    [4, 0],
+    [4, 1],
+    [1, 1],
+    [1, 4],
+    [0, 4],
+  ];
+  const ring = (y) => outline.map(([x, z]) => [x, y, z]);
+  const P = [...ring(0), ...ring(3)];
+  const F = [
+    [6, 7, 8],
+    [6, 8, 9],
+    [6, 9, 10],
+    [6, 10, 11],
+  ];
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    F.push([i, j, j + 6], [i, j + 6, i + 6]);
+  }
+  const world = F.slice(0, 4).map((t) => t.map((i) => P[i - 6]));
+  const inside = [
+    [0.2, 2, 2],
+    [0.8, 2, 2],
+    [0.2, 2, 3],
+  ];
+  const outside = inside.map(([x, y, z]) => [x + 2, y, z]);
+  const { container } = solids(P, F, [], [], world);
+  assert.notEqual(container(inside, [0, 1, 0], -1), null);
+  assert.equal(container(outside, [0, 1, 0], -1), null);
+  assert.equal(
+    solids(P, F, [], [], world.slice(1)).container(inside, [0, 1, 0], -1),
+    null,
+  );
+});

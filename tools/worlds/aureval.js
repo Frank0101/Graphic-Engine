@@ -1,5 +1,5 @@
 // Run with node tools/worlds/aureval.js [output.TXT]. Architectural coordinates in metres, Y up.
-import { createModel, tau } from "../model.js";
+import { createWorld, tau } from "../model.js";
 const {
   local,
   poly,
@@ -7,10 +7,11 @@ const {
   paving,
   disk,
   doubleSided,
+  boundary,
   background,
   save,
   ...model
-} = createModel();
+} = createWorld("aureval");
 const stone = 0xefcf94,
   ivory = 0xffe8ac,
   white = 0xfff5cf,
@@ -315,8 +316,10 @@ function outward(col, out, ...points) {
 // A house on the quay, facing -Z, and its roof as one solid: walls up to
 // h, eaves half a metre out over the front and the back, and the ridge
 // rise above them. Nothing is left inside, between the walls and the roof.
+const houseHalfWidth = 7.99;
+
 function house(h, rise, plaster) {
-  const x = 7.99,
+  const x = houseHalfWidth,
     wall = 9,
     eave = 9.5,
     top = h + rise;
@@ -806,7 +809,7 @@ for (const s of [-1, 1])
   box(s * 105, -3.7, 24, 25, 3.7, 192, shade, shade, shade);
 
 // The river, seen only from above.
-background(() =>
+boundary(() =>
   poly(
     0x82a6af,
     [-185, -3.6, -170],
@@ -853,7 +856,7 @@ for (const s of [-1, 1]) {
         lancet(x, h + 0.05, -9.7, 1.72, 2, shade, glass);
       }
       for (let y = 0; y < h - 3; y += 4) {
-        panel(0, y, -9.12, 16, 0.29, ivory);
+        panel(0, y, -9.12, 2 * houseHalfWidth, 0.29, ivory);
         for (const x of [-6, -3, 0, 3, 6]) {
           if (!y) {
             lancet(x, 0.28, -9.09, 2.8, 3.67, shade, x ? deep : 0x6c3e3a);
@@ -909,20 +912,22 @@ const bands = [
   [113, 0x9eb7b9],
   [125, 0x86abc0],
 ];
-for (let i = 0; i < 24; i++)
-  local(0, 30, (i * tau) / 24, () => {
-    const w = 300 * Math.tan(Math.PI / 24);
-    for (let j = 1; j < bands.length; j++)
-      panel(
-        0,
-        bands[j - 1][0],
-        150,
-        w,
-        bands[j][0] - bands[j - 1][0],
-        bands[j][1],
-      );
-    poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
-  });
+boundary(() => {
+  for (let i = 0; i < 24; i++)
+    local(0, 30, (i * tau) / 24, () => {
+      const w = 300 * Math.tan(Math.PI / 24);
+      for (let j = 1; j < bands.length; j++)
+        panel(
+          0,
+          bands[j - 1][0],
+          150,
+          w,
+          bands[j][0] - bands[j - 1][0],
+          bands[j][1],
+        );
+      poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
+    });
+});
 background(() => {
   for (const [i, c] of [
     0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
@@ -954,7 +959,7 @@ background(() => {
 console.log(
   save(
     process.argv[2] ??
-      new URL("../../docs/models/AUREVAL.TXT", import.meta.url),
+      new URL("../../docs/worlds/AUREVAL.TXT", import.meta.url),
     690,
   ),
 );

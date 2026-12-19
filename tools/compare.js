@@ -1,9 +1,15 @@
-// Run with node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
 // Compares two models triangle by triangle, ignoring file order and vertex
 // numbering. A triangle matches when its three points (to the millimetre),
 // its colour, its visible side and its double-sided flag are the same.
+import { showHelp } from "./cli.js";
 import { readFileSync } from "node:fs";
-import { Engine } from "../docs/src/engine.js";
+import { Engine } from "../docs/engine/engine.js";
+
+showHelp(`node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
+Confronta geometria, colori e visibilità ignorando ordine e numerazione.
+Indica anche le corrispondenze entro 1 mm. Mostra fino a 10 esempi
+per modello, oppure il numero richiesto.
+Esempio: node tools/compare.js docs/worlds/ARYAN.TXT /tmp/aryan.TXT 5`);
 
 function triangles(file) {
   const text = readFileSync(file, "utf8").trim();
