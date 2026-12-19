@@ -4,6 +4,7 @@ import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
 import { diagnostics } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
+import { normal } from "./shell.js";
 import { solids, validateWorld } from "./solids.js";
 
 export const tau = 2 * Math.PI;
@@ -39,6 +40,34 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     transform = ([u, y, v]) => prev([x + c * u - s * v, y, z + s * u + c * v]);
     draw();
     transform = prev;
+  }
+
+  // Faces drawn inside are visible from both sides (flag 2): surfaces without
+  // thickness made of pieces on different planes, such as banners, roofs or
+  // hills. A relief supported by a wall can stay one-sided.
+  function doubleSided(draw) {
+    const prev = culling;
+    culling = 2;
+    draw();
+    culling = prev;
+  }
+
+  // Distant silhouettes and celestial details intentionally face the playable area.
+  function background(draw) {
+    const prev = isBackground;
+    isBackground = true;
+    try {
+      draw();
+    } finally {
+      isBackground = prev;
+    }
+  }
+
+  // Only the actual enclosing surfaces participate in world validation.
+  function boundary(draw) {
+    const start = faces.length;
+    background(draw);
+    for (let j = start; j < faces.length; j++) boundaryFaces.add(faces[j]);
   }
 
   // Coincident vertices are shared, so neighbouring faces meet exactly.
@@ -96,43 +125,79 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     }
   }
 
-  // Where two solids touch face to face, the two faces lie inside: they
-  // are left out, and the solids close up into one.
-  function touching(report, corners) {
-    const drop = new Set();
-    for (const list of polygons.values())
-      for (let i = 0; i < list.length; i++)
-        for (let j = i + 1; j < list.length; j++) {
-          const a = list[i].indices,
-            b = [...list[j].indices].reverse(),
-            k = b.indexOf(a[0]);
-          if (
-            !drop.has(list[i]) &&
-            !drop.has(list[j]) &&
-            a.every((v, n) => b[(k + n) % b.length] === v)
-          )
-            drop.add(list[i]).add(list[j]);
-        }
-    const gone = new Set([...drop].flatMap((p) => p.faces));
-    for (const f of gone) report("coincidenti", ...corners(f));
-    return faces.filter((f) => !gone.has(f));
+  // Vertical rectangle facing -Z, centred on x.
+  function panel(x, y, z, w, h, col) {
+    poly(
+      col,
+      [x - w / 2, y, z],
+      [x + w / 2, y, z],
+      [x + w / 2, y + h, z],
+      [x - w / 2, y + h, z],
+    );
   }
 
-  // Collinear corners may split a boundary shared with a neighbour.
-  // Distinguish a zero-area fan triangle from a whole collapsed polygon.
-  function checkFans(degenerate, report, corners) {
-    if (!degenerate.size) return;
-    let first = 0;
-    for (const end of fanEnds) {
-      let count = 0;
-      for (let i = first; i < end; i++) if (degenerate.has(faces[i])) count++;
-      if (count) {
-        const kind = count === end - first ? "degeneri" : "allineati";
-        for (let i = first; i < end; i++)
-          if (degenerate.has(faces[i])) report(kind, ...corners(faces[i]));
-      }
-      first = end;
+  // Horizontal rectangle facing up, centred on (x, z).
+  function paving(x, z, w, d, y, col) {
+    poly(
+      col,
+      [x - w / 2, y, z - d / 2],
+      [x + w / 2, y, z - d / 2],
+      [x + w / 2, y, z + d / 2],
+      [x - w / 2, y, z + d / 2],
+    );
+  }
+
+  // Closed box from y to y + h. openEnds leaves out the two faces across Z.
+  function box(x, y, z, w, h, d, col, side, top, openEnds = false) {
+    const ring = (b) =>
+      [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ].map(([i, j]) => [x + (i * w) / 2, b, z + (j * d) / 2]);
+    const a = ring(y),
+      b = ring(y + h);
+    for (let i = 0; i < 4; i++) {
+      if (openEnds && i % 2 === 0) continue;
+      const j = (i + 1) % 4;
+      poly([col, side, col, side][i], a[i], a[j], b[j], b[i]);
     }
+    poly(top, ...b);
+    poly(side, ...a.reverse());
+  }
+
+  // Vertical disk facing -Z.
+  function disk(x, y, z, r, col, n = 16) {
+    const p = (i) => [
+      x + r * Math.cos((i * tau) / n),
+      y + r * Math.sin((i * tau) / n),
+      z,
+    ];
+    for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
+  }
+
+  // Check the model, leave out what is never seen and write the TXT.
+  function save(file, zoom = 520) {
+    const checks = construction.forSave();
+    if (!faces.length) throw Error("ERRORE modello senza triangoli validi");
+    const result = unseen(checks);
+    if (!result.length) throw Error("ERRORE modello senza triangoli visibili");
+    const totals = [
+      "poligoni collassati scartati",
+      "triangoli con vertici ripetuti scartati",
+      "coincidenti",
+      "interni",
+      "convertiti a una faccia",
+      "convertiti a due facce",
+      "riorientati",
+    ];
+    checks.finish({
+      ...Object.fromEntries(totals.map((kind) => [kind, checks.total(kind)])),
+      vertici: vertices.length,
+      triangoli: result.length,
+    });
+    return write(file, zoom, result);
   }
 
   // A face inside another, closed solid is never seen: left out, and so is
@@ -160,14 +225,12 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
         checkEdges,
         checkNear,
         normals,
-        root,
         enclosure,
         container,
         members,
         loose,
         laid,
         turned,
-        normal,
         pieces,
       } = solids(P, F, D, cover, shell.map(corners)),
       gone = new Set(),
@@ -257,99 +320,43 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     return result;
   }
 
-  // Faces drawn inside are visible from both sides (flag 2): surfaces without
-  // thickness made of pieces on different planes, such as banners, roofs or
-  // hills. A relief supported by a wall can stay one-sided.
-  function doubleSided(draw) {
-    const prev = culling;
-    culling = 2;
-    draw();
-    culling = prev;
+  // Where two solids touch face to face, the two faces lie inside: they
+  // are left out, and the solids close up into one.
+  function touching(report, corners) {
+    const drop = new Set();
+    for (const list of polygons.values())
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i].indices,
+            b = [...list[j].indices].reverse(),
+            k = b.indexOf(a[0]);
+          if (
+            !drop.has(list[i]) &&
+            !drop.has(list[j]) &&
+            a.every((v, n) => b[(k + n) % b.length] === v)
+          )
+            drop.add(list[i]).add(list[j]);
+        }
+    const gone = new Set([...drop].flatMap((p) => p.faces));
+    for (const f of gone) report("coincidenti", ...corners(f));
+    return faces.filter((f) => !gone.has(f));
   }
 
-  // Distant silhouettes and celestial details intentionally face the playable area.
-  function background(draw) {
-    const prev = isBackground;
-    isBackground = true;
-    try {
-      draw();
-    } finally {
-      isBackground = prev;
+  // Collinear corners may split a boundary shared with a neighbour.
+  // Distinguish a zero-area fan triangle from a whole collapsed polygon.
+  function checkFans(degenerate, report, corners) {
+    if (!degenerate.size) return;
+    let first = 0;
+    for (const end of fanEnds) {
+      let count = 0;
+      for (let i = first; i < end; i++) if (degenerate.has(faces[i])) count++;
+      if (count) {
+        const kind = count === end - first ? "degeneri" : "allineati";
+        for (let i = first; i < end; i++)
+          if (degenerate.has(faces[i])) report(kind, ...corners(faces[i]));
+      }
+      first = end;
     }
-  }
-
-  // Vertical rectangle facing -Z, centred on x.
-  function panel(x, y, z, w, h, col) {
-    poly(
-      col,
-      [x - w / 2, y, z],
-      [x + w / 2, y, z],
-      [x + w / 2, y + h, z],
-      [x - w / 2, y + h, z],
-    );
-  }
-
-  // Horizontal rectangle facing up, centred on (x, z).
-  function paving(x, z, w, d, y, col) {
-    poly(
-      col,
-      [x - w / 2, y, z - d / 2],
-      [x + w / 2, y, z - d / 2],
-      [x + w / 2, y, z + d / 2],
-      [x - w / 2, y, z + d / 2],
-    );
-  }
-
-  // Closed box from y to y + h. openEnds leaves out the two faces across Z.
-  function box(x, y, z, w, h, d, col, side, top, openEnds = false) {
-    const ring = (b) =>
-      [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([i, j]) => [x + (i * w) / 2, b, z + (j * d) / 2]);
-    const a = ring(y),
-      b = ring(y + h);
-    for (let i = 0; i < 4; i++) {
-      if (openEnds && i % 2 === 0) continue;
-      const j = (i + 1) % 4;
-      poly([col, side, col, side][i], a[i], a[j], b[j], b[i]);
-    }
-    poly(top, ...b);
-    poly(side, ...a.reverse());
-  }
-
-  // Vertical disk facing -Z.
-  function disk(x, y, z, r, col, n = 16) {
-    const p = (i) => [
-      x + r * Math.cos((i * tau) / n),
-      y + r * Math.sin((i * tau) / n),
-      z,
-    ];
-    for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
-  }
-
-  function save(file, zoom = 520) {
-    const checks = construction.forSave();
-    if (!faces.length) throw Error("ERRORE modello senza triangoli validi");
-    const result = unseen(checks);
-    if (!result.length) throw Error("ERRORE modello senza triangoli visibili");
-    const totals = [
-      "poligoni collassati scartati",
-      "triangoli con vertici ripetuti scartati",
-      "coincidenti",
-      "interni",
-      "convertiti a una faccia",
-      "convertiti a due facce",
-      "riorientati",
-    ];
-    checks.finish({
-      ...Object.fromEntries(totals.map((kind) => [kind, checks.total(kind)])),
-      vertici: vertices.length,
-      triangoli: result.length,
-    });
-    return write(file, zoom, result);
   }
 
   // Recover the original visibility flags only after validation succeeds.
@@ -375,18 +382,11 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     return header;
   }
 
-  // Only the actual enclosing surfaces participate in world validation.
-  function boundary(draw) {
-    const start = faces.length;
-    background(draw);
-    for (let j = start; j < faces.length; j++) boundaryFaces.add(faces[j]);
-  }
-
   return {
-    boundary,
-    background,
     local,
     doubleSided,
+    background,
+    boundary,
     poly,
     panel,
     paving,

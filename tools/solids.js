@@ -1,18 +1,22 @@
 // The solids of a model: one-sided triangles joined by their edges.
 // P holds the points with Y up, F the one-sided faces [a, b, c, ...] and
-// D the double-sided ones.
-//  - enclosure(i): the one solid face i lies all inside, if any;
+// D the double-sided ones; cover the background, which only covers others,
+// and world the certified shell of the world, which can close an opening.
+//  - enclosure(i), container(t, n, own): the one solid a triangle lies all
+//    inside, if any;
 //  - sunk(a, b, own): the edge from a to b of solid own lies in another
 //    solid, which closes it;
-//  - pieces(skip): the double-sided triangles in pieces joined by their
-//    edges, leaving out those in skip;
+//  - pieces(skip, promoted): the double-sided triangles in pieces joined by
+//    their edges, leaving out those in skip;
 //  - loose(s): solid s is a flat piece with open edges;
 //  - laid(s): solid s is a flat piece laid on something, with a surface
 //    right behind it, as a window on a wall, or sunk into a solid behind:
 //    never seen from behind, it needs no thickness;
 //  - turned(s): solid s is a flat piece laid on something in front of it,
 //    drawn the wrong way round: never seen from the front, it is laid once
-//    turned.
+//    turned;
+//  - checkEdges, checkNear: report open, laid, inverted and shared edges,
+//    gaps, and what is nearly closed, buried or laid.
 
 import {
   cap,
@@ -22,6 +26,11 @@ import {
   dot,
   validateShell,
 } from "./shell.js";
+
+// Points closer than epsilon lie on a plane; contactTolerance bounds the
+// residual areas and the distances counted as contact.
+const epsilon = 1e-7;
+const contactTolerance = 1e-10;
 
 // World surfaces are certified separately and can support an opening,
 // but the air inside the world is never a solid host.
@@ -777,8 +786,93 @@ export function solids(P, F, D = [], cover = [], world = []) {
     loose,
     laid,
     turned,
-    normal,
   };
+}
+
+// A planar surface can extend beyond the walls. Clip only the analysis
+// copy and prove coverage of the entire opening before accepting the cap.
+export function validateWorld(P, F, eye) {
+  const mesh = topology(P, F);
+  if (!mesh.broken.size && mesh.rims.size === 2 && !F.some((f) => f[6] === 2)) {
+    for (const s of mesh.rims.keys()) {
+      const plane = [],
+        walls = [];
+      F.forEach((f, i) =>
+        (mesh.root(i) === s ? plane : walls).push(
+          f.slice(0, 3).map((j) => P[j]),
+        ),
+      );
+      const n = normal(plane[0]);
+      if (!n) continue;
+      const depth = (p) => distance(p, plane[0][0], n);
+      if (
+        depth(eye) >= 0 ||
+        plane.some(
+          (t) =>
+            t.some((p) => Math.abs(depth(p)) > epsilon) ||
+            !normal(t) ||
+            dot(normal(t), n) < 1 - epsilon,
+        )
+      )
+        continue;
+      const points = [],
+        ids = new Map(),
+        faces = [];
+
+      function index(p) {
+        const key = p.map((v) => Math.round(v * 1e8)).join();
+        if (!ids.has(key)) {
+          ids.set(key, points.length);
+          points.push(p);
+        }
+        return ids.get(key);
+      }
+      for (const t of walls) {
+        const part = split(t, depth)[1].map(index);
+        for (let j = 2; j < part.length; j++)
+          faces.push([part[0], part[j - 1], part[j]]);
+      }
+      const { rims, broken } = topology(points, faces);
+      if (broken.size || rims.size !== 1) continue;
+      const patch = cap(points, [...rims.values()][0]);
+      if (
+        !patch ||
+        patch.some(
+          (t) =>
+            t.some((p) => Math.abs(depth(p)) > epsilon) ||
+            dot(normal(t), n) < 1 - epsilon,
+        )
+      )
+        continue;
+      let rest = patch;
+      for (const t of plane)
+        rest = rest.flatMap((part) => subtract(part, t, n));
+      if (!rest.length) {
+        validateShell(
+          points,
+          faces.concat(patch.map((t) => t.map(index))),
+          eye,
+        );
+        return;
+      }
+    }
+  }
+  validateShell(P, F, eye);
+}
+
+// A note on how much of parts is covered, when misses leave at most 1%.
+function coverage(parts, misses) {
+  const residual = area(misses);
+  if (residual <= contactTolerance) return;
+  const fraction = residual / area(parts);
+  if (fraction <= 0.01 + Number.EPSILON)
+    return (
+      "copertura " +
+      (100 * (1 - fraction)).toFixed(3) +
+      "% · residuo " +
+      Number(residual.toPrecision(4)) +
+      " m²"
+    );
 }
 
 // Clipping leaves convex polygons. Sum their areas in the original 3D plane.
@@ -795,25 +889,8 @@ function area(parts) {
   return total;
 }
 
-function coverage(parts, misses) {
-  const residual = area(misses);
-  if (residual <= contactTolerance) return;
-  const fraction = residual / area(parts);
-  if (fraction <= 0.01 + Number.EPSILON)
-    return (
-      "copertura " +
-      (100 * (1 - fraction)).toFixed(3) +
-      "% · residuo " +
-      Number(residual.toPrecision(4)) +
-      " m²"
-    );
-}
-
 // Separating axis test. Require a positive gap on a face normal or on
 // the cross product of two edges. Contact and ambiguous overlaps stay.
-const epsilon = 1e-7;
-const contactTolerance = 1e-10;
-
 function separated(t, n, u, m) {
   if (!m) return false;
 
@@ -900,75 +977,4 @@ function subtract(part, patch, n) {
     if (inner.length) part = inner;
   }
   return outside;
-}
-
-// A planar surface can extend beyond the walls. Clip only the analysis
-// copy and prove coverage of the entire opening before accepting the cap.
-export function validateWorld(P, F, eye) {
-  const mesh = topology(P, F);
-  if (!mesh.broken.size && mesh.rims.size === 2 && !F.some((f) => f[6] === 2)) {
-    for (const s of mesh.rims.keys()) {
-      const plane = [],
-        walls = [];
-      F.forEach((f, i) =>
-        (mesh.root(i) === s ? plane : walls).push(
-          f.slice(0, 3).map((j) => P[j]),
-        ),
-      );
-      const n = normal(plane[0]);
-      if (!n) continue;
-      const depth = (p) => distance(p, plane[0][0], n);
-      if (
-        depth(eye) >= 0 ||
-        plane.some(
-          (t) =>
-            t.some((p) => Math.abs(depth(p)) > epsilon) ||
-            !normal(t) ||
-            dot(normal(t), n) < 1 - epsilon,
-        )
-      )
-        continue;
-      const points = [],
-        ids = new Map(),
-        faces = [];
-
-      function index(p) {
-        const key = p.map((v) => Math.round(v * 1e8)).join();
-        if (!ids.has(key)) {
-          ids.set(key, points.length);
-          points.push(p);
-        }
-        return ids.get(key);
-      }
-      for (const t of walls) {
-        const part = split(t, depth)[1].map(index);
-        for (let j = 2; j < part.length; j++)
-          faces.push([part[0], part[j - 1], part[j]]);
-      }
-      const { rims, broken } = topology(points, faces);
-      if (broken.size || rims.size !== 1) continue;
-      const patch = cap(points, [...rims.values()][0]);
-      if (
-        !patch ||
-        patch.some(
-          (t) =>
-            t.some((p) => Math.abs(depth(p)) > epsilon) ||
-            dot(normal(t), n) < 1 - epsilon,
-        )
-      )
-        continue;
-      let rest = patch;
-      for (const t of plane)
-        rest = rest.flatMap((part) => subtract(part, t, n));
-      if (!rest.length) {
-        validateShell(
-          points,
-          faces.concat(patch.map((t) => t.map(index))),
-          eye,
-        );
-        return;
-      }
-    }
-  }
-  validateShell(P, F, eye);
 }

@@ -101,6 +101,40 @@ export function topology(P, F) {
   };
 }
 
+// The signed solid angle distinguishes the playable side of the shell
+// from a closed building or a shell that misses the initial viewpoint.
+export function validateShell(P, F, eye) {
+  if (!F.length || F.some((f) => f[6] === 2))
+    throw Error("ERRORE involucro assente o a due facce");
+  const { root, rims, broken } = topology(P, F);
+  if (broken.size)
+    throw Error("ERRORE involucro con spigoli invertiti o condivisi");
+  for (const edges of rims.values()) {
+    const [a, b] = edges[0];
+    throw Error("ERRORE involucro aperto: " + P[a] + " → " + P[b]);
+  }
+  let sum = 0;
+  F.forEach((f, i) => {
+    if (root(i) !== root(0)) throw Error("ERRORE involucro disconnesso");
+    const t = f.slice(0, 3).map((j) => P[j]);
+    if (!normal(t)) throw Error("ERRORE involucro degenere");
+    const [a, b, c] = t.map((p) => p.map((x, k) => x - eye[k])),
+      [A, B, C] = [a, b, c].map((p) => Math.hypot(...p));
+    const det =
+      a[0] * (b[1] * c[2] - b[2] * c[1]) +
+      a[1] * (b[2] * c[0] - b[0] * c[2]) +
+      a[2] * (b[0] * c[1] - b[1] * c[0]);
+    sum +=
+      2 *
+      Math.atan2(
+        det,
+        A * B * C + dot(a, b) * C + dot(b, c) * A + dot(c, a) * B,
+      );
+  });
+  if (!Number.isFinite(sum) || Math.abs(sum - 4 * Math.PI) > 1e-6)
+    throw Error("ERRORE involucro invertito o vista iniziale esterna");
+}
+
 // Several disjoint feet (for instance a tunnel) may rest on one plane.
 export function openings(P, edges) {
   const next = new Map(edges);
@@ -260,6 +294,7 @@ export function cap(P, edges) {
   return tris;
 }
 
+// The unit right-hand normal of a triangle, or null when it is degenerate.
 export function normal([a, b, c]) {
   const u = b.map((v, k) => v - a[k]),
     w = c.map((v, k) => v - a[k]),
@@ -274,38 +309,4 @@ export function normal([a, b, c]) {
 
 export function dot(a, b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-// The signed solid angle distinguishes the playable side of the shell
-// from a closed building or a shell that misses the initial viewpoint.
-export function validateShell(P, F, eye) {
-  if (!F.length || F.some((f) => f[6] === 2))
-    throw Error("ERRORE involucro assente o a due facce");
-  const { root, rims, broken } = topology(P, F);
-  if (broken.size)
-    throw Error("ERRORE involucro con spigoli invertiti o condivisi");
-  for (const edges of rims.values()) {
-    const [a, b] = edges[0];
-    throw Error("ERRORE involucro aperto: " + P[a] + " → " + P[b]);
-  }
-  let sum = 0;
-  F.forEach((f, i) => {
-    if (root(i) !== root(0)) throw Error("ERRORE involucro disconnesso");
-    const t = f.slice(0, 3).map((j) => P[j]);
-    if (!normal(t)) throw Error("ERRORE involucro degenere");
-    const [a, b, c] = t.map((p) => p.map((x, k) => x - eye[k])),
-      [A, B, C] = [a, b, c].map((p) => Math.hypot(...p));
-    const det =
-      a[0] * (b[1] * c[2] - b[2] * c[1]) +
-      a[1] * (b[2] * c[0] - b[0] * c[2]) +
-      a[2] * (b[0] * c[1] - b[1] * c[0]);
-    sum +=
-      2 *
-      Math.atan2(
-        det,
-        A * B * C + dot(a, b) * C + dot(b, c) * A + dot(c, a) * B,
-      );
-  });
-  if (!Number.isFinite(sum) || Math.abs(sum - 4 * Math.PI) > 1e-6)
-    throw Error("ERRORE involucro invertito o vista iniziale esterna");
 }

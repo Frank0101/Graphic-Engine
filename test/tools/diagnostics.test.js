@@ -75,7 +75,7 @@ test("Groups use the first edge after rounding both ends to centimetres", (t) =>
   assert.match(text, /aperti: 1\n  \[-8,0,16\] 1/);
 });
 
-test("CLI bounds include or exclude a whole double-sided piece as in closed.js", (t) => {
+test("CLI bounds include or exclude a whole double-sided piece", (t) => {
   const { file } = command(t, "diagnostics");
   mkdirSync(file("tools/worlds"), { recursive: true });
   writeFileSync(file("package.json"), '{"type":"module"}');

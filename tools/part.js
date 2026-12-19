@@ -1,6 +1,5 @@
 // Prints the triangles of a part with architectural points (Y up) and colours.
-import { showHelp } from "./cli.js";
-import { readFileSync } from "node:fs";
+import { hex, readModel, showHelp } from "./cli.js";
 
 showHelp(`node tools/part.js MODEL.TXT primo-triangolo [quanti]
 Stampa vertici, colori e flag a partire dal triangolo indicato (indice da 0).
@@ -9,13 +8,11 @@ finché condividono vertici con quelli già inclusi. Y verso l’alto.
 Esempio: node tools/part.js docs/worlds/ARYAN.TXT 0 3`);
 
 const [file, first, count = 1] = process.argv.slice(2);
-const lines = readFileSync(file, "utf8").trim().split("\n");
-const nv = +lines[1].split(",")[0];
+const { vertices, faces } = readModel(file);
 const p = (i) => {
-  const [x, y, z] = lines[2 + i].split(",").map(Number);
+  const [x, y, z] = vertices[i].split(",").map(Number);
   return `${i}(${x},${-y || 0},${z})`;
 };
-const faces = lines.slice(2 + nv).map((l) => l.split(",").map(Number));
 
 // Expand to whole parts: faces connected to the first ones.
 const start = +first;
@@ -27,6 +24,5 @@ while (end < faces.length && faces[end].slice(0, 3).some((i) => used.has(i))) {
 }
 for (let i = start; i < end; i++) {
   const f = faces[i];
-  const c = ((f[3] << 16) | (f[4] << 8) | f[5]).toString(16).padStart(6, "0");
-  console.log(`#${i} ${f.slice(0, 3).map(p).join(" ")} 0x${c} f${f[6]}`);
+  console.log(`#${i} ${f.slice(0, 3).map(p).join(" ")} ${hex(f)} f${f[6]}`);
 }

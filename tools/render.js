@@ -1,6 +1,6 @@
 // Renders one frame with Future Software. Y is down in engine space: y = -10 is 10 m up.
-import { showHelp } from "./cli.js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readModel, showHelp } from "./cli.js";
+import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { Engine, Depth } from "../docs/engine/engine.js";
 import { buildBSP } from "../docs/engine/bsp.js";
@@ -37,9 +37,8 @@ const future = createFuture(
   {},
   () => {},
 );
-const input = readFileSync(file, "utf8")
-  .trim()
-  .split(/[\s,]+/)
+const input = readModel(file)
+  .text.split(/[\s,]+/)
   .map(Number);
 const walk = { x, y, z, yaw, pitch };
 const engine = Engine(input, future, walk);

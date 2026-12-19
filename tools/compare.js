@@ -1,8 +1,7 @@
 // Compares two models triangle by triangle, ignoring file order and vertex
 // numbering. A triangle matches when its three points (to the millimetre),
 // its colour, its visible side and its double-sided flag are the same.
-import { showHelp } from "./cli.js";
-import { readFileSync } from "node:fs";
+import { readModel, showHelp } from "./cli.js";
 import { Engine } from "../docs/engine/engine.js";
 
 showHelp(`node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
@@ -12,14 +11,10 @@ per modello, oppure il numero richiesto.
 Esempio: node tools/compare.js docs/worlds/ARYAN.TXT /tmp/aryan.TXT 5`);
 
 function triangles(file) {
-  const text = readFileSync(file, "utf8").trim();
-  const lines = text.split("\n");
-  const nv = +lines[1].split(",")[0];
-  const points = lines
-    .slice(2, 2 + nv)
-    .map((l) =>
-      l.split(",").map((n) => (+n).toFixed(3).replace("-0.000", "0.000")),
-    );
+  const { text, vertices } = readModel(file);
+  const points = vertices.map((l) =>
+    l.split(",").map((n) => (+n).toFixed(3).replace("-0.000", "0.000")),
+  );
 
   // The engine settles the visible side from the culling flags.
   const { Poligoni, NPoligoni } = Engine(
@@ -123,10 +118,9 @@ onlyB = onlyB.filter((k) => {
   usedKeys.set(k, n - 1);
   return false;
 });
-const leftB = onlyB.length;
 const total = [...A.values()].reduce((s, n) => s + n, 0);
 console.log(
-  `uguali ${total - onlyA.length}/${total} (${((100 * (total - onlyA.length)) / total).toFixed(2)}%), di cui ${close} entro 1 mm · solo nell'originale ${onlyA.length} · solo nel nuovo ${leftB}`,
+  `uguali ${total - onlyA.length}/${total} (${((100 * (total - onlyA.length)) / total).toFixed(2)}%), di cui ${close} entro 1 mm · solo nell'originale ${onlyA.length} · solo nel nuovo ${onlyB.length}`,
 );
 for (const [title, list] of [
   ["solo nell'originale", onlyA],

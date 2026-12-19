@@ -1,8 +1,7 @@
 // Describes how a TXT was built: number formats, vertex order, sharing,
 // colours and flags. With --parti it lists the connected parts, in file order,
 // with architectural coordinates (Y up), colours and bounding boxes.
-import { showHelp } from "./cli.js";
-import { readFileSync } from "node:fs";
+import { hex, readModel, showHelp } from "./cli.js";
 
 showHelp(`node tools/analyze.js MODEL.TXT [--parti [filtro]]
 Mostra formato, vertici, colori e flag del modello.
@@ -11,16 +10,11 @@ Il filtro opzionale seleziona le righe che contengono il testo indicato.
 Esempio: node tools/analyze.js docs/worlds/ARYAN.TXT --parti f2`);
 
 const [file, option, filter] = process.argv.slice(2);
-const lines = readFileSync(file, "utf8").trim().split("\n");
-const [nv, nf] = lines[1].split(",").map(Number);
-const verts = lines.slice(2, 2 + nv),
+const { nv, nf, vertices: verts, faces } = readModel(file),
   points = verts.map((v) => {
     const [x, y, z] = v.split(",").map(Number);
     return [x, -y, z];
-  }),
-  faces = lines.slice(2 + nv).map((l) => l.split(",").map(Number));
-const hex = (f) =>
-  "0x" + ((f[3] << 16) | (f[4] << 8) | f[5]).toString(16).padStart(6, "0");
+  });
 
 if (option !== "--parti") {
   let inOrder = 0,

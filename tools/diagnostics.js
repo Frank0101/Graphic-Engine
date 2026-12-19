@@ -53,7 +53,7 @@ export function diagnostics({ bounds, groups } = options, initial) {
     if (!selected) return;
     entry.count++;
     if (groups) {
-      // Match closed.js: round both endpoints to centimetres before binning.
+      // Round both endpoints to centimetres, then bin their midpoint by 8 m.
       const [a, b] = points;
       const key = a
         .map((v, k) => {
@@ -97,6 +97,7 @@ export function diagnostics({ bounds, groups } = options, initial) {
     if (failed) throw new Error(message);
     console.error(message);
   }
+
   // Construction and save use distinct categories. Share only the bounded
   // construction summaries so repeated saves do not accumulate reports.
   const forSave = () => diagnostics({ bounds, groups }, issues);
