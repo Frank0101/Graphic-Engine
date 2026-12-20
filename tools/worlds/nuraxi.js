@@ -708,7 +708,7 @@ function tower({ name, x, z, r0, top, n, door }) {
     y1: top,
     period: 360,
     metre: deg * R(top / 2),
-    size: (y) => 1.38 - (0.72 * y) / top,
+    size: (y) => 1.173 - (0.612 * y) / top,
     holes,
     look: (a, y) => ({
       tone: lit(roll(0x344548, 31), light(a)),
@@ -1059,7 +1059,7 @@ function wall({
     u1,
     y0: 0,
     y1: top,
-    size: (y) => 1.32 - (0.63 * y) / top,
+    size: (y) => 1.122 - (0.5355 * y) / top,
     holes,
     look: (u, y) => ({ tone: roll(tone, 21), flat: inTower(at(u, y)) }),
     depth: [0.03, 0.114],
