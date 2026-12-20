@@ -296,6 +296,7 @@ function roof(x, y, z, w, h, d) {
 }
 
 // A polygon seen from outside along out, whichever way its points turn.
+// Turned round, it keeps its first point, so the fan starts from it.
 function outward(col, out, ...points) {
   const [a, b, c] = points,
     u = b.map((v, k) => v - a[k]),
@@ -308,7 +309,7 @@ function outward(col, out, ...points) {
   poly(
     col,
     ...(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0
-      ? points.reverse()
+      ? [points[0], ...points.slice(1).reverse()]
       : points),
   );
 }
@@ -605,8 +606,8 @@ function pier(x, z) {
     taper(x, y, z, r, h, e, col, 12);
   }
   for (const s of [-1, 1])
-    box(x + s * 0.43, 9.7, z, 0.28, 13.4, 0.48, sand, ash);
-  box(x, 9.7, z, 0.65, 13.35, 0.8, ash, recess);
+    box(x + s * 0.43, 9.7, z, 0.28, 12.9, 0.48, sand, ash);
+  box(x, 9.7, z, 0.65, 12.9, 0.8, ash, recess);
   box(x, 22.6, z, 1.66, 0.48, 1.6, sand, ash);
 }
 paving(0, 51, 35.9, 102, 0.42, 0x817078);
@@ -673,7 +674,7 @@ for (const s of [-1, 1]) {
   // Five centimetres inside the outer walls of the transept.
   local(0, 56 + s * 7.95, s === 1 ? 0 : Math.PI, () => {
     for (const side of [-1, 1]) {
-      panel(side * 15, 13.1, 0, 18, 20, dusk);
+      panel(side * 15, 13.1, 0, 18, 20.9, dusk);
       panel(side * 20.75, 0, 0, 6.2, 13.1, dusk);
     }
   });
