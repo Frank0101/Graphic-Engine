@@ -78,7 +78,7 @@ V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
 
 Il campo `Culling` vale `0` per una faccia visibile dalla vista iniziale, `1` per una nascosta e `2` per una visibile da entrambi i lati. La sezione 5 spiega come vengono assegnati i flag.
 
-L'intestazione è `3,1024,768,<Zoom>,2`. Lo zoom è fisso per ogni mondo: sceglilo in base all'inquadratura e passalo a `save(file, zoom)`. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
+L'intestazione è `3,1024,768,<Zoom>,2`. Lo zoom è fisso per ogni mondo e decide l'effetto scenico: sceglilo in base all'inquadratura e passalo a `save(file, zoom)`. Uno zoom alto, con la telecamera più lontana, mostra una facciata monumentale con poca deformazione prospettica. Uno zoom basso dà un campo largo, adatto a strade e spazi in cui ci si muove tra gli oggetti. Con 520 la visuale orizzontale è di circa 89°, con 690 di circa 73°. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
 
 ## 4. Modellazione
 
