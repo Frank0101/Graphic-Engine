@@ -7,6 +7,9 @@ import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
 import { cameraRotation } from "./trig.js";
 export const Depth = 60;
 
+// Nearest depth drawn: at human scale a doorway jamb passes within a metre.
+const ZNear = 0.1;
+
 // The 2003 engine saw 320 units ahead; the larger worlds need twice as far.
 const ZMax = 640 - Depth;
 
@@ -123,7 +126,7 @@ export function Engine(input, Future, walk) {
       Flag = 0,
       N = 0;
     for (N = 0; N <= NPunti - 1; N++) {
-      if (Punti[N].Z3D + Depth < 1 || Punti[N].Z3D > ZMax) {
+      if (Punti[N].Z3D + Depth < ZNear || Punti[N].Z3D > ZMax) {
         if (Punti[N].OutRng === 0) {
           Punti[N].OutRng = integer(1);
           Flag = integer(1);
@@ -167,7 +170,7 @@ export function Engine(input, Future, walk) {
   // Camera coordinates. Keep the two clipping planes separate from the light reference.
   function clipDepth(a, b, c) {
     let poly = [a, b, c];
-    for (const limit of [1 - Depth, ZMax]) {
+    for (const limit of [ZNear - Depth, ZMax]) {
       const keep = limit === ZMax ? -1 : 1;
       let prev = poly[poly.length - 1],
         d = (prev.Z3D - limit) * keep;
@@ -217,7 +220,7 @@ export function Engine(input, Future, walk) {
 
   function outside(a, b, c) {
     return (
-      Math.max(a.Z3D, b.Z3D, c.Z3D) < 1 - Depth ||
+      Math.max(a.Z3D, b.Z3D, c.Z3D) < ZNear - Depth ||
       Math.min(a.Z3D, b.Z3D, c.Z3D) > ZMax
     );
   }
@@ -231,11 +234,11 @@ export function Engine(input, Future, walk) {
       c = camera[tri[i + 3]];
     if (outside(a, b, c)) return;
     const all =
-      a.Z3D + Depth >= 1 &&
+      a.Z3D + Depth >= ZNear &&
       a.Z3D <= ZMax &&
-      b.Z3D + Depth >= 1 &&
+      b.Z3D + Depth >= ZNear &&
       b.Z3D <= ZMax &&
-      c.Z3D + Depth >= 1 &&
+      c.Z3D + Depth >= ZNear &&
       c.Z3D <= ZMax;
     const poly = all ? [a, b, c] : clipDepth(a, b, c);
     for (let k = 2; k < poly.length; k++) {
@@ -300,7 +303,7 @@ export function Engine(input, Future, walk) {
       p.X3D = x * c - z * t;
       p.Y3D = y * u + d * v;
       p.Z3D = depth - Depth;
-      if (depth < 1 || depth > ZMax + Depth) continue;
+      if (depth < ZNear || depth > ZMax + Depth) continue;
 
       // Same projection as Conversione.
       p.X2D = xy[k] = Zoom * (p.X3D / depth) + CentroX;
@@ -316,7 +319,7 @@ export function Engine(input, Future, walk) {
       edge = (screen, centre, size, sign) =>
         screen.map((a, i) => sign * (Zoom * a + (centre - size) * ahead[i])),
       view = [
-        [ahead, -1],
+        [ahead, -ZNear],
         [ahead.map((a) => -a), ZMax + Depth],
         [edge(across, CentroX, 0, 1), 0],
         [edge(across, CentroX, DimViewX, -1), 0],
