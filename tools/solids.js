@@ -114,6 +114,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
   }
 
   function above([x, y, z], [a, b, c]) {
+    // A ray going up never meets a triangle that lies all below it.
+    if (a[1] <= y && b[1] <= y && c[1] <= y) return false;
     const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
     if (Math.abs(d) < 1e-12) return false;
     const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d,
@@ -130,23 +132,32 @@ export function solids(P, F, D = [], cover = [], world = []) {
     return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]) > y;
   }
 
-  // The solids other than own that hold point p.
-  function holders(p, own) {
+  // The solids other than own that hold point p, or only the one asked.
+  function holders(p, own, only) {
     const crossings = new Map();
     for (const j of cells.get(cell(p[0], p[2])) ?? []) {
-      const s = root(j);
-      if (s !== own && above(p, corners[j]))
+      const s = solid[j];
+      if (
+        s !== own &&
+        (only === undefined || s === only) &&
+        above(p, corners[j])
+      )
         crossings.set(s, (crossings.get(s) ?? 0) + 1);
     }
     const held = [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
-    if (own !== exterior && outside(p)) held.push(exterior);
+    if (
+      own !== exterior &&
+      (only === undefined || only === exterior) &&
+      outside(p)
+    )
+      held.push(exterior);
     return held;
   }
 
   // Test the original triangle against the host boundary. Only a solid
   // can lose a flush base: an open decoration may need its winding fixed.
   function enclosure(i) {
-    return container(corners[i], normals[i], root(i));
+    return container(corners[i], normals[i], solid[i]);
   }
 
   function container(t, n, own) {
@@ -244,22 +255,35 @@ export function solids(P, F, D = [], cover = [], world = []) {
     }
   }
 
-  // Every triangle, one- and double-sided, binned by cubes of 2 m.
+  // The solid of every triangle, caps included, read without walking the
+  // forest each time.
+  const solid = Int32Array.from(parent, (_, j) => root(j));
+
+  // Every triangle, one- and double-sided, binned by cubes of 2 m. The
+  // shell, whose triangles span hundreds of metres, by cubes of 16 m.
   const worldStart = corners.length + D.length + cover.length;
   const all = [...corners, ...D, ...cover, ...world],
     cubes = new Map(),
-    cube = (p) => p.map((v) => Math.floor(v / 2));
-  all.forEach((t, i) => {
-    const lo = cube([0, 1, 2].map((k) => Math.min(...t.map((p) => p[k])))),
-      hi = cube([0, 1, 2].map((k) => Math.max(...t.map((p) => p[k]))));
+    worldCubes = new Map();
+
+  function bin(index, t, i, size) {
+    const lo = [0, 1, 2].map((k) =>
+        Math.floor(Math.min(...t.map((p) => p[k])) / size),
+      ),
+      hi = [0, 1, 2].map((k) =>
+        Math.floor(Math.max(...t.map((p) => p[k])) / size),
+      );
     for (let x = lo[0]; x <= hi[0]; x++)
       for (let y = lo[1]; y <= hi[1]; y++)
         for (let z = lo[2]; z <= hi[2]; z++) {
           const key = `${x} ${y} ${z}`;
-          if (!cubes.has(key)) cubes.set(key, []);
-          cubes.get(key).push(i);
+          if (!index.has(key)) index.set(key, []);
+          index.get(key).push(i);
         }
-  });
+  }
+  all.forEach((t, i) =>
+    i < worldStart ? bin(cubes, t, i, 2) : bin(worldCubes, t, i, 16),
+  );
 
   // The certified shell is a solid seen from inside: its normals point
   // out of the world, and all that lies beyond it is never seen. It holds
@@ -293,7 +317,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
       ? [all[j], worldNormals[j - worldStart]]
       : [corners[j], normals[j]];
 
-  // Visit each potentially relevant surface once, even across cell boundaries.
+  // Visit each potentially relevant surface once, even across cell
+  // boundaries: the solids' triangles first, then the shell's.
   function* nearby(points, owner) {
     const lo = [0, 1, 2].map(
       (k) => Math.min(...points.map((p) => p[k])) - epsilon,
@@ -301,31 +326,33 @@ export function solids(P, F, D = [], cover = [], world = []) {
     const hi = [0, 1, 2].map(
       (k) => Math.max(...points.map((p) => p[k])) + epsilon,
     );
-    const a = cube(lo),
-      b = cube(hi),
-      seen = new Set();
-    for (let x = a[0]; x <= b[0]; x++)
-      for (let y = a[1]; y <= b[1]; y++)
-        for (let z = a[2]; z <= b[2]; z++)
-          for (const j of cubes.get(x + " " + y + " " + z) ?? []) {
-            if (
-              owner !== undefined &&
-              (owner === exterior
-                ? j < worldStart
-                : j >= corners.length || root(j) !== owner)
-            )
-              continue;
-            if (seen.has(j)) continue;
-            seen.add(j);
-            const u = all[j];
-            if (
-              !lo.some(
-                (v, k) =>
-                  u.every((p) => p[k] < v) || u.every((p) => p[k] > hi[k]),
-              )
-            )
-              yield j;
-          }
+    const seen = new Set();
+    const apart = (u) =>
+      lo.some(
+        (v, k) => u.every((p) => p[k] < v) || u.every((p) => p[k] > hi[k]),
+      );
+
+    function* search(index, size, keep) {
+      const a = lo.map((v) => Math.floor(v / size)),
+        b = hi.map((v) => Math.floor(v / size));
+      for (let x = a[0]; x <= b[0]; x++)
+        for (let y = a[1]; y <= b[1]; y++)
+          for (let z = a[2]; z <= b[2]; z++)
+            for (const j of index.get(x + " " + y + " " + z) ?? []) {
+              if (seen.has(j) || !keep(j)) continue;
+              seen.add(j);
+              if (!apart(all[j])) yield j;
+            }
+    }
+    if (owner !== exterior)
+      yield* search(
+        cubes,
+        2,
+        (j) =>
+          owner === undefined || (j < corners.length && solid[j] === owner),
+      );
+    if (owner === undefined || owner === exterior)
+      yield* search(worldCubes, 16, () => true);
   }
 
   // Split at every possible change of solid membership. Between boundary
@@ -351,7 +378,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     for (const j of nearby(parts.flat(), only)) {
       const shell = j >= worldStart,
         [u, m] = surface(j),
-        owner = shell ? exterior : root(j);
+        owner = shell ? exterior : solid[j];
       if (
         (!shell && j >= corners.length) ||
         !m ||
@@ -381,7 +408,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
       const center = [0, 1, 2].map(
         (k) => part.reduce((sum, p) => sum + p[k], 0) / part.length,
       );
-      return holders(center, own).some((s) => {
+      return holders(center, own, only).some((s) => {
         if (only !== undefined && s !== only) return false;
 
         // A ray starting on a wall can count its far side. Reject that
@@ -464,7 +491,10 @@ export function solids(P, F, D = [], cover = [], world = []) {
     const far = t.map((p) => p.map((v, k) => v + 0.5 * n[k]));
     const depth = (p) => distance(p, t[0], n);
     for (const j of nearby([...t, ...far])) {
-      if (j === self || (j >= F.length && j < corners.length && !host(root(j))))
+      if (
+        j === self ||
+        (j >= F.length && j < corners.length && !host(solid[j]))
+      )
         continue;
       let patch = all[j];
       const h = patch.map(depth);
@@ -486,7 +516,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // Whether nothing is seen of face i from the side of n: a surface right
   // there, or a solid it is sunk into.
-  const shut = (i, n) => covered(corners[i], n, i, root(i));
+  const shut = (i, n) => covered(corners[i], n, i, solid[i]);
 
   // A face is laid when it is shut behind. With Y up, the right-hand
   // normal points behind a one-sided face.
@@ -638,8 +668,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
         if (
           j >= F.length ||
           gone.has(F[j]) ||
-          !host(root(j)) ||
-          root(j) === owner
+          !host(solid[j]) ||
+          solid[j] === owner
         )
           continue;
         const t = corners[j],
@@ -672,7 +702,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
             )
               continue;
             if (!exposed([a, b, v, u], j, m)) continue;
-            return { s: root(j), u, v, width: Math.max(d, e) };
+            return { s: solid[j], u, v, width: Math.max(d, e) };
           }
         }
       }
@@ -767,7 +797,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         reportPiece("quasi sepolti", [t], note, "oltre l'involucro del mondo");
     }
     F.forEach((f, i) => {
-      if (!gone.has(f) && normals[i]) check(corners[i], root(i));
+      if (!gone.has(f) && normals[i]) check(corners[i], solid[i]);
     });
     twoSided.forEach((f, i) => {
       if (!gone.has(f)) check(D[i], -1);
@@ -796,7 +826,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
       if (count === 1 && joined.has(key) && list.length === 1) return;
       if (count === 1) {
         if (added.length || list.some((i) => gone.has(F[i]))) return;
-        const s = root(kept[0]);
+        const s = solid[kept[0]];
         if (host(s) || sunk(P[a], P[b], s)) return;
 
         // turned() already verified the support using the corrected direction.
