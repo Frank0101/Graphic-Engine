@@ -19,7 +19,9 @@ const pressed = (code) => held.has(code) || !!touch?.has(code);
 function updateWalk(now) {
   const w = walk,
     s = engine.state(),
-    dt = w.time ? Math.max(0, Math.min(0.06, (now - w.time) / 1000)) : 0;
+    // Real time, whatever the frame rate. Only a stall, such as a hidden
+    // tab, is cut short, so that the camera does not jump.
+    dt = w.time ? Math.max(0, Math.min(0.25, (now - w.time) / 1000)) : 0;
   w.time = now;
   const axis = (a, b) => Number(pressed(a)) - Number(pressed(b));
   w.yaw += axis("ArrowRight", "ArrowLeft") * dt * 1.55;
@@ -53,7 +55,10 @@ function updateWalk(now) {
   const LRotX = axis("KeyK", "KeyI"),
     LRotY = axis("KeyL", "KeyJ");
   if (engine.light.mode !== "VSolid" && (LRotX || LRotY)) {
-    const angle = Math.min(45, Math.round(dt * 200));
+    // RotateLight turns by whole degrees: carry the fraction to the next frame.
+    w.lightTurn = (w.lightTurn ?? 0) + dt * 200;
+    const angle = Math.min(45, Math.trunc(w.lightTurn));
+    w.lightTurn -= angle;
     RotateLight(engine.light, angle * LRotX, angle * LRotY, 0);
   }
   engine.frame();
