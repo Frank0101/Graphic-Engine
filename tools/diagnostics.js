@@ -9,8 +9,12 @@ function format(points) {
   return points.map((p) => p.join(",")).join(" → ");
 }
 
+// Only the diagnostics command traces each polygon back to the generator.
+export const tracing = () => options.trace === true;
+
 // Keep diagnostics out of the TXT and bound the output for large scenes.
-export function diagnostics({ bounds, groups } = options, initial) {
+// locate, when given, names the generator lines that drew the points.
+export function diagnostics({ bounds, groups } = options, initial, locate) {
   const issues = new Map(initial);
   const errors = new Set([
     "fessure",
@@ -36,32 +40,49 @@ export function diagnostics({ bounds, groups } = options, initial) {
     record(kind, points, !bounds || points.every(inBounds));
   }
 
-  // The bounds apply to an entire connected double-sided piece.
-  function reportPiece(kind, triangles, note = "") {
+  // The bounds apply to an entire connected double-sided piece. other,
+  // the triangle that covers them or a description, is named after note.
+  function reportPiece(kind, triangles, note = "", other) {
     const selected = !bounds || triangles.every((t) => t.every(inBounds));
-    triangles.forEach((triangle) => record(kind, triangle, selected, note));
+    triangles.forEach((triangle) =>
+      record(kind, triangle, selected, note, other),
+    );
   }
 
-  function record(kind, points, selected, note) {
-    const example = () => format(points) + (note ? " · " + note : "");
+  function record(kind, points, selected, note, other) {
+    const where = locate?.(points),
+      by = typeof other === "string" ? other : other && locate?.(other);
+
+    // A group named after the generator lines leaves them out of its example.
+    const example = (named = where) =>
+      format(points) +
+      (note ? " · " + note : "") +
+      (named ? " · " + named : "") +
+      (by ? " · con " + by : "");
     if (!issues.has(kind))
-      issues.set(kind, { count: 0, total: 0, examples: [], cubes: new Map() });
+      issues.set(kind, { count: 0, total: 0, examples: [], groups: new Map() });
     const entry = issues.get(kind);
     entry.total++;
     if (!selected) return;
     entry.count++;
     if (groups) {
-      // Round both endpoints to centimetres, then bin their midpoint by 8 m.
+      // One group per generator line; without one, round both endpoints to
+      // centimetres and bin their midpoint by 8 m.
       const [a, b] = points;
-      const key = a
-        .map((v, k) => {
-          const midpoint = (Number(v.toFixed(2)) + Number(b[k].toFixed(2))) / 2;
-          return Math.floor(midpoint / 8) * 8;
-        })
-        .join(",");
-      if (!entry.cubes.has(key))
-        entry.cubes.set(key, { count: 0, example: example() });
-      entry.cubes.get(key).count++;
+      const key =
+        where ??
+        "[" +
+          a
+            .map((v, k) => {
+              const midpoint =
+                (Number(v.toFixed(2)) + Number(b[k].toFixed(2))) / 2;
+              return Math.floor(midpoint / 8) * 8;
+            })
+            .join(",") +
+          "]";
+      if (!entry.groups.has(key))
+        entry.groups.set(key, { count: 0, example: example(null) });
+      entry.groups.get(key).count++;
       return;
     }
     if (entry.examples.length < 3) entry.examples.push(example());
@@ -72,7 +93,7 @@ export function diagnostics({ bounds, groups } = options, initial) {
     const priority = (kind) =>
       errors.has(kind) ? 0 : warnings.has(kind) ? 1 : 2;
     let failed = false;
-    for (const [kind, { count, total, examples, cubes }] of [...issues].sort(
+    for (const [kind, { count, total, examples, groups }] of [...issues].sort(
       ([a], [b]) => priority(a) - priority(b),
     )) {
       const level = ["ERRORE", "AVVISO", "INFO"][priority(kind)];
@@ -80,10 +101,11 @@ export function diagnostics({ bounds, groups } = options, initial) {
       const amount = bounds ? count + " in zona su " + total : count;
       const sample = examples.length ? " (" + examples.join(" | ") + ")" : "";
       lines.push(level + " " + kind + ": " + amount + sample);
-      for (const [key, cube] of [...cubes]
-        .sort((a, b) => b[1].count - a[1].count)
-        .slice(0, 8))
-        lines.push("  [" + key + "] " + cube.count + "  " + cube.example);
+      const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
+      for (const [key, group] of ranked.slice(0, 12))
+        lines.push("  " + key + "  ×" + group.count + "  " + group.example);
+      if (ranked.length > 12)
+        lines.push("  … altri " + (ranked.length - 12) + " gruppi");
     }
     lines.push(
       "INFO " +
@@ -98,15 +120,16 @@ export function diagnostics({ bounds, groups } = options, initial) {
 
   // Construction and save use distinct categories. Share only the bounded
   // construction summaries so repeated saves do not accumulate reports.
-  const forSave = () => diagnostics({ bounds, groups }, issues);
+  const forSave = () => diagnostics({ bounds, groups }, issues, locate);
   const total = (kind) => issues.get(kind)?.total ?? 0;
   return { report, reportPiece, finish, forSave, total };
 }
 
 const help = `node tools/diagnostics.js <mondo> [--groups] [--bounds xMin xMax zMin zMax]
 Esegue il generatore una volta su un TXT temporaneo. I filtri valgono anche per le INFO sulle modifiche automatiche.
---groups   Mostra gli 8 cubi di 8 m più frequenti per categoria e un esempio per cubo.
+--groups   Raggruppa ogni categoria per righe del generatore (senza, per cubi di 8 m): i 12 gruppi più numerosi con un esempio ciascuno.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
+Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
 I totali e gli errori bloccanti riguardano sempre il mondo intero.
 Esempio: node tools/diagnostics.js aryan --groups --bounds -20 20 40 80`;
 
@@ -136,6 +159,7 @@ async function main([world, ...args]) {
   }
 
   // Generators read argv[2] and import this same module through model.js.
+  options.trace = true;
   const dir = mkdtempSync(join(tmpdir(), "graphic-engine-"));
   const previous = process.argv;
   try {

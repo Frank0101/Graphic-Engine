@@ -755,7 +755,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         enclosed([t], own, undefined, misses, s);
         const note = coverage([t], misses);
         if (note) {
-          reportPiece("quasi sepolti", [t], note);
+          reportPiece("quasi sepolti", [t], note, corners[members.get(s)[0]]);
           return;
         }
       }
@@ -763,7 +763,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
       const misses = [];
       enclosed([t], own, undefined, misses, exterior);
       const note = coverage([t], misses);
-      if (note) reportPiece("quasi sepolti", [t], note);
+      if (note)
+        reportPiece("quasi sepolti", [t], note, "oltre l'involucro del mondo");
     }
     F.forEach((f, i) => {
       if (!gone.has(f) && normals[i]) check(corners[i], root(i));
@@ -978,7 +979,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
     if (dot(a.n, b.n) < 0 && !twoSided[a.i] && !twoSided[b.i]) continue;
     const t = triangles[a.i],
       overlap = area([t]) - area(subtract(t, patch(a, b), a.n));
-    if (overlap > 1e-6) partial.push({ i: a.i, overlap });
+    if (overlap > 1e-6) partial.push({ i: a.i, j: b.i, overlap });
   }
   return { hidden, partial };
 }
@@ -1030,9 +1031,20 @@ function sameNode(t, u) {
 }
 
 // A note on how much of parts is covered, when misses leave at most 1%.
+// A residue thinner than the written coordinates, a tenth of a millimetre,
+// is rounding: there is nothing to correct.
 function coverage(parts, misses) {
   const residual = area(misses);
   if (residual <= contactTolerance) return;
+  const width = (part) =>
+    (2 * area([part])) /
+    part.reduce(
+      (sum, p, i) =>
+        sum +
+        Math.hypot(...p.map((v, k) => v - part[(i + 1) % part.length][k])),
+      0,
+    );
+  if (misses.every((part) => width(part) < 1e-4)) return;
   const fraction = residual / area(parts);
   if (fraction <= 0.01 + Number.EPSILON)
     return (

@@ -2,7 +2,7 @@
 // metres, Y up. The TXT keeps the 2003 format, with Y down for the engine.
 import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
-import { diagnostics } from "./diagnostics.js";
+import { diagnostics, tracing } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
 import { det, normal, solidAngle, topology } from "./shell.js";
 import { overlaps, solids, validateWorld } from "./solids.js";
@@ -27,7 +27,13 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     backgroundFaces = new Set(),
     boundaryFaces = new Set(),
     fanEnds = [];
-  const construction = diagnostics();
+
+  // In the diagnostics command, each face remembers the generator lines
+  // that drew it, and reports name them.
+  const sites = tracing() ? new Map() : null;
+  let drawing = null,
+    located = null;
+  const construction = diagnostics(undefined, undefined, sites && locate);
   let transform = (p) => p,
     culling = 0,
     isBackground = false;
@@ -84,6 +90,54 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     return ids.get(key);
   }
 
+  // The lines of the world generator in the stack, innermost first.
+  function callSite() {
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = 16;
+    const stack = new Error().stack;
+    Error.stackTraceLimit = limit;
+    const frames = [
+      ...stack.matchAll(
+        /at (?:([\w$.]+) \()?[^\s()]*worlds\/([\w-]+\.js):(\d+)/g,
+      ),
+    ].slice(0, 4);
+    if (!frames.length) return null;
+    const named = ([, name, , line]) =>
+      name && !name.startsWith("Object.") ? line + " " + name : line;
+    return frames[0][2] + ":" + frames.map(named).join(" ← ");
+  }
+
+  // The generator lines of the face with the reported points (Y up), or of
+  // the polygon being drawn. An edge names one of the faces along it.
+  function locate(points) {
+    if (drawing) return drawing;
+    if (!located) {
+      located = new Map();
+      for (const [f, site] of sites) {
+        if (!site) continue;
+        const corners = f.slice(0, 3).sort((a, b) => a - b);
+        located.set(corners.join(" "), site);
+        for (const [a, b] of [
+          [0, 1],
+          [1, 2],
+          [0, 2],
+        ])
+          if (!located.has(corners[a] + " " + corners[b]))
+            located.set(corners[a] + " " + corners[b], site);
+      }
+    }
+    const id = (p) =>
+      ids.get(
+        [p[0], -p[1], p[2]].map((n) => +n.toFixed(decimals) || 0).join(","),
+      );
+    return located.get(
+      points
+        .map(id)
+        .sort((a, b) => a - b)
+        .join(" "),
+    );
+  }
+
   // Convex polygon, fanned from its first point. The order decides the face.
   // A triangle whose corners meet in one vertex is left out.
   function poly(color, ...points) {
@@ -93,6 +147,7 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     if (shadePolygon) color = shadePolygon(color, worldPoints);
     const indices = worldPoints.map(vertex),
       first = faces.length;
+    if (sites) drawing = callSite();
     for (let i = 2; i < indices.length; i++) {
       const t = [indices[0], indices[i - 1], indices[i]];
       if (new Set(t).size < 3) {
@@ -116,6 +171,10 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     }
     if (faces.length > first) fanEnds.push(faces.length);
     else construction.report("poligoni collassati scartati", ...worldPoints);
+    if (sites) {
+      for (let i = first; i < faces.length; i++) sites.set(faces[i], drawing);
+      drawing = null;
+    }
     if (isBackground) {
       for (let i = first; i < faces.length; i++) backgroundFaces.add(faces[i]);
     } else if (culling !== 2 && faces.length > first) {
@@ -316,11 +375,12 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
       gone.add(visible[k]);
       report("coperti", ...corners(visible[k]));
     }
-    for (const { i, overlap } of partial)
+    for (const { i, j, overlap } of partial)
       reportPiece(
         "sovrapposti",
         [corners(visible[i])],
         "sovrapposizione " + overlap.toPrecision(3) + " m²",
+        corners(visible[j]),
       );
     const result = visible.filter((f) => !gone.has(f));
     const attached = result.filter(

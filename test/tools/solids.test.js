@@ -281,3 +281,17 @@ test("Only a fully supported concave footprint can hide a chimney base", () => {
     null,
   );
 });
+
+test("A tip out of a solid by less than the written precision is no warning", () => {
+  for (const [out, warned] of [
+    [0.00005, false],
+    [0.02, true],
+  ]) {
+    const P = [...points, [1, 1, 1], [1, 2, 1], [8 + out, 1, 1]];
+    const kinds = [];
+    solids(P, [...faces, [4, 5, 6]]).checkNear(new Set(), [], (kind) =>
+      kinds.push(kind),
+    );
+    assert.equal(kinds.includes("quasi sepolti"), warned);
+  }
+});

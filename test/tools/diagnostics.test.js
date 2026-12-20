@@ -71,20 +71,38 @@ test("Errors outside the selected area still block the save", () => {
   assert.throws(() => finish({}), /ERRORE invertiti: 0 in zona su 1/);
 });
 
-test("The eight busiest cubes are ranked per category after filtering", (t) => {
+test("The twelve largest groups are ranked per category after filtering", (t) => {
   const { report, result } = capture(t, {
     groups: true,
-    bounds: [-10, 100, 0, 1],
+    bounds: [-10, 200, 0, 1],
   });
-  for (let i = 0; i < 9; i++)
+  for (let i = 0; i < 14; i++)
     report("aperti", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
   for (let i = 0; i < 3; i++) report("aperti", [-9, 0, 0], [-1, 0, 0]);
   report("aperti", [-12, 0, 0], [-1, 0, 0]);
   report("allineati", [64, 0, 0], [65, 0, 0], [66, 0, 1]);
   const text = result();
-  assert.match(text, /aperti: 12 in zona su 13\n  \[-8,0,0\] 3/);
-  assert.equal(text.match(/^  \[/gm).length, 9);
-  assert.match(text, /allineati: 1 in zona su 1\n  \[64,0,0\] 1/);
+  assert.match(text, /aperti: 17 in zona su 18\n  \[-8,0,0\]  ×3/);
+  assert.equal(text.match(/^  \[/gm).length, 13);
+  assert.match(text, /\n  … altri 3 gruppi\n/);
+  assert.match(text, /allineati: 1 in zona su 1\n  \[64,0,0\]  ×1/);
+});
+
+test("Examples name the generator lines and the other triangle", (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const locate = ([[x]]) => "world.js:" + x;
+  const { reportPiece, finish } = diagnostics({}, undefined, locate);
+  const t1 = [
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 0, 1],
+  ];
+  reportPiece("quasi sepolti", [t1], "copertura 99%", [[7, 0, 0], ...t1]);
+  reportPiece("quasi sepolti", [t1], "copertura 99%", "oltre l'involucro");
+  finish({});
+  const text = log.mock.calls[0].arguments[0];
+  assert.match(text, /copertura 99% · world\.js:1 · con world\.js:7/);
+  assert.match(text, /world\.js:1 · con oltre l'involucro/);
 });
 
 test("The CLI explains its options and rejects invalid input before generation", (t) => {
@@ -98,8 +116,8 @@ test("Groups use the first edge after rounding both ends to centimetres", (t) =>
   report("allineati", [7.996, 0, 20], [7.996, 1, 20], [5, 0, 20]);
   report("aperti", [-8.004, 0, 20], [-8.004, 1, 20]);
   const text = result();
-  assert.match(text, /allineati: 1\n  \[8,0,16\] 1/);
-  assert.match(text, /aperti: 1\n  \[-8,0,16\] 1/);
+  assert.match(text, /allineati: 1\n  \[8,0,16\]  ×1/);
+  assert.match(text, /aperti: 1\n  \[-8,0,16\]  ×1/);
 });
 
 test("CLI bounds filter the construction reports", (t) => {
@@ -141,7 +159,7 @@ test("CLI bounds filter the construction reports", (t) => {
   }
   const partial = run("--bounds", "5", "8", "20", "20", "--groups");
   assert.equal(partial.status, 0, partial.stderr);
-  assert.doesNotMatch(partial.stderr, /\[8,0,16\]/);
+  assert.doesNotMatch(partial.stderr, /9,2,20/);
   assert.match(
     partial.stderr,
     /INFO poligoni collassati scartati: 0 in zona su 1/,
@@ -150,13 +168,16 @@ test("CLI bounds filter the construction reports", (t) => {
   assert.equal(full.status, 0, full.stderr);
   assert.match(
     full.stderr,
-    /INFO poligoni collassati scartati: 1 in zona su 1\n  \[8,0,16\] 1  9,2,20/,
+    /INFO poligoni collassati scartati: 1 in zona su 1\n  sample\.js:\d+  ×1  9,2,20/,
   );
   assert.match(
     full.stderr,
     /INFO triangoli con vertici ripetuti scartati: 1 in zona su 1/,
   );
   assert.ok(full.stdout.trim() && !existsSync(full.stdout.trim()));
+
+  // Without groups, each example names the generator line that drew it.
+  assert.match(run().stderr, /9,3,20 · sample\.js:\d+/);
   assert.equal(run("--bounds", "10", "5", "20", "20").status, 1);
 });
 
