@@ -1,5 +1,5 @@
 // Run with node tools/worlds/vespro.js [output.TXT]. Coordinates in metres, Y up.
-// The ground lies at y = -6. Rebuilt from VESPRO.TXT: the original script is lost.
+// The ground lies at y = 0. Rebuilt from VESPRO.TXT: the original script is lost.
 import { createWorld } from "../model.js";
 import {
   colline,
@@ -14,7 +14,7 @@ import {
   stelle,
 } from "./data/vespro.js";
 
-const model = createWorld("vespro", { decimals: 3 });
+const model = createWorld("vespro");
 const { poly, disk, doubleSided, boundary, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
@@ -44,7 +44,7 @@ const rect = (x0, x1, z0, z1, y) => [
 
 // Walls between two rings, then the top fanned from its second point; the
 // bottom too, unless it stands on the ground, which closes it.
-function solid(bottom, top, material, lid = true, base = bottom[0][1] > -6) {
+function solid(bottom, top, material, lid = true, base = bottom[0][1] > 0) {
   const n = bottom.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
@@ -73,7 +73,7 @@ function pyramid(base, apex, material) {
   base.forEach((p, i) =>
     poly(toneOf(material, i, n), p, base[(i + 1) % n], apex),
   );
-  if (base[0][1] > -6) poly(toneOf(material, 0, n), ...base.toReversed());
+  if (base[0][1] > 0) poly(toneOf(material, 0, n), ...base.toReversed());
 }
 
 // Upright rectangle facing -Z.
@@ -81,7 +81,7 @@ const flatZ = (col, x0, x1, y0, y1, z) =>
   poly(col, [x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]);
 
 // Horizontal rectangle facing up, on the ground unless y says otherwise.
-const flat = (col, x0, x1, z0, z1, y = -6) =>
+const flat = (col, x0, x1, z0, z1, y = 0) =>
   poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
 
 // Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
@@ -100,22 +100,22 @@ function lancet(x, y, z, w, h, col) {
 // ── Sky ─────────────────────────────────────────────────────────────
 // A closed box seen from inside, in horizontal bands up to the zenith.
 const skyBands = [
-  [-6, 0xce8551],
-  [-5, 0xb86a52],
-  [6, 0x975256],
-  [17, 0x713e50],
-  [28, 0x53344b],
-  [39, 0x432f48],
-  [50, 0x342b45],
-  [61, 0x282740],
-  [72, 0x21243b],
-  [83, 0x1a2036],
-  [94, 0x151b30],
-  [105, 0x11172b],
-  [116, 0x0d1223],
-  [137],
+  [0, 0xce8551],
+  [0.3, 0xb86a52],
+  [3.6, 0x975256],
+  [6.9, 0x713e50],
+  [10.2, 0x53344b],
+  [13.5, 0x432f48],
+  [16.8, 0x342b45],
+  [20.1, 0x282740],
+  [23.4, 0x21243b],
+  [26.7, 0x1a2036],
+  [30, 0x151b30],
+  [33.3, 0x11172b],
+  [36.6, 0x0d1223],
+  [42.9],
 ];
-const [W, E, S, N] = [-160, 160, -155, 78];
+const [W, E, S, N] = [-48, 48, -46.5, 23.4];
 boundary(() => {
   for (let i = 0; i + 1 < skyBands.length; i++) {
     const [a, col] = skyBands[i],
@@ -125,17 +125,17 @@ boundary(() => {
     poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
     poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
   }
-  poly(0x0d1223, [W, 137, S], [W, 137, N], [E, 137, N], [E, 137, S]);
+  poly(0x0d1223, [W, 42.9, S], [W, 42.9, N], [E, 42.9, N], [E, 42.9, S]);
 });
 
 // The setting sun behind the tree.
 background(() => {
-  disk(-37, 85, 76, 19, 0xefa257, 36);
-  disk(-37, 84.4, 75, 17.6, 0xffcf76, 36);
+  disk(-11.1, 27.3, 22.8, 5.7, 0xefa257, 36);
+  disk(-11.1, 27.12, 22.5, 5.28, 0xffcf76, 36);
 });
 
 // ── Hills ───────────────────────────────────────────────────────────
-// Inward-facing ridges in two rows, cut by the sky box. The base bends 0.3 m
+// Inward-facing ridges in two rows, cut by the sky box. The base bends 0.09 m
 // towards the village under the peak.
 const far = [0x46344b, 0x644052],
   near = [0x2a263c, 0x373046];
@@ -159,14 +159,14 @@ function hill([a, b], left, middle, right, peak, flip = false) {
 }
 colline.back.forEach(([offset, h], i) => {
   const k = i % 19,
-    x = -126 + 14 * k,
-    z = (i < 19 ? 67.2 : 57.2) + ((k * 3) % 4) * 1.5;
+    x = -37.8 + 4.2 * k,
+    z = (i < 19 ? 20.16 : 17.16) + ((k * 3) % 4) * 0.45;
   hill(
     i < 19 ? far : near,
-    [x - 23, -6, z + 0.3],
-    [x, -6, z],
-    [x + 23, -6, z + 0.3],
-    [x + offset, h, z + 0.3],
+    [x - 6.9, 0, z + 0.09],
+    [x, 0, z],
+    [x + 6.9, 0, z + 0.09],
+    [x + offset, h, z + 0.09],
   );
 });
 for (const [list, side] of [
@@ -174,24 +174,24 @@ for (const [list, side] of [
   [colline.right, 1],
 ])
   list.forEach(([x, offset, h], i) => {
-    const z = -144 + 22 * (i % 11),
-      bend = x - side * 0.3;
+    const z = -43.2 + 6.6 * (i % 11),
+      bend = x - side * 0.09;
     hill(
       i < 11 ? far : near,
-      [x, -6, z - 24],
-      [bend, -6, z],
-      [x, -6, z + 24],
+      [x, 0, z - 7.2],
+      [bend, 0, z],
+      [x, 0, z + 7.2],
       [x, h, z + offset],
       side > 0,
     );
   });
 colline.front.forEach(([z, offset, h], i) => {
-  const x = -149 + 22 * (i % 15);
+  const x = -44.7 + 6.6 * (i % 15);
   hill(
     i < 15 ? far : near,
-    [x - 24, -6, z],
-    [x, -6, z + 0.3],
-    [x + 24, -6, z],
+    [x - 7.2, 0, z],
+    [x, 0, z + 0.09],
+    [x + 7.2, 0, z],
     [x + offset, h, z],
     true,
   );
@@ -208,92 +208,98 @@ const stone = [0x414052, 0x292a3b, 0x212437, 0x37354a],
 // ── Towers ──────────────────────────────────────────────────────────
 // Tapering hexagonal tower of radius r, with its top at height h.
 function tower(x, z, r, h) {
-  prism(x, z, 6, r, r * 0.87, -6, h, stone);
-  prism(x, z, 6, r * 1.1, r * 1.1, h - 1, h + 0.6, trim);
-  const top = h + 0.6 + r * 3.8;
-  pyramid(ring(x, z, r * 1.22, h + 0.6, 6), [x, top, z], slate);
-  pyramid(ring(x, z, r * 0.12, top - 0.6, 4), [x, top + 3.4, z], gold);
+  prism(x, z, 6, r, r * 0.87, 0, h, stone);
+  prism(x, z, 6, r * 1.1, r * 1.1, h - 0.3, h + 0.18, trim);
+  const top = h + 0.18 + r * 3.8;
+  pyramid(ring(x, z, r * 1.22, h + 0.18, 6), [x, top, z], slate);
+  pyramid(ring(x, z, r * 0.12, top - 0.18, 4), [x, top + 1.02, z], gold);
   for (const s of [-1, 1])
-    lancet(x + s * r * 0.31, h - 7, z - r * 0.89, r * 0.24, 4.8, gold);
-  prism(x, z, 6, r, r, h - 8, h - 7, band);
+    lancet(x + s * r * 0.31, h - 2.1, z - r * 0.89, r * 0.24, 1.44, gold);
+  prism(x, z, 6, r, r, h - 2.4, h - 2.1, band);
   for (const s of [-1, 1])
-    pyramid(ring(x + s * r, z, r * 0.27, h, 4), [x + s * r, h + 4, z], slate);
+    pyramid(ring(x + s * r, z, r * 0.27, h, 4), [x + s * r, h + 1.2, z], slate);
 }
 
 // ── Town wall ───────────────────────────────────────────────────────
-box(-39.5, 39.5, 38, 52, -6, 7, stone);
-for (let x = -36; x <= 36; x += 6) box(x - 2, x + 2, 37.5, 42.5, 6, 9, stone);
-for (let x = -36; x <= 36; x += 12) tower(x, 41, 4, 20 + Math.abs(x) / 3);
+box(-11.85, 11.85, 11.4, 15.6, 0, 3.9, stone);
+for (let k = 0; k <= 12; k++) {
+  const x = -10.8 + 1.8 * k;
+  box(x - 0.6, x + 0.6, 11.25, 12.75, 3.6, 4.5, stone);
+}
+for (let k = 0; k <= 6; k++) {
+  const x = -10.8 + 3.6 * k;
+  tower(x, 12.3, 1.2, 7.8 + Math.abs(x) / 3);
+}
 
 // The castle behind the wall, the gate and the bridge towers.
 for (const [x, z, r, h] of [
-  [0, 49, 8, 43],
-  [-10, 48, 5, 32],
-  [10, 48, 5, 30],
-  [22, 51, 4, 33],
-  [-24, 50, 3, 26],
-  [-10, 31, 3.8, 27],
-  [10, 31, 3.8, 27],
-  [-11, -9, 3.5, 18],
-  [11, -9, 3.5, 18],
+  [0, 14.7, 2.4, 14.7],
+  [-3, 14.4, 1.5, 11.4],
+  [3, 14.4, 1.5, 10.8],
+  [6.6, 15.3, 1.2, 11.7],
+  [-7.2, 15, 0.9, 9.6],
+  [-3, 9.3, 1.14, 9.9],
+  [3, 9.3, 1.14, 9.9],
+  [-3.3, -2.7, 1.05, 7.2],
+  [3.3, -2.7, 1.05, 7.2],
 ])
   tower(x, z, r, h);
 
 // Two staggered rows along the street, taller towards the castle.
 for (let k = 0; k < 6; k++)
   for (const s of [-1, 1])
-    tower(s * (k % 2 ? 48 : 39), -28 + 14 * k, 3.6, 12 + 4 * k);
+    tower(s * (k % 2 ? 14.4 : 11.7), -8.4 + 4.2 * k, 1.08, 5.4 + 1.2 * k);
 
 // ── Ground and street ───────────────────────────────────────────────
 const ground = 0x242336,
   street = 0x413746,
   kerb = 0x997150;
 
-// The village floor in strips of 5 m, so that the BSP has short pieces.
+// The village floor in strips of 1.5 m, so that the BSP has short pieces.
 boundary(() => {
-  for (let z = -55; z < 60; z += 5) {
-    flat(ground, -54, -8, z, z + 5);
-    flat(street, -8, 8, z, z + 5);
-    flat(ground, 8, 54, z, z + 5);
+  for (let z = -16.5; z < 18; z += 1.5) {
+    flat(ground, -16.2, -2.4, z, z + 1.5);
+    flat(street, -2.4, 2.4, z, z + 1.5);
+    flat(ground, 2.4, 16.2, z, z + 1.5);
   }
-  flat(ground, -160, -54, -55, 60);
-  flat(ground, 54, 160, -55, 60);
-  flat(ground, -160, 160, 60, 78);
-  flat(ground, -160, 160, -155, -55);
+  flat(ground, -48, -16.2, -16.5, 18);
+  flat(ground, 16.2, 48, -16.5, 18);
+  flat(ground, -48, 48, 18, 23.4);
+  flat(ground, -48, 48, -46.5, -16.5);
 });
-for (let z = -55; z < 60; z += 5) {
-  flat(kerb, -8, -7.5, z, z + 5, -5.96);
-  flat(kerb, 7.5, 8, z, z + 5, -5.96);
+for (let z = -16.5; z < 18; z += 1.5) {
+  flat(kerb, -2.4, -2.25, z, z + 1.5, 0.012);
+  flat(kerb, 2.25, 2.4, z, z + 1.5, 0.012);
 }
 
 // The road out of the village.
-flat(street, -8, 8, -110, -55, -5.98);
-flat(kerb, -8, -7.5, -110, -55, -5.94);
-flat(kerb, 7.5, 8, -110, -55, -5.94);
+flat(street, -2.4, 2.4, -33, -16.5, 0.006);
+flat(kerb, -2.4, -2.25, -33, -16.5, 0.018);
+flat(kerb, 2.25, 2.4, -33, -16.5, 0.018);
 
 // ── Houses ──────────────────────────────────────────────────────────
-// A 10 x 11 m house with its front at z0, walls up to h and a gabled roof.
+// A 3 x 3.3 m house with its front at z0, walls up to h and a gabled roof.
 // side tells where the street is (-1 to the left, 1 to the right): the side
 // windows face it. Houses along the street also have carved details.
 function house(x0, z0, h, side, details) {
-  const x1 = x0 + 10,
-    z1 = z0 + 11,
-    x = x0 + 5,
-    top = h + 8;
+  const x1 = x0 + 3,
+    z1 = z0 + 3.3,
+    x = x0 + 1.5,
+    top = h + 2.4;
 
   // Two bands step out of the walls, at the first floor and at the top.
   const inner = (y) => rect(x0, x1, z0, z1, y),
-    outer = (y) => rect(x0 - 0.3, x1 + 0.3, z0 - 0.25, z1 + 0.25, y);
+    outer = (y) => rect(x0 - 0.09, x1 + 0.09, z0 - 0.075, z1 + 0.075, y);
   stack(
     [
-      inner(-6),
       inner(0),
-      outer(0),
-      outer(0.5),
-      inner(0.5),
+      inner(1.8),
+      outer(1.8),
+      outer(1.95),
+      inner(1.95),
       inner(h),
       outer(h),
-      outer(h + 0.5),
+      outer(h + 0.15),
     ],
     [stone, trim, trim, trim, stone, trim, trim],
   );
@@ -304,73 +310,73 @@ function house(x0, z0, h, side, details) {
     poly(band, [x0, h, z1], [x, top, z1], [x1, h, z1]);
     poly(
       slate[3],
-      [x0 - 1, h - 1, z0 - 0.9],
-      [x0 - 1, h - 1, z1 + 0.9],
-      [x, top, z1 + 0.9],
-      [x, top, z0 - 0.9],
+      [x0 - 0.3, h - 0.3, z0 - 0.27],
+      [x0 - 0.3, h - 0.3, z1 + 0.27],
+      [x, top, z1 + 0.27],
+      [x, top, z0 - 0.27],
     );
     poly(
       slate[1],
-      [x1 + 1, h - 1, z0 - 0.9],
-      [x1 + 1, h - 1, z1 + 0.9],
-      [x, top, z1 + 0.9],
-      [x, top, z0 - 0.9],
+      [x1 + 0.3, h - 0.3, z0 - 0.27],
+      [x1 + 0.3, h - 0.3, z1 + 0.27],
+      [x, top, z1 + 0.27],
+      [x, top, z0 - 0.27],
     );
   });
-  box(x + 2.15, x + 3.85, z0 + 6.5, z0 + 8.5, h, h + 7, stone);
-  lancet(x, -6, z0 - 0.1, 3.2, 6, dark);
+  box(x + 0.645, x + 1.155, z0 + 1.95, z0 + 2.55, h, h + 2.1, stone);
+  lancet(x, 0, z0 - 0.03, 0.96, 1.8, dark);
   for (const [u, col] of [
-    [-3, gold],
+    [-0.9, gold],
     [0, dark],
-    [3, gold],
+    [0.9, gold],
   ])
-    lancet(x + u, h - 5, z0 - 0.2, 1.14, 3.6, col);
-  lancet(x, h + 0.6, z0 - 0.2, 1.5, 3.5, gold);
-  for (const u of [x0 + 0.3, x1 - 0.3])
-    box(u - 0.275, u + 0.275, z0 - 0.45, z0, -6, h + 1, slate);
-  const wall = side < 0 ? x1 + 0.08 : x0 - 0.08;
-  for (const u of [-3, 0, 3]) {
-    const a = [wall, 1, z0 + 5.5 + u - 0.54],
-      b = [wall, 1, z0 + 5.5 + u + 0.54],
-      c = [wall, 4, z0 + 5.5 + u + 0.54],
-      d = [wall, 4, z0 + 5.5 + u - 0.54];
+    lancet(x + u, h - 1.5, z0 - 0.06, 0.342, 1.08, col);
+  lancet(x, h + 0.18, z0 - 0.06, 0.45, 1.05, gold);
+  for (const u of [x0 + 0.09, x1 - 0.09])
+    box(u - 0.0825, u + 0.0825, z0 - 0.135, z0, 0, h + 0.3, slate);
+  const wall = side < 0 ? x1 + 0.024 : x0 - 0.024;
+  for (const u of [-0.9, 0, 0.9]) {
+    const a = [wall, 2.1, z0 + 1.65 + u - 0.162],
+      b = [wall, 2.1, z0 + 1.65 + u + 0.162],
+      c = [wall, 3, z0 + 1.65 + u + 0.162],
+      d = [wall, 3, z0 + 1.65 + u - 0.162];
     if (side < 0) poly(gold, a, b, c, d);
     else poly(gold, a, d, c, b);
   }
   if (!details) return;
-  const z = z0 - 0.3;
-  for (const u of [-3, 0, 3])
-    flatZ(dark, x + u - 0.068, x + u + 0.068, h - 5, h - 1.8, z);
-  for (const u of [-1.28, 1.28])
-    flatZ(trim, x + u - 0.086, x + u + 0.086, -6, -2, z);
-  disk(x, h + 1.5, z, 0.61, 0xab4f2b, 8);
+  const z = z0 - 0.09;
+  for (const u of [-0.9, 0, 0.9])
+    flatZ(dark, x + u - 0.0204, x + u + 0.0204, h - 1.5, h - 0.54, z);
+  for (const u of [-0.384, 0.384])
+    flatZ(trim, x + u - 0.0258, x + u + 0.0258, 0, 1.2, z);
+  disk(x, h + 0.45, z, 0.183, 0xab4f2b, 8);
 }
 for (const [x0, z0, h, side, details] of [
-  [-22, -38.5, 12, -1, true],
-  [-24, -24.5, 10, -1, true],
-  [-22, -10.5, 8, -1, true],
-  [-24, 3.5, 6, -1, true],
-  [-36, -17.5, 12, -1],
-  [-36, -0.5, 14, -1],
-  [-36, 16.5, 16, -1],
-  [12, -34.5, 7, 1, true],
-  [14, -20.5, 12, 1, true],
-  [12, -6.5, 10, 1, true],
-  [14, 7.5, 8, 1, true],
-  [26, -17.5, 12, 1],
-  [26, -0.5, 14, 1],
-  [26, 16.5, 16, 1],
+  [-6.6, -11.55, 5.4, -1, true],
+  [-7.2, -7.35, 4.8, -1, true],
+  [-6.6, -3.15, 4.2, -1, true],
+  [-7.2, 1.05, 3.6, -1, true],
+  [-10.8, -5.25, 5.4, -1],
+  [-10.8, -0.15, 6, -1],
+  [-10.8, 4.95, 6.6, -1],
+  [3.6, -10.35, 3.9, 1, true],
+  [4.2, -6.15, 5.4, 1, true],
+  [3.6, -1.95, 4.8, 1, true],
+  [4.2, 2.25, 4.2, 1, true],
+  [7.8, -5.25, 5.4, 1],
+  [7.8, -0.15, 6, 1],
+  [7.8, 4.95, 6.6, 1],
 ])
   house(x0, z0, h, side, details);
 
-// ── Bridge between the two towers at z = -9 ─────────────────────────
+// ── Bridge between the two towers at z = -2.7 ───────────────────────
 // Each half of the arch follows an ellipse centred beyond the keystone,
-// in bands 2 m tall of alternating colour.
+// in bands 0.6 m tall of alternating colour.
 for (const s of [-1, 1]) {
   const arc = (k, lift) => [
-    s * (Math.cos(k * 11.25 * deg) * 13 - 3.2),
-    6 + lift + 14 * Math.sin(k * 11.25 * deg),
-    -10,
+    s * (Math.cos(k * 11.25 * deg) * 3.9 - 0.96),
+    3.6 + lift + 4.2 * Math.sin(k * 11.25 * deg),
+    -3,
   ];
   doubleSided(() => {
     for (let k = 0; k < 6; k++)
@@ -378,48 +384,50 @@ for (const s of [-1, 1]) {
         k % 2 ? band : trim,
         arc(k, 0),
         arc(k + 1, 0),
-        arc(k + 1, 2),
-        arc(k, 2),
+        arc(k + 1, 0.6),
+        arc(k, 0.6),
       );
   });
-  const x = s * 11;
-  for (const y of [-3, 1])
-    box(x - 3.65, x + 3.65, -12.25, -5.75, y, y + 0.35, trim);
+  const x = s * 3.3;
+  for (const y of [0.9, 2.1])
+    box(x - 1.095, x + 1.095, -3.675, -1.725, y, y + 0.105, trim);
 }
 
 // Banners on the bridge towers.
 // Flat: save() decides which pieces are drawn on both sides.
 function banner(x) {
-  flatZ(0x982534, x - 1.5, x + 1.5, 4, 14, -13);
-  poly(0x982534, [x + 1.5, 4, -13], [x - 1.5, 4, -13], [x, 1, -13]);
-  flatZ(gold, x - 0.09, x + 0.09, 4, 12, -13.4);
-  disk(x, 9, -13.5, 0.84, gold, 8);
-  disk(x, 9, -13.6, 0.58, 0x982534, 8);
-  flatZ(0xffeb98, x - 0.11, x + 0.11, 5, 13, -13.8);
-  disk(x, 10, -13.9, 0.88, gold, 8);
-  disk(x, 10, -14, 0.61, 0x8c192e, 8);
-  for (const u of [-1.28, 1.28])
-    flatZ(gold, x + u - 0.048, x + u + 0.048, 4, 14, -13.8);
+  flatZ(0x982534, x - 0.45, x + 0.45, 3, 6, -3.9);
+  poly(0x982534, [x + 0.45, 3, -3.9], [x - 0.45, 3, -3.9], [x, 2.1, -3.9]);
+  flatZ(gold, x - 0.027, x + 0.027, 3, 5.4, -4.02);
+  disk(x, 4.5, -4.05, 0.252, gold, 8);
+  disk(x, 4.5, -4.08, 0.174, 0x982534, 8);
+  flatZ(0xffeb98, x - 0.033, x + 0.033, 3.3, 5.7, -4.14);
+  disk(x, 4.8, -4.17, 0.264, gold, 8);
+  disk(x, 4.8, -4.2, 0.183, 0x8c192e, 8);
+  for (const u of [-0.384, 0.384])
+    flatZ(gold, x + u - 0.0144, x + u + 0.0144, 3, 6, -4.14);
 }
-banner(-8.9);
-banner(8.9);
+banner(-2.67);
+banner(2.67);
 
 // ── Well ────────────────────────────────────────────────────────────
-prism(-5, 9, 10, 3.5, 3.5, -6, -4, stone);
-prism(-5, 9, 10, 3.8, 3.8, -4, -3.4, trim);
-prism(-5, 9, 10, 3.1, 3.1, -3.4, -3.32, dark);
-for (const x of [-8, -2]) box(x - 0.275, x + 0.275, 8.725, 9.275, -4, 1, trim);
-pyramid(ring(-5, 9, 5, 1, 6), [-5, 5, 9], slate);
+prism(-1.5, 2.7, 10, 1.05, 1.05, 0, 0.6, stone);
+prism(-1.5, 2.7, 10, 1.14, 1.14, 0.6, 0.78, trim);
+prism(-1.5, 2.7, 10, 0.93, 0.93, 0.78, 0.804, dark);
+for (const x of [-2.4, -0.6])
+  box(x - 0.0825, x + 0.0825, 2.6175, 2.7825, 0.6, 2.1, trim);
+pyramid(ring(-1.5, 2.7, 1.5, 2.1, 6), [-1.5, 3.3, 2.7], slate);
 
 // ── Street lamps ────────────────────────────────────────────────────
-for (let z = -41; z <= 11; z += 13)
-  for (const x of [-7.9, 7.9]) {
-    prism(x, z, 4, 0.6, 0.288, -6, -1, slate);
-    prism(x, z, 4, 1, 0.62, -1, 0.1, trim);
-    pyramid(ring(x, z, 0.68, 0, 5), [x, 2.7, z], 0xffb735);
+for (let k = 0; k < 5; k++)
+  for (const x of [-2.37, 2.37]) {
+    const z = -12.3 + 3.9 * k;
+    prism(x, z, 4, 0.18, 0.0864, 0, 1.5, slate);
+    prism(x, z, 4, 0.3, 0.186, 1.5, 1.83, trim);
+    pyramid(ring(x, z, 0.204, 1.8, 5), [x, 2.61, z], 0xffb735);
     pyramid(
-      ring(x - 0.2, z - 0.28, 0.52, 0, 4),
-      [x - 0.2, 1.7, z - 0.28],
+      ring(x - 0.06, z - 0.084, 0.156, 1.8, 4),
+      [x - 0.06, 2.31, z - 0.084],
       0xffeb98,
     );
   }
@@ -427,9 +435,9 @@ for (let z = -41; z <= 11; z += 13)
 // ── Paving in front of the gate ─────────────────────────────────────
 const stones = [0x483e4c, 0x524653, 0x564551, 0x65505a];
 [...selciato].forEach((tone, n) => {
-  const x = -7.5 + 2.5 * (n % 6),
-    z = -50 + 2 * Math.floor(n / 6);
-  flat(stones[tone], x, x + 2.4, z, z + 1.87, -5.92);
+  const x = -2.25 + 0.75 * (n % 6),
+    z = -15 + 0.6 * Math.floor(n / 6);
+  flat(stones[tone], x, x + 0.72, z, z + 0.561, 0.024);
 });
 
 // ── The luminous tree ───────────────────────────────────────────────
@@ -452,9 +460,9 @@ const leafTones = [0xcf5f20, 0xed8628, gold, 0xffeb98];
 for (const [ax, cx, y, tip, z, tone] of foglie)
   poly(
     leafTones[tone],
-    [ax, y + 0.25, z],
-    [(ax + cx) / 2, tip, z - 1],
-    [cx, y - 0.25, z],
+    [ax, y + 0.075, z],
+    [(ax + cx) / 2, tip, z - 0.3],
+    [cx, y - 0.075, z],
   );
 
 // Fireflies over the street.
@@ -472,7 +480,7 @@ for (const [x, z, r, y, h] of cespugli)
 for (const [x0, x1, z0, z1, y0, y1] of sassi)
   box(x0, x1, z0, z1, y0, y1, stone);
 
-// Distant trees: a large silhouette and a small one 0.2 m nearer, both
+// Distant trees: a large silhouette and a small one 0.06 m nearer, both
 // facing the village, on the side of the gap.
 background(() => {
   for (const [axis, u, gap, v, large, small] of sagome) {
@@ -485,8 +493,12 @@ background(() => {
           0x1a1a2d,
           ...(Math.sign(gap) === facing ? points : points.reverse()),
         );
-    tree(at(u, v - 6, -6), at(u, v + 6, -6), at(u, v, large));
-    tree(at(u + gap, v - 3, -6), at(u + gap, v + 3, -6), at(u + gap, v, small));
+    tree(at(u, v - 1.8, 0), at(u, v + 1.8, 0), at(u, v, large));
+    tree(
+      at(u + gap, v - 0.9, 0),
+      at(u + gap, v + 0.9, 0),
+      at(u + gap, v, small),
+    );
   }
 });
 
@@ -537,7 +549,7 @@ function walls(bottom, top, colors, step = colors.length) {
     poly(colors[k % step], b, top[k], top[j], bottom[j]);
   });
   poly(colors[0], ...top.toReversed());
-  if (bottom[0][1] > -6) poly(colors[0], ...bottom);
+  if (bottom[0][1] > 0) poly(colors[0], ...bottom);
 }
 const cone = (base, apex, colors) => {
   base.forEach((b, k) =>
@@ -546,51 +558,51 @@ const cone = (base, apex, colors) => {
   poly(colors[0], ...base);
 };
 for (const s of [-1, 1]) {
-  const x = s * 10,
-    z = -107;
-  walls(back(x, z, 3.8, -6, 6), back(x, z, 3.3, 14, 6), stone);
-  for (const y of [-5, 8, 14])
-    walls(back(x, z, 4, y, 6), back(x, z, 4, y + 0.7, 6), [trim, band]);
-  cone(back(x, z, 4.2, 14.7, 6), [x, 26.7, z], slate.slice(0, 3));
-  cone(back(x, z, 0.4, 26.7, 6), [x, 29.7, z], [gold]);
+  const x = s * 3,
+    z = -32.1;
+  walls(back(x, z, 1.14, 0, 6), back(x, z, 0.99, 6, 6), stone);
+  for (const y of [0.3, 4.2, 6])
+    walls(back(x, z, 1.2, y, 6), back(x, z, 1.2, y + 0.21, 6), [trim, band]);
+  cone(back(x, z, 1.26, 6.21, 6), [x, 9.81, z], slate.slice(0, 3));
+  cone(back(x, z, 0.12, 9.81, 6), [x, 10.71, z], [gold]);
 
   // Half of the arch over the road, mirrored on the right.
   const arc = (k, r) => {
     const a = (180 - 15 * k) * deg;
-    return [-s * r * Math.cos(a), 5 + r * Math.sin(a), -106];
+    return [-s * r * Math.cos(a), 3.3 + r * Math.sin(a), -31.8];
   };
   doubleSided(() => {
     for (let k = 0; k < 6; k++)
       poly(
         k % 2 ? band : trim,
-        arc(k, 7),
-        arc(k + 1, 7),
-        arc(k + 1, 8.5),
-        arc(k, 8.5),
+        arc(k, 2.1),
+        arc(k + 1, 2.1),
+        arc(k + 1, 2.55),
+        arc(k, 2.55),
       );
   });
 
   // Lamps along the road.
-  for (const lz of [-72, -88, -102]) {
-    const lx = s * 7.9;
-    walls(back(lx, lz, 0.6, -6, 4), back(lx, lz, 0.3, -1, 4), stone);
-    walls(back(lx, lz, 1, -1, 4), back(lx, lz, 0.65, 0, 4), [trim]);
-    cone(back(lx, lz, 0.68, 0, 5), [lx, 2.7, lz], [0xffb735, 0xffeb98]);
+  for (const lz of [-21.6, -26.4, -30.6]) {
+    const lx = s * 2.37;
+    walls(back(lx, lz, 0.18, 0, 4), back(lx, lz, 0.09, 1.5, 4), stone);
+    walls(back(lx, lz, 0.3, 1.5, 4), back(lx, lz, 0.195, 1.8, 4), [trim]);
+    cone(back(lx, lz, 0.204, 1.8, 5), [lx, 2.61, lz], [0xffb735, 0xffeb98]);
   }
 }
 
 // ── Gate ────────────────────────────────────────────────────────────
-box(-10.5, 10.5, 26.5, 35.5, -6, 22, stone);
-lancet(0, -6, 26, 12, 21, dark);
-lancet(0, -6, 25.8, 9.6, 18, 0x753d36);
-lancet(0, -6, 25.6, 8.6, 17, dark);
+box(-3.15, 3.15, 7.95, 10.65, 0, 8.4, stone);
+lancet(0, 0, 7.8, 3.6, 6.3, dark);
+lancet(0, 0, 7.74, 2.88, 5.4, 0x753d36);
+lancet(0, 0, 7.68, 2.58, 5.1, dark);
 
 // Rose window with eight small stars.
-disk(0, 17, 25, 3, gold, 12);
-disk(0, 17, 24.8, 2.4, 0x9f3d32, 12);
+disk(0, 6.9, 7.5, 0.9, gold, 12);
+disk(0, 6.9, 7.44, 0.72, 0x9f3d32, 12);
 for (let k = 0; k < 8; k++) {
   const a = (90 - 45 * k) * deg;
-  disk(1.6 * Math.cos(a), 17 + 1.6 * Math.sin(a), 24.5, 0.53, 0xffeb98, 5);
+  disk(0.48 * Math.cos(a), 6.9 + 0.48 * Math.sin(a), 7.35, 0.159, 0xffeb98, 5);
 }
 
 console.log(

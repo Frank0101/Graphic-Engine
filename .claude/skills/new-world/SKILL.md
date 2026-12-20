@@ -22,6 +22,9 @@ Un mondo è un file TXT nel formato del 2003, prodotto da un generatore JavaScri
 
 Se il mondo ha un soggetto principale, genera una prima inquadratura dalla posizione iniziale appena la sua forma di base è pronta. Verifica che sia ben inquadrato e riconoscibile dalla silhouette prima di rifinire il resto della scena. Usa il comando della sezione 8 anche per questa prima prova.
 
+- **Scala umana.** Il terreno naturale sta a y = 0 e le misure sono quelle reali: porte, gradini e lampioni devono avere proporzioni credibili per una persona. Terrazze, piattaforme e piani rialzati sono costruzioni sopra il terreno, come la terrazza di Aryan a 5,5 m sulla piana.
+- **Altezza degli occhi.** La telecamera parte 1,7 m sopra il pavimento che ha sotto. Se si parte da una parte rialzata, come una terrazza, l'altezza si misura da quel pavimento. In `docs/app/worlds.js` la Y dello `spawn` ha il segno invertito: vale circa `-1.7` sul terreno e `-7.2` sulla terrazza di Aryan. X, Z e direzione dello sguardo sono libere. Nei mondi senza terreno, come lo spazio di Umbra, la partenza è libera.
+
 ## 3. Generatore
 
 ### Struttura e percorso di uscita
@@ -61,8 +64,8 @@ Mantieni forme, tavolozza e illuminazione nel generatore di ciascun mondo. Non i
 ### Coordinate, precisione e riproducibilità
 
 - Coordinate in metri, con Y verso l'alto. `vertex()` inverte la Y per il motore e unisce i vertici coincidenti, arrotondati a 4 decimali.
-- Per usare tre decimali come nei modelli più vecchi, imposta `createWorld("<id>", { decimals: 3 })`.
-- **Dettagli casuali**. Usa un generatore pseudo-casuale con un seme fisso, così il TXT è riproducibile. Mai `Math.random()`. Dai a ogni elemento una sequenza propria ricavata dal suo nome, come `chance()` in `nuraxi.js`. Così modificare un elemento non cambia i dettagli casuali degli altri.
+- **Dettagli casuali**. Usa un generatore pseudo-casuale con un seme fisso, così il TXT è riproducibile. Mai `Math.random()`. Dai a ogni elemento una sequenza propria ricavata dal suo nome, come `chance()` in `nuraxi.js` (`"keep"`, `"tower 1"`, `"hut 3"`). Non mettere coordinate nel nome: così modificare o spostare un elemento non cambia i dettagli casuali, né i suoi né quelli degli altri.
+- **Cicli con passo decimale**. Conta i passi con un intero e ricava la posizione, come `const z = -3.3 + 2.4 * k`. Un ciclo come `z += 2.4` accumula errori di arrotondamento e può fare un giro in più o in meno. Per lo stesso motivo non confrontare coordinate calcolate con `===`: confronta l'indice.
 
 ### Formato TXT
 
@@ -75,7 +78,7 @@ V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
 
 Il campo `Culling` vale `0` per una faccia visibile dalla vista iniziale, `1` per una nascosta e `2` per una visibile da entrambi i lati. La sezione 5 spiega come vengono assegnati i flag.
 
-L'intestazione è `3,1024,768,<Zoom>,2`. Scegli lo zoom in base all'inquadratura. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
+L'intestazione è `3,1024,768,<Zoom>,2`. Lo zoom è fisso per ogni mondo: sceglilo in base all'inquadratura e passalo a `save(file, zoom)`. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
 
 ## 4. Modellazione
 
@@ -136,7 +139,7 @@ Il generatore proietta le superfici di supporto nella fascia da 1 mm a 50 cm lun
 
 `CLS` pulisce lo schermo di nero. Modella cielo, sole, stelle e orizzonte con triangoli, come in `bands` di `aureval.js`. Il cielo deve avvolgere tutto il mondo e restare entro la distanza visibile di 640 da ogni punto esplorabile.
 
-Raggruppa in una o più chiamate a `boundary(() => ...)` tutte le superfici che delimitano lo spazio esplorabile. La funzione opera solo nel generatore. Il TXT non contiene metadati aggiuntivi. Gli spigoli devono chiudersi e la posizione iniziale deve essere interna. La quota del terreno è libera.
+Raggruppa in una o più chiamate a `boundary(() => ...)` tutte le superfici che delimitano lo spazio esplorabile. La funzione opera solo nel generatore. Il TXT non contiene metadati aggiuntivi. Gli spigoli devono chiudersi e la posizione iniziale deve essere interna. Il terreno naturale sta a y = 0 (sezione 2).
 
 - Unisci pareti del cielo, terreno e acqua. Dove la strada è più alta del canale servono le sponde, come in Neravia. Evita fondi artificiali sotto un terreno bucato.
 - Un piano può oltrepassare le pareti come la Senna in Auréval. Il controllo ritaglia una copia delle pareti e verifica che il piano copra tutta la sezione piana. Se il raccordo è più complesso, fai coincidere i bordi nel generatore.

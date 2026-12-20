@@ -1,14 +1,10 @@
 // Run with node tools/worlds/brumalia.js [output.TXT]. A Christmas market
 // at dusk: a lane of wooden huts leads from the gate to a square with an ice
 // rink and the great tree, among snowy hills, firs and far mountains.
-// Coordinates in metres, Y up, the snow of the market at y = 0, written 6 m
-// lower to align the market with the initial camera.
+// Coordinates in metres, Y up, the snow of the market at y = 0.
 import { createWorld, tau } from "../model.js";
 
-const model = createWorld("brumalia"),
-  { boundary, background, local, save } = model;
-const poly = (color, ...points) =>
-  model.poly(color, ...points.map(([x, y, z]) => [x, y - 6, z]));
+const { boundary, background, local, poly, save } = createWorld("brumalia");
 
 // ── Vectors and chance ──────────────────────────────────────────────
 const add = (a, b) => a.map((v, i) => v + b[i]);

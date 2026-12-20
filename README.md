@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 
-[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.370 vertici e 195.224 triangoli. Il BSP conta 305.587 frammenti.
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.370 vertici e 195.224 triangoli. Il BSP conta 305.561 frammenti.
 
 La visita inizia di fronte alla sala d’udienza, con i due lamassu che incorniciano il portico. A sinistra, sopra la doppia scalinata, si trova la Porta con i guardiani scolpiti. Un passaggio laterale in piano collega i due edifici. Un terzo lamassu affianca il cammino verso i giardini.
 
@@ -41,7 +41,7 @@ La pianta è una composizione scenografica ispirata a [Persepoli achemenide](htt
 
 ### Brumalia
 
-[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.901 vertici e 64.096 triangoli. Il BSP conta 235.848 frammenti.
+[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.901 vertici e 64.096 triangoli. Il BSP conta 235.850 frammenti.
 
 Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e montagne lontane. Oltre la porta con la ghirlanda, un viale di casette di legno con le botteghe illuminate e le luci sotto la gronda porta alla piazza, con la pista di pattinaggio e il grande albero addobbato, da cui partono i fili di luci verso i lampioni. Gli gnomi accolgono i visitatori alla porta, passeggiano tra le casette, pattinano sul ghiaccio e fanno la guardia ai regali sotto l’albero. Per rigenerare il mondo esegui `node tools/worlds/brumalia.js`.
 
@@ -73,17 +73,17 @@ Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici 
 
 ### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 35.078 vertici e 56.128 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 35.062 vertici e 56.083 triangoli.
 
 Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri. Le torri, slanciate e a profilo curvo come le tholos che racchiudono, e i muri sono a secco, con massi irregolari grandi alla base e più piccoli salendo. Oltre il cancello si apre il cortile del bastione; da lì una porta architravata, con il finestrino di scarico, entra nel mastio, dove la camera è chiusa da una tholos.
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.508 vertici e 11.442 triangoli, di cui 710 a due facce.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.508 vertici e 11.442 triangoli, di cui 588 a due facce.
 
 ### Neravia
 
-[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.828 vertici e 24.523 triangoli**. La suddivisione BSP genera 43.356 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.828 vertici e 24.523 triangoli**. La suddivisione BSP genera 43.171 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 

@@ -217,7 +217,6 @@ test("An empty model after rounding is rejected before writing", (t) => {
 
 test("Local coordinates reach the shading hook before TXT rounding and Y inversion", (t) => {
   const model = createModel({
-    decimals: 3,
     shadePolygon(color, points) {
       assert.deepEqual(points[0], [3, 1.23456, 20]);
       return color + 1;
@@ -229,7 +228,7 @@ test("Local coordinates reach the shading hook before TXT rounding and Y inversi
   );
   save();
   const lines = readFileSync(file, "utf8").trim().split("\n");
-  assert.deepEqual(lines.slice(2, 5), ["3,-1.235,20", "3,-1,21", "3,-2,20"]);
+  assert.deepEqual(lines.slice(2, 5), ["3,-1.2346,20", "3,-1,21", "3,-2,20"]);
   assert.equal(lines[5], "0,1,2,18,52,86,2");
 });
 

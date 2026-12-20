@@ -16,9 +16,8 @@ export function createWorld(id, options = {}) {
   return createModel({ ...options, eye: [spawn.x, -spawn.y, spawn.z] });
 }
 
-// decimals: precision of the written coordinates.
 // shadePolygon: optional color adjustment using world coordinates before triangulation.
-export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
+export function createModel({ eye, shadePolygon } = {}) {
   const vertices = [],
     faces = [],
     ids = new Map(),
@@ -82,7 +81,7 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     if (q.length !== 3 || !q.every(Number.isFinite))
       throw Error("ERRORE Vertice non valido: " + q);
     q[1] *= -1;
-    const key = q.map((n) => +n.toFixed(decimals) || 0).join(",");
+    const key = q.map((n) => +n.toFixed(4) || 0).join(",");
     if (!ids.has(key)) {
       ids.set(key, vertices.length);
       vertices.push(key);
@@ -127,9 +126,7 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
       }
     }
     const id = (p) =>
-      ids.get(
-        [p[0], -p[1], p[2]].map((n) => +n.toFixed(decimals) || 0).join(","),
-      );
+      ids.get([p[0], -p[1], p[2]].map((n) => +n.toFixed(4) || 0).join(","));
     return located.get(
       points
         .map(id)

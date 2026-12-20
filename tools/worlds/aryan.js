@@ -18,7 +18,7 @@ const cedar = 0x685054;
 const ivory = 0xe0caae;
 
 let carvedNormal;
-const moon = [-76, 74, 166];
+const moon = [-76, 79.5, 166];
 const hallX = 35.6,
   hallZ = 27.5;
 const fires = [-1, 1].flatMap((side) =>
@@ -60,7 +60,7 @@ function shadeStone(color, points, customNormal) {
     customNormal ?? normal(points[0], points[1], points.at(-1));
   const u = x - hallX,
     v = z - hallZ;
-  const inside = Math.abs(u) < 14 && v > -14.03 && v < 14.03 && y < 14.78;
+  const inside = Math.abs(u) < 14 && v > -14.03 && v < 14.03 && y < 20.28;
   const dx = moon[0] - x,
     dy = moon[1] - y,
     dz = moon[2] - z;
@@ -68,7 +68,7 @@ function shadeStone(color, points, customNormal) {
 
   // Blend indoor and outdoor light across both halves of the jamb.
   const shelter =
-    y < 14.43 && Math.abs(x) < 12.37
+    y < 19.93 && Math.abs(x) < 12.37
       ? Math.max(
           0,
           Math.min(1, (z - gateFront + 0.25) / 3, (gateRear - z + 0.25) / 3),
@@ -85,11 +85,11 @@ function shadeStone(color, points, customNormal) {
   if (inside) {
     for (const [fx, fz] of fires) {
       const a = fx - u,
-        b = 1.79 - y,
+        b = 7.29 - y,
         c = fz - v;
       const distance = Math.hypot(a, b, c);
       if (distance > 8) continue;
-      if (distance < 0.66 && y > 1.31) return color;
+      if (distance < 0.66 && y > 6.81) return color;
       const incidence = Math.max(
         0,
         (a * nx + b * ny + c * nz) / (distance || 1),
@@ -413,7 +413,7 @@ function guardianJamb(edge, front, side, inward, human) {
   const stoneBase = 0xbeb0a2;
   block(
     edge + (side * width) / 2,
-    0,
+    deck.height,
     front + (inward * depth) / 2,
     width,
     height,
@@ -555,7 +555,11 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
     return Math.max(body, wing * (0.98 + 0.049 * feathers));
   }
 
-  const world = ([x, y, z]) => [edge + side * x, y, front + inward * z];
+  const world = ([x, y, z]) => [
+    edge + side * x,
+    deck.height + y,
+    front + inward * z,
+  ];
 
   // Locate the contour on each crossed edge from the raised end. Both
   // incident triangles then compute the same point, regardless of winding.
@@ -1098,13 +1102,13 @@ function gardenFountain(x, z) {
     x,
     z,
     [
-      [0.018, 2.15],
-      [0.17, 2.15],
-      [0.23, 1.94],
-      [0.67, 1.94],
-      [0.75, 1.82],
-      [0.75, 1.59],
-      [0.29, 1.59],
+      [5.518, 2.15],
+      [5.67, 2.15],
+      [5.73, 1.94],
+      [6.17, 1.94],
+      [6.25, 1.82],
+      [6.25, 1.59],
+      [5.79, 1.59],
     ],
     12,
     [shade, stone, warm],
@@ -1113,22 +1117,22 @@ function gardenFountain(x, z) {
     x,
     z,
     [
-      [0.298, 0.32],
-      [0.82, 0.32],
-      [0.97, 0.39],
-      [1.06, 0.73],
-      [1.38, 0.75],
-      [1.44, 0.67],
-      [1.44, 0.56],
-      [1.18, 0.56],
+      [5.798, 0.32],
+      [6.32, 0.32],
+      [6.47, 0.39],
+      [6.56, 0.73],
+      [6.88, 0.75],
+      [6.94, 0.67],
+      [6.94, 0.56],
+      [6.68, 0.56],
     ],
     10,
     [shade, warm, stone],
   );
   background(() => {
     for (const [inner, outer, y, sides] of [
-      [0.326, 1.58, 0.58, 12],
-      [0.0, 0.55, 1.38, 10],
+      [0.326, 1.58, 6.08, 12],
+      [0.0, 0.55, 6.88, 10],
     ]) {
       const point = (i, r) => {
         const a = (i * tau) / sides + Math.PI / 4;
@@ -1153,9 +1157,9 @@ function gardenFountain(x, z) {
       x + dx,
       z + dz,
       [
-        [1.39, 0.065],
-        [1.39 + h * 0.67, 0.053],
-        [1.39 + h, 0.018],
+        [6.89, 0.065],
+        [6.89 + h * 0.67, 0.053],
+        [6.89 + h, 0.018],
       ],
       5,
       [0x98bdc6, 0xb2cdd4, 0xd5e2db],
@@ -1167,8 +1171,8 @@ function gardenTree(x, z, height) {
     x,
     z,
     [
-      [0.008, 0.19],
-      [1.12, 0.14],
+      [5.508, 0.19],
+      [6.62, 0.14],
     ],
     7,
     [0x755e52, 0x8b7263],
@@ -1177,11 +1181,11 @@ function gardenTree(x, z, height) {
     x,
     z,
     [
-      [1.127, 0.22],
-      [1.5, 0.69],
-      [2.15, 0.83],
-      [height * 0.83, 0.41],
-      [height, 0.11],
+      [6.627, 0.22],
+      [7, 0.69],
+      [7.65, 0.83],
+      [deck.height + height * 0.83, 0.41],
+      [deck.height + height, 0.11],
     ],
     8,
     [0x526963, 0x6b826d, 0x687764, 0x738877],
@@ -1915,10 +1919,11 @@ const plinthOffset = -0.06;
 
 function lamassu(surface, x, z, angle) {
   local(x, z, angle, () => {
-    block(0, 0.015, plinthOffset, 6.3, 0.26, plinthDepth, basalt, shade, shade);
-    block(0, 0.279, plinthOffset, 5.94, 0.47, 10.61, stone, shade, warm);
-    block(0, 0.753, plinthOffset, 6.1, 0.103, 10.77, stone, shade, ivory);
-    for (const [color, ...face] of surface) poly(color, ...face);
+    block(0, 5.515, plinthOffset, 6.3, 0.26, plinthDepth, basalt, shade, shade);
+    block(0, 5.779, plinthOffset, 5.94, 0.47, 10.61, stone, shade, warm);
+    block(0, 6.253, plinthOffset, 6.1, 0.103, 10.77, stone, shade, ivory);
+    for (const [color, ...face] of surface)
+      poly(color, ...face.map(([u, y, v]) => [u, deck.height + y, v]));
   });
 }
 
@@ -1927,18 +1932,17 @@ const gateFront = 11.1;
 const gateRear = 33.9;
 const gateHalfOpening = 4.325;
 const gardenWidth = 14.1;
-const deck = { west: -35, east: 52, front: -14, back: 54, base: -5.5 };
+const deck = { west: -35, east: 52, front: -14, back: 54, height: 5.5 };
 const courtStone = 0xb8a99b;
-const field = -5.5;
 
 // Two opposed lower flights turn back at their landings and meet at the Gate axis.
 function monumentalStairs(front) {
-  const mid = -2.77;
-  const lower = Array.from(
-    { length: 63 },
-    (_, i) => field + ((mid - field) * (i + 1)) / 63,
+  const mid = 2.73;
+  const lower = Array.from({ length: 63 }, (_, i) => (mid * (i + 1)) / 63);
+  const upper = Array.from(
+    { length: 48 },
+    (_, i) => mid + ((deck.height - mid) * (i + 1)) / 48,
   );
-  const upper = Array.from({ length: 48 }, (_, i) => mid * (1 - (i + 1) / 48));
   const tread = (i) => (i % 6 === 0 ? ivory : stone);
   const turnX = 24.115;
   const center = turnX - 48 * 0.3;
@@ -1948,7 +1952,7 @@ function monumentalStairs(front) {
       front - 10,
       5.5,
       0.305,
-      field,
+      0,
       side > 0 ? lower : lower.toReversed(),
       tread,
     );
@@ -1957,16 +1961,16 @@ function monumentalStairs(front) {
       front - 2.875,
       5.75,
       0.3,
-      field,
+      0,
       side > 0 ? upper.toReversed() : upper,
       tread,
     );
     block(
       side * (turnX + 3.13),
-      field,
+      0,
       front - 6.375,
       6.29,
-      mid - field,
+      mid,
       12.75,
       stone,
       shade,
@@ -1987,34 +1991,34 @@ function monumentalStairs(front) {
   // Match both upper flights so their shared end faces cancel exactly.
   block(
     0,
-    field,
+    0,
     front - 2.875,
     2 * center,
-    -field,
+    deck.height,
     5.75,
     stone,
     shade,
     courtStone,
   );
-  block(0, field, front - 15.6, 61, 0.042, 5.72, stone, shade, courtStone);
+  block(0, 0, front - 15.6, 61, 0.042, 5.72, stone, shade, courtStone);
   tiledFloor(
     -30.45,
     30.45,
     front - 18.41,
     front - 12.78,
-    field + 0.049,
+    0.049,
     3.03,
     [0xb0a194, 0xb9aa9d, 0xaea095, 0xb5a79a],
   );
 }
 
 function terrace() {
-  const { west, east, front, back, base } = deck;
+  const { west, east, front, back, height } = deck;
   const width = east - west;
   const depth = back - front;
   const x = (west + east) / 2;
   const z = (front + back) / 2;
-  block(x, base, z, width, -base, depth, 0xa49487, 0x9d8d84, courtStone);
+  block(x, 0, z, width, height, depth, 0xa49487, 0x9d8d84, courtStone);
   for (const [cx, cz, angle, span] of [
     [x, front - 0.019, 0, width],
     [east + 0.019, z, Math.PI / 2, depth],
@@ -2024,10 +2028,10 @@ function terrace() {
     local(cx, cz, angle, () =>
       masonry(
         0,
-        base,
+        0,
         0,
         span,
-        -base,
+        height,
         0.94,
         [0xafa18d, 0xb7aa97, 0xa9998b, 0xb1a095],
       ),
@@ -2045,7 +2049,7 @@ function terrace() {
     const inner = side * 9.94;
     block(
       (outer + inner) / 2,
-      0.005,
+      5.505,
       front + inset + rail / 2,
       Math.abs(outer - inner),
       0.83,
@@ -2057,7 +2061,7 @@ function terrace() {
   }
   block(
     x,
-    0.005,
+    5.505,
     back - inset - rail / 2,
     width - 2 * end,
     0.83,
@@ -2067,14 +2071,14 @@ function terrace() {
     warm,
   );
   for (const edge of [west + inset + rail / 2, east - inset - rail / 2]) {
-    block(edge, 0.005, z, rail, 0.83, depth - 2 * end, stone, shade, warm);
+    block(edge, 5.505, z, rail, 0.83, depth - 2 * end, stone, shade, warm);
     for (const corner of [front + inset + rail / 2, back - inset - rail / 2])
-      block(edge, 0.005, corner, rail, 0.83, rail, stone, shade, warm);
+      block(edge, 5.505, corner, rail, 0.83, rail, stone, shade, warm);
     for (let pos = front + 2.2; pos < back - 1.9; pos += 5.4)
       for (let j = 0; j < 3; j++)
         block(
           edge,
-          0.839 + j * 0.141,
+          6.339 + j * 0.141,
           pos,
           0.54 - j * 0.105,
           0.139,
@@ -2091,15 +2095,15 @@ function terrace() {
     east - 0.72,
     front + 0.77,
     back - 0.72,
-    0.013,
+    5.513,
     3.35,
     [0xb7a89b, 0xbcae9f, 0xb2a398, 0xc0b0a2],
   );
   background(() => {
     // The two buildings share a straight, contrasting crosswalk.
-    paving(16, 22.5, 10.9, 4.75, 0.027, 0x937d7c);
+    paving(16, 22.5, 10.9, 4.75, 5.527, 0x937d7c);
     for (const side of [-1, 1])
-      paving(16, 22.5 + side * 2.17, 10.9, 0.17, 0.031, warm);
+      paving(16, 22.5 + side * 2.17, 10.9, 0.17, 5.531, warm);
   });
 }
 
@@ -2119,69 +2123,69 @@ function gate() {
         () => {
           masonry(
             0,
-            0.11,
+            5.61,
             0,
             5.43,
             12.66,
             1.26,
             [0xc0b1a2, 0xb7a998, 0xc7b6a5],
           );
-          lotusPanel(0, 8.8, -0.045, 0.93);
+          lotusPanel(0, 14.3, -0.045, 0.93);
         },
       );
     }
-    block(0, 10.88, z + direction * 1.47, 8.65, 3.42, 2.94, stone, shade);
+    block(0, 16.38, z + direction * 1.47, 8.65, 3.42, 2.94, stone, shade);
     local(0, z - direction * 0.176, direction > 0 ? 0 : Math.PI, () => {
-      frieze(0, 13.14, 0, 24.56);
-      ceremonialPanel(0, 12.04, -0.022, 0.65, direction < 0);
+      frieze(0, 18.64, 0, 24.56);
+      ceremonialPanel(0, 17.54, -0.022, 0.65, direction < 0);
     });
   }
   const near = gateFront + 4.81;
   const far = gateRear - 4.81;
-  block(-11.69, 0.004, middle, 1.34, 14.41, far - near, plaster, stone);
+  block(-11.69, 5.504, middle, 1.34, 14.41, far - near, plaster, stone);
   for (const [a, b] of [
     [near, middle - 2.82],
     [middle + 2.82, far],
   ])
-    block(11.69, 0.004, (a + b) / 2, 1.34, 14.41, b - a, plaster, stone);
-  block(11.69, 9.81, middle, 1.34, 4.61, 5.638, stone, shade);
+    block(11.69, 5.504, (a + b) / 2, 1.34, 14.41, b - a, plaster, stone);
+  block(11.69, 15.31, middle, 1.34, 4.61, 5.638, stone, shade);
   for (const side of sides)
     for (const z of [18.32, 26.68])
-      column(side * 5.86, z, 0.015, 13.55, false, true);
-  block(0, 14.43, middle, 25.34, 0.61, 23.39, cedar, cedar, shade);
-  block(0, 15.044, middle, 25.91, 0.49, 24.04, stone, shade, warm);
+      column(side * 5.86, z, 5.515, 13.55, false, true);
+  block(0, 19.93, middle, 25.34, 0.61, 23.39, cedar, cedar, shade);
+  block(0, 20.544, middle, 25.91, 0.49, 24.04, stone, shade, warm);
   for (const z of [16.83, 19.67, 22.5, 25.33, 28.17])
-    block(0, 14.16, z, 21.84, 0.26, 0.28, cedar, cedar);
+    block(0, 19.66, z, 21.84, 0.26, 0.28, cedar, cedar);
 
   local(-11.0, middle, Math.PI / 2, () => {
-    masonry(0, 0.08, 0, 12.95, 12.9, 1.37, [plaster, 0xb6a9a0, 0xbdb0a1]);
-    ceremonialPanel(0, 7.1, -0.053, 1.36, true);
+    masonry(0, 5.58, 0, 12.95, 12.9, 1.37, [plaster, 0xb6a9a0, 0xbdb0a1]);
+    ceremonialPanel(0, 12.6, -0.053, 1.36, true);
     for (const x of [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5])
-      relief(x, 1.31, -0.057, warm);
+      relief(x, 6.81, -0.057, warm);
   });
   local(-12.38, middle, -Math.PI / 2, () => {
-    masonry(0, 0.08, 0, 12.94, 13.95, 1.43, [stone, 0xbcac9d, 0xb6a396]);
-    frieze(0, 12.91, -0.18, 12.77);
-    for (const x of [-4, 0, 4]) lotusPanel(x, 8.25, -0.047, 0.92);
+    masonry(0, 5.58, 0, 12.94, 13.95, 1.43, [stone, 0xbcac9d, 0xb6a396]);
+    frieze(0, 18.41, -0.18, 12.77);
+    for (const x of [-4, 0, 4]) lotusPanel(x, 13.75, -0.047, 0.92);
   });
   for (const x of [-8, 8]) {
-    background(() => paving(x, middle, 0.105, 10.2, 0.025, warm));
+    background(() => paving(x, middle, 0.105, 10.2, 5.525, warm));
   }
   background(() => {
     // Carry the Gate inlay across the threshold in one uninterrupted strip.
     const start = deck.front + 0.85;
     const end = gateRear - 0.65;
     const mid = (start + end) / 2;
-    paving(0, mid, 7.04, end - start, 0.022, 0x8e8281);
+    paving(0, mid, 7.04, end - start, 5.522, 0x8e8281);
     for (const side of sides)
-      paving(side * 3.26, mid, 0.17, end - start, 0.025, ochre);
+      paving(side * 3.26, mid, 0.17, end - start, 5.525, ochre);
     for (let z = -11.3; z < 32; z += 2.8)
       poly(
         teal,
-        [-1.15, 0.028, z],
-        [0, 0.028, z - 0.78],
-        [1.15, 0.028, z],
-        [0, 0.028, z + 0.78],
+        [-1.15, 5.528, z],
+        [0, 5.528, z - 0.78],
+        [1.15, 5.528, z],
+        [0, 5.528, z + 0.78],
       );
   });
 }
@@ -2189,7 +2193,7 @@ function gate() {
 // The portico opens directly onto the Gate's crosswalk.
 function audienceHall() {
   local(hallX, hallZ, 0, () => {
-    const roof = 14.76;
+    const roof = 20.26;
     const wallX = 14.52;
     const wallZ = 14.6;
     const sideWidth = 1.08;
@@ -2209,7 +2213,7 @@ function audienceHall() {
 
     // Matching courses across both lintels and all corners give each joint
     // identical end faces, removed in pairs when the model is assembled.
-    const levels = [0.004, 9.77, 10.44, ceiling];
+    const levels = [5.504, 15.27, 15.94, ceiling];
     for (let i = 1; i < levels.length; i++) {
       const y = levels[i - 1];
       const h = levels[i] - y;
@@ -2250,8 +2254,8 @@ function audienceHall() {
           );
       }
       block(0, y, wallZ, entry * 2, h, endWidth, plaster, shade);
-      if (y >= 10.44) block(0, y, -wallZ, entry * 2, h, endWidth, stone, shade);
-      if (y >= 9.77) block(-wallX, y, -5, sideWidth, h, 4.9, shade, plaster);
+      if (y >= 15.94) block(0, y, -wallZ, entry * 2, h, endWidth, stone, shade);
+      if (y >= 15.27) block(-wallX, y, -5, sideWidth, h, 4.9, shade, plaster);
     }
 
     for (const z of [-wallZ, wallZ]) {
@@ -2259,20 +2263,20 @@ function audienceHall() {
         for (const side of [-1, 1]) {
           masonry(
             side * 9.28,
-            0.11,
+            5.61,
             -0.595,
             10.27,
-            roof - 0.32,
+            roof - 5.82,
             1.25,
             [0xb9ab9d, 0xbcb0a7, 0xb2a49d],
           );
         }
         if (z < 0) {
-          ceremonialPanel(0, 12.03, -0.62, 0.76);
+          ceremonialPanel(0, 17.53, -0.62, 0.76);
         } else {
-          ceremonialPanel(0, 7.18, -0.624, 1.05, true);
+          ceremonialPanel(0, 12.68, -0.624, 1.05, true);
           for (const side of [-1, 1])
-            lotusPanel(side * 8.44, 7.18, -0.631, 1.27);
+            lotusPanel(side * 8.44, 12.68, -0.631, 1.27);
         }
       });
     }
@@ -2281,24 +2285,24 @@ function audienceHall() {
       local(side * wallX, 0, (-side * Math.PI) / 2, () => {
         for (const [left, right] of sideSpans(side)) {
           const u = (left + right) / 2;
-          masonry(u, 0.09, -0.564, right - left - 0.09, 13.63, 1.43, [
+          masonry(u, 5.59, -0.564, right - left - 0.09, 13.63, 1.43, [
             plaster,
             0xb3a5a0,
             0xbcafa3,
           ]);
           if (right - left > 4) {
-            lotusPanel(u, 7.8, -0.586, 1.04);
+            lotusPanel(u, 13.3, -0.586, 1.04);
             for (let x = left + 1.14; x < right - 1.05; x += 2.1)
-              relief(x, 1.26, -0.583, Math.round(x) % 2 ? warm : stone);
+              relief(x, 6.76, -0.583, Math.round(x) % 2 ? warm : stone);
           }
         }
         if (side < 0) {
-          ceremonialPanel(-5, 10.68, -0.583, 0.56);
+          ceremonialPanel(-5, 16.18, -0.583, 0.56);
           local(-5, 0.583, Math.PI, () =>
-            ceremonialPanel(0, 10.68, 0, 0.56, true),
+            ceremonialPanel(0, 16.18, 0, 0.56, true),
           );
         }
-        frieze(0, 12.65, -0.728, 26.9);
+        frieze(0, 18.15, -0.728, 26.9);
       });
 
     local(-15.084, 0, -Math.PI / 2, () => {
@@ -2309,7 +2313,7 @@ function audienceHall() {
         const x = (left + right) / 2;
         masonry(
           x,
-          0.09,
+          5.59,
           0,
           right - left - 0.09,
           13.61,
@@ -2317,15 +2321,15 @@ function audienceHall() {
           [0xb7a899, 0xbeb0a1, 0xb4a598, 0xc0b2a4],
         );
         for (let i = left + 1.18; i < right - 0.93; i += 2.47)
-          relief(i, 1.04, -0.043, warm);
-        lotusPanel(x, 7.35, -0.041, 1.12);
+          relief(i, 6.54, -0.043, warm);
+        lotusPanel(x, 12.85, -0.041, 1.12);
       }
-      frieze(0, 12.68, -0.177, 27.9);
+      frieze(0, 18.18, -0.177, 27.9);
     });
 
     for (const x of columnX) {
-      column(x, -18.15, 0.017, roof - 0.77, false, true);
-      for (const z of columnZ) column(x, z, 0.017, roof - 0.77);
+      column(x, -18.15, 5.517, roof - 6.27, false, true);
+      for (const z of columnZ) column(x, z, 5.517, roof - 6.27);
     }
 
     block(0, ceiling, -2.12, 31.77, 0.51, 35.45, cedar, cedar);
@@ -2339,7 +2343,7 @@ function audienceHall() {
       -2.38,
       -19.15,
       13.98,
-      0.018,
+      5.518,
       2.24,
       [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
     );
@@ -2348,21 +2352,21 @@ function audienceHall() {
       13.94,
       -19.15,
       13.98,
-      0.018,
+      5.518,
       2.24,
       [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
     );
     background(() => {
-      paving(0, -2.57, 4.6, 33.13, 0.023, 0x836071);
+      paving(0, -2.57, 4.6, 33.13, 5.523, 0x836071);
       for (const side of [-1, 1])
-        paving(side * 2.11, -2.57, 0.105, 33.1, 0.027, warm);
+        paving(side * 2.11, -2.57, 0.105, 33.1, 5.527, warm);
       for (let z = -17.6; z < 13; z += 3.7)
         poly(
           ochre,
-          [-0.97, 0.028, z],
-          [0, 0.028, z - 0.59],
-          [0.97, 0.028, z],
-          [0, 0.028, z + 0.59],
+          [-0.97, 5.528, z],
+          [0, 5.528, z - 0.59],
+          [0.97, 5.528, z],
+          [0, 5.528, z + 0.59],
         );
       const y = roof - 0.02;
       for (const x of [-9.8, 0, 9.8])
@@ -2384,29 +2388,29 @@ function audienceHall() {
         }
     });
 
-    for (const [x, z] of fires) brazier(x, 0.019, z, z < 0 ? 2 : 2.32);
+    for (const [x, z] of fires) brazier(x, 5.519, z, z < 0 ? 2 : 2.32);
   });
 }
 
 function garden(x, z) {
   background(() => {
-    paving(x, z, gardenWidth, 11.5, 0.017, 0x938079);
-    paving(x, z, 13.72, 11.12, 0.021, 0xbcae9b);
+    paving(x, z, gardenWidth, 11.5, 5.517, 0x938079);
+    paving(x, z, 13.72, 11.12, 5.521, 0xbcae9b);
   });
   gardenFountain(x, z);
   for (const side of [-1, 1]) {
     gardenTree(x + side * 5.31, z + 3.33, 4.95 + side * 0.37);
     gardenTree(x + side * 5.31, z - 3.44, 4.63 - side * 0.2);
-    block(x, 0.025, z + side * 4.93, 7.19, 0.16, 1.15, basalt, shade, 0x827966);
+    block(x, 5.525, z + side * 4.93, 7.19, 0.16, 1.15, basalt, shade, 0x827966);
     for (let i = 0; i < 14; i++) {
       const fx = x - 3.19 + i * 0.49;
       const fz = z + side * 4.93 + (i % 2 ? 0.18 : -0.12);
-      const h = 0.47 + (i % 3) * 0.084;
+      const h = 5.97 + (i % 3) * 0.084;
       turning(
         fx,
         fz,
         [
-          [0.19, 0.041],
+          [5.69, 0.041],
           [h, 0.031],
         ],
         5,
@@ -2429,8 +2433,8 @@ function garden(x, z) {
   for (const side of [-1, 1])
     local(x + side * 3.47, z, Math.PI / 2, () => {
       for (const end of [-1.03, 1.03])
-        block(end, 0.026, 0, 0.51, 0.43, 0.68, shade, basalt);
-      block(0, 0.459, 0, 2.91, 0.19, 0.95, stone, shade, warm);
+        block(end, 5.526, 0, 0.51, 0.43, 0.68, shade, basalt);
+      block(0, 5.959, 0, 2.91, 0.19, 0.95, stone, shade, warm);
     });
 }
 
@@ -2448,7 +2452,7 @@ function plain() {
               z,
               14.5 + ((col + 3) % 3),
               11.8,
-              field + 0.015,
+              0.015,
               [0x8e8872, 0x958775, 0x878674, 0x9a8c7e][(row * 3 + col + 4) % 4],
             );
           }
@@ -2467,21 +2471,11 @@ function plain() {
       const h = 2.18 + ((row * 3 + col) % 4) * 0.42;
       const color = [0xb2a095, 0xa9968c, 0xb6a899, 0xaa9c92][(row + col) % 4];
       local(x, z, Math.PI, () => {
+        block(0, 0.004, 0, w + 0.22, 0.19, d + 0.21, shade, shade, stone);
+        block(0, 0.198, 0, w, h, d, color, 0x9b8a82, stone);
         block(
           0,
-          field + 0.004,
-          0,
-          w + 0.22,
-          0.19,
-          d + 0.21,
-          shade,
-          shade,
-          stone,
-        );
-        block(0, field + 0.198, 0, w, h, d, color, 0x9b8a82, stone);
-        block(
-          0,
-          field + h + 0.202,
+          h + 0.202,
           0,
           w + 0.19,
           0.21,
@@ -2493,7 +2487,7 @@ function plain() {
         for (const side of [-1, 1])
           block(
             side * (w / 2 - 0.15),
-            field + h + 0.416,
+            h + 0.416,
             0,
             0.24,
             0.28,
@@ -2504,7 +2498,7 @@ function plain() {
         if ((row + col) % 3 === 0)
           block(
             w * 0.16,
-            field + h + 0.416,
+            h + 0.416,
             d * 0.18,
             0.58,
             0.71,
@@ -2514,7 +2508,7 @@ function plain() {
           );
         background(() => {
           const front = -d / 2 - 0.022;
-          const y = field + 0.222;
+          const y = 0.222;
           const door = col % 2 ? -w * 0.12 : w * 0.15;
           poly(
             cedar,
@@ -2531,7 +2525,7 @@ function plain() {
             [window + 0.26, y + 1.55, front],
             [window - 0.26, y + 1.55, front],
           );
-          paving(0, -d / 2 - 0.72, w + 1.06, 1.4, field + 0.02, 0xa79788);
+          paving(0, -d / 2 - 0.72, w + 1.06, 1.4, 0.02, 0xa79788);
         });
       });
     }
@@ -2542,11 +2536,11 @@ function plain() {
     -13.5,
     -57.2,
     [
-      [field + 0.008, 0.96],
-      [field + 0.83, 0.96],
-      [field + 0.9, 0.79],
-      [field + 0.9, 0.65],
-      [field + 0.34, 0.65],
+      [0.008, 0.96],
+      [0.83, 0.96],
+      [0.9, 0.79],
+      [0.9, 0.65],
+      [0.34, 0.65],
     ],
     10,
     [shade, stone, warm],
@@ -2556,13 +2550,13 @@ function plain() {
       -13.5 + side * 1.18,
       -57.2,
       [
-        [field + 0.008, 0.12],
-        [field + 2.05, 0.1],
+        [0.008, 0.12],
+        [2.05, 0.1],
       ],
       6,
       [cedar, bronze],
     );
-  block(-13.5, field + 2.09, -57.2, 2.94, 0.19, 1.18, cedar, shade, warm);
+  block(-13.5, 2.09, -57.2, 2.94, 0.19, 1.18, cedar, shade, warm);
 }
 
 const guardianAxes = [27, 44.2];
@@ -2579,15 +2573,15 @@ const lamassuSurface = sculptLamassu();
 for (const [x, z] of plinths) lamassu(lamassuSurface, x, z, 0);
 for (const x of guardianAxes) {
   const z = -5.65;
-  block(x, 0.018, z, 3.72, 0.47, 1.43, stone, basalt, 0x807c64);
+  block(x, 5.518, z, 3.72, 0.47, 1.43, stone, basalt, 0x807c64);
   for (let i = 0; i < 7; i++) {
     const fx = x - 1.42 + i * 0.474;
-    const h = 0.79 + (i % 3) * 0.077;
+    const h = 6.29 + (i % 3) * 0.077;
     turning(
       fx,
       z,
       [
-        [0.491, 0.046],
+        [5.991, 0.046],
         [h, 0.031],
       ],
       5,
@@ -2614,14 +2608,14 @@ lighting = false;
 
 // The open plain is framed by two rings of distant mountain silhouettes.
 const skyColors = [
-  [field, 0x9f7d8a],
-  [1, 0xf2b58d],
-  [18, 0xd89ea6],
-  [40, 0x9275a0],
-  [65, 0x576694],
-  [101, 0x394a7d],
-  [145, 0x27375e],
-  [192, 0x202c52],
+  [0, 0x9f7d8a],
+  [6.5, 0xf2b58d],
+  [23.5, 0xd89ea6],
+  [45.5, 0x9275a0],
+  [70.5, 0x576694],
+  [106.5, 0x394a7d],
+  [150.5, 0x27375e],
+  [197.5, 0x202c52],
 ];
 
 function mixColor(a, b, t) {
@@ -2657,14 +2651,14 @@ boundary(() => {
       poly(bands[i][1], a[j], b[j], b[k], a[k]);
     }
   }
-  poly(0x202c52, ...skyRing(192).reverse());
-  poly(0x887b79, ...skyRing(field));
+  poly(0x202c52, ...skyRing(197.5).reverse());
+  poly(0x887b79, ...skyRing(0));
 });
 background(() => {
   // Each layer follows the azimuth of the same cylinder, across every heading.
   for (let i = 0; i < 20; i++) {
     const azimuth = (i * tau) / 20 + 0.048 * Math.sin(i * 7.1);
-    const y = 89 + ((i * 23) % 74);
+    const y = 94.5 + ((i * 23) % 74);
     const radius = 164 + (i % 4) * 2.3;
     const width = 0.16 + ((i * 17) % 11) * 0.019;
     const height = 6.4 + (i % 5) * 1.42;
@@ -2692,7 +2686,7 @@ background(() => {
   }
   for (let i = 0; i < 151; i++) {
     const a = i * 2.399963;
-    const y = 64 + ((i * 71) % 119);
+    const y = 69.5 + ((i * 71) % 119);
     const r = i % 9 === 0 ? 0.49 : 0.24 + (i % 4) * 0.042;
     const distance = 195 + (i % 7) * 0.075;
     poly(
@@ -2712,8 +2706,8 @@ background(() => {
   const nearRadius = 149;
   const nearPhase = 0.35;
   for (const [radius, baseHeight, range, shadow, light, phase] of [
-    [184, 26, 29, 0x797596, 0x8b829f, 1.9],
-    [nearRadius, 8, 19, 0x6c647e, 0x83748a, nearPhase],
+    [184, 31.5, 29, 0x797596, 0x8b829f, 1.9],
+    [nearRadius, 13.5, 19, 0x6c647e, 0x83748a, nearPhase],
   ]) {
     const ridge = Array.from({ length: facets }, (_, i) => {
       const angle = (i * tau) / facets;
@@ -2739,10 +2733,10 @@ background(() => {
         19 + Math.cos(angle) * distance,
       ];
       return [
-        point(foot, field - 0.2),
+        point(foot, -0.2),
         point(
           (foot + r) * 0.5,
-          field + (h - field) * (0.37 + 0.11 * Math.cos(angle * 6 + phase)),
+          h * (0.37 + 0.11 * Math.cos(angle * 6 + phase)),
         ),
         point(r, h),
       ];
