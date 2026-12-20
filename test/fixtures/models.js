@@ -65,6 +65,40 @@ function room({ boundary, poly, paving }, floor) {
   });
 }
 
+// A column through the floor of the room, with or without its buried base.
+function column({ poly }, base) {
+  const a = [
+      [-0.5, -4, -0.5],
+      [0.5, -4, -0.5],
+      [0.5, -4, 0.5],
+      [-0.5, -4, 0.5],
+    ],
+    b = a.map(([x, , z]) => [x, -1, z]);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    poly(stone, a[i], a[j], b[j], b[i]);
+  }
+  poly(top, ...b);
+  if (base) poly(shadow, ...a.toReversed());
+}
+
+// The box of singleBox, centred on z, with every face turned inwards.
+function insideOut({ poly }, z) {
+  const a = [
+      [-1, 0, z - 1],
+      [1, 0, z - 1],
+      [1, 0, z + 1],
+      [-1, 0, z + 1],
+    ],
+    b = a.map(([x, , z]) => [x, 2, z]);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    poly(stone, a[i], b[i], b[j], a[j]);
+  }
+  poly(top, ...b.toReversed());
+  poly(shadow, ...a);
+}
+
 export function pavilion(gap, trim = false) {
   const model = createModel();
   const { box, doubleSided, poly } = model;
@@ -119,6 +153,53 @@ const fixtures = {
   missingFloor(model) {
     room(model, "none");
   },
+  overlappingPanels({ panel }) {
+    panel(0, 1, 20, 2, 2, stone);
+    panel(1, 1, 20, 2, 2, shadow);
+  },
+
+  // Drawn later, the large panel covers the small one; drawn first, not.
+  coveredPanel({ panel }) {
+    panel(0, 1.5, 20, 1, 1, shadow);
+    panel(0, 1, 20, 2, 2, stone);
+  },
+
+  // A tenth of a millimetre apart, the BSP splits them into two nodes.
+  offsetPanel({ panel }) {
+    panel(0, 1.5, 20, 1, 1, shadow);
+    panel(0, 1, 20.0001, 2, 2, stone);
+  },
+  decalPanel({ panel }) {
+    panel(0, 1, 20, 2, 2, stone);
+    panel(0, 1.5, 20, 1, 1, shadow);
+  },
+  adjacentPanels({ panel }) {
+    panel(0, 1, 20, 2, 2, stone);
+    panel(2, 1, 20, 2, 2, shadow);
+  },
+
+  // Two halves of a leaf fanned from the same corner share a triangle.
+  sharedFan({ doubleSided, poly }) {
+    const base = [0, 0, 20],
+      tip = [0, 2, 20],
+      spine = [0.1, 1.2, 20.2];
+    doubleSided(() => {
+      poly(stone, base, [-0.5, 1, 20], tip, spine);
+      poly(shadow, base, spine, tip, [0.5, 1, 20]);
+    });
+  },
+  buriedColumn(model) {
+    room(model, "overflow");
+    column(model, true);
+  },
+  openColumn(model) {
+    room(model, "overflow");
+    column(model, false);
+  },
+  underOverhang(model) {
+    room(model, "overflow");
+    model.box(5, -4.5, 0, 1, 1, 1, ...colors);
+  },
   boxAndPanel({ box, doubleSided, panel }) {
     box(0, 0, 20, 4, 4, 4, 0xff0000, 0x00ff00, 0x0000ff);
     doubleSided(() => panel(0, 5, 20, 2, 2, 0xffffff));
@@ -131,6 +212,18 @@ const fixtures = {
   },
   inverted: (model) => sharedEdge(model, false),
   nonManifold: (model) => sharedEdge(model, true),
+  singleBox({ box }) {
+    box(0, 0, 20, 2, 2, 2, ...colors);
+  },
+  insideOutBox(model) {
+    insideOut(model, 20);
+  },
+
+  // A room round the eye, inside the world shell.
+  insideOutRoom(model) {
+    room(model, "tiles");
+    insideOut(model, 0);
+  },
   doubleBox({ box, doubleSided }) {
     doubleSided(() => box(0, 0, 20, 2, 2, 2, ...colors));
   },
@@ -192,9 +285,9 @@ const fixtures = {
   },
 };
 
-export function createFixture(name) {
+export function createFixture(name, options) {
   if (!Object.hasOwn(fixtures, name)) throw Error("Caso sconosciuto: " + name);
-  const model = createModel();
+  const model = createModel(options);
   fixtures[name](model);
   return model;
 }

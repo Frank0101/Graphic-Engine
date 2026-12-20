@@ -33,7 +33,7 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 
-[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.372 vertici e 195.242 triangoli. Il BSP conta 308.083 frammenti.
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.370 vertici e 195.224 triangoli. Il BSP conta 305.587 frammenti.
 
 La visita inizia di fronte alla sala d’udienza, con i due lamassu che incorniciano il portico. A sinistra, sopra la doppia scalinata, si trova la Porta con i guardiani scolpiti. Un passaggio laterale in piano collega i due edifici. Un terzo lamassu affianca il cammino verso i giardini.
 
@@ -41,31 +41,31 @@ La pianta è una composizione scenografica ispirata a [Persepoli achemenide](htt
 
 ### Brumalia
 
-[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 41.594 vertici e 64.495 triangoli. Il BSP conta 238.168 frammenti.
+[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.901 vertici e 64.096 triangoli. Il BSP conta 235.848 frammenti.
 
 Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e montagne lontane. Oltre la porta con la ghirlanda, un viale di casette di legno con le botteghe illuminate e le luci sotto la gronda porta alla piazza, con la pista di pattinaggio e il grande albero addobbato, da cui partono i fili di luci verso i lampioni. Gli gnomi accolgono i visitatori alla porta, passeggiano tra le casette, pattinano sul ghiaccio e fanno la guardia ai regali sotto l’albero. Per rigenerare il mondo esegui `node tools/worlds/brumalia.js`.
 
 ### Albaris
 
-[La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 413.403 vertici e 467.408 triangoli. Il BSP conta 1.029.896 frammenti.
+[La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 405.242 vertici e 467.404 triangoli. Il BSP conta 1.030.172 frammenti.
 
 Una città originale su terrazze. Dalla terrazza d’arrivo un viadotto porta alla cattedrale tra due quartieri a quote diverse; la cattedrale, con la sua foresta di guglie e il tiburio, si ispira al Duomo di Milano. Oltre la porta posteriore un secondo viadotto sale all’altopiano del palazzo, con la rotonda, il cortile porticato e i giardini. Intorno scendono altre terrazze di case e campanili, una cinta di torri, la città alta e la città bassa, con statue sui parapetti e nelle piazze. Per rigenerare il mondo esegui `node tools/worlds/albaris.js`.
 
 ### Ninfea
 
-[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/worlds/NINFEA.TXT) · 25.831 vertici e 33.488 triangoli.
+[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/worlds/NINFEA.TXT) · 24.075 vertici e 31.815 triangoli.
 
 Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati. Per rigenerare il mondo esegui `node tools/worlds/ninfea.js`.
 
 ### Umbra
 
-[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [UMBRA.TXT](docs/worlds/UMBRA.TXT) · 20.177 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/worlds/umbra.js`.
+[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [UMBRA.TXT](docs/worlds/UMBRA.TXT) · 20.158 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/worlds/umbra.js`.
 
 Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui un gigante ad anelli, in un cielo di stelle e nebulose. Il disco si curva sopra l’ombra e una fascia più sottile ricompare sotto, come approssimazione geometrica della lente gravitazionale. Gira la visuale per vedere i pianeti alle tue spalle.
 
 ### Auréval · Ispirata a Notre-Dame de Paris
 
-[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/worlds/AUREVAL.TXT) · 59.806 vertici e 58.040 triangoli.
+[La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/worlds/AUREVAL.TXT) · 59.166 vertici e 58.018 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 
@@ -73,17 +73,17 @@ Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici 
 
 ### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 36.216 vertici e 56.128 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 35.078 vertici e 56.128 triangoli.
 
 Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri. Le torri, slanciate e a profilo curvo come le tholos che racchiudono, e i muri sono a secco, con massi irregolari grandi alla base e più piccoli salendo. Oltre il cancello si apre il cortile del bastione; da lì una porta architravata, con il finestrino di scarico, entra nel mastio, dove la camera è chiusa da una tholos.
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 13.141 vertici e 11.442 triangoli, di cui 710 a due facce.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.508 vertici e 11.442 triangoli, di cui 710 a due facce.
 
 ### Neravia
 
-[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **25.275 vertici e 24.547 triangoli**. La suddivisione BSP genera 43.410 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.828 vertici e 24.523 triangoli**. La suddivisione BSP genera 43.356 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 

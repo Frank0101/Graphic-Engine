@@ -113,26 +113,32 @@ export function validateShell(P, F, eye) {
     const [a, b] = edges[0];
     throw Error("ERRORE involucro aperto: " + P[a] + " → " + P[b]);
   }
-  let sum = 0;
-  F.forEach((f, i) => {
+  const triangles = F.map((f, i) => {
     if (root(i) !== root(0)) throw Error("ERRORE involucro disconnesso");
     const t = f.slice(0, 3).map((j) => P[j]);
     if (!normal(t)) throw Error("ERRORE involucro degenere");
+    return t;
+  });
+  const sum = solidAngle(triangles, eye);
+  if (!Number.isFinite(sum) || Math.abs(sum - 4 * Math.PI) > 1e-6)
+    throw Error("ERRORE involucro invertito o vista iniziale esterna");
+}
+
+// The signed solid angle of closed triangles seen from eye: 4π from inside
+// a surface that faces it, -4π from inside one turned away, 0 outside.
+export function solidAngle(triangles, eye) {
+  let sum = 0;
+  for (const t of triangles) {
     const [a, b, c] = t.map((p) => p.map((x, k) => x - eye[k])),
       [A, B, C] = [a, b, c].map((p) => Math.hypot(...p));
-    const det =
-      a[0] * (b[1] * c[2] - b[2] * c[1]) +
-      a[1] * (b[2] * c[0] - b[0] * c[2]) +
-      a[2] * (b[0] * c[1] - b[1] * c[0]);
     sum +=
       2 *
       Math.atan2(
-        det,
+        det(a, b, c),
         A * B * C + dot(a, b) * C + dot(b, c) * A + dot(c, a) * B,
       );
-  });
-  if (!Number.isFinite(sum) || Math.abs(sum - 4 * Math.PI) > 1e-6)
-    throw Error("ERRORE involucro invertito o vista iniziale esterna");
+  }
+  return sum;
 }
 
 // Several disjoint feet (for instance a tunnel) may rest on one plane.
@@ -309,4 +315,14 @@ export function normal([a, b, c]) {
 
 export function dot(a, b) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+// The triple product a · (b × c), six times the signed volume of the
+// tetrahedron from the origin.
+export function det(a, b, c) {
+  return (
+    a[0] * (b[1] * c[2] - b[2] * c[1]) +
+    a[1] * (b[2] * c[0] - b[0] * c[2]) +
+    a[2] * (b[0] * c[1] - b[1] * c[0])
+  );
 }

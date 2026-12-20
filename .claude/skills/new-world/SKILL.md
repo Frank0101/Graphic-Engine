@@ -109,7 +109,8 @@ Modella gli oggetti indipendenti dotati di spessore come solidi chiusi a una fac
 
 - Elimina le facce identiche e opposte a contatto, unendo ad esempio scatole in fila o tronchi di guglia sovrapposti.
 - Valuta tutti i triangoli sui solidi originali, anche quando il contenitore perderà a sua volta una faccia. Decide le rimozioni insieme, senza ricostruire i volumi dopo ogni taglio.
-- Un indice spaziale e gli ingombri dei solidi individuano i possibili contenitori. Un oggetto può chiudersi appoggiandosi all’involucro del mondo o a un solido già verificato. Lo stack risolve le dipendenze a partire dai supporti certi. Un ciclo da solo non dimostra la chiusura.
+- Un indice spaziale e gli ingombri dei solidi individuano i possibili contenitori. Un oggetto può chiudersi appoggiandosi all’involucro del mondo o a un solido già verificato. Lo spazio oltre l’involucro, sotto il terreno o dietro il cielo, conta come un solido: le facce che vi stanno per intero vengono eliminate e i bordi che vi finiscono sono chiusi.
+- Le facce complanari finiscono nello stesso nodo del BSP e vengono disegnate nell’ordine del file. Una faccia coperta per intero da facce complanari disegnate dopo, rivolte dalla stessa parte o a due facce, non si vede mai e viene eliminata (`coperti`). Le sovrapposizioni dello stesso colore servono a comporre forme con meno poligoni e non vengono segnalate. Lo stack risolve le dipendenze a partire dai supporti certi. Un ciclo da solo non dimostra la chiusura.
 - Per le aperture piane semplici, anche più di una sullo stesso piano, si verifica la copertura dell’intera area. I contorni convessi si triangolano a ventaglio e quelli concavi con ear clipping. I contorni autointersecanti o non complanari restano esclusi. Le chiusure temporanee servono solo all’analisi. Se la forma è ambigua, il pezzo non può certificare altri oggetti. Una T-junction è ammessa quando i tratti coincidono e hanno versi opposti.
 - La verifica geometrica ammette un triangolo interno che tocca il confine del contenitore con un vertice o uno spigolo. Una base complanare di un solido si può eliminare solo se il supporto la copre interamente dal lato visibile. La base inferiore di una colonna può quindi sparire, mentre una finestra visibile sulla parete va conservata.
 - **Elimina solo triangoli interi.** Conserva quelli parzialmente visibili, separati dal supporto o di contenimento incerto. Non ritagliare fori, suddividere superfici o aggiungere raccordi per eliminare parti nascoste. Sotto una colonna può bastare un piano di due triangoli. Confronta anche i frammenti BSP.
@@ -126,6 +127,8 @@ Il double-sided si ottiene disegnando dentro `doubleSided(() => ...)`. Usalo sol
 | Il supporto è dal lato visibile                                                                          | Inverte il verso         |
 | Ogni triangolo è confermato interno da entrambi i lati                                                   | Lo elimina               |
 | Entrambi i lati restano esposti                                                                          | Lo disegna a due facce   |
+
+Un pezzo a due facce chiuso diventa un solido a una faccia rivolto verso l’esterno e compare tra i `convertiti a una faccia`. Un solido chiuso a una faccia disegnato al rovescio, anche sullo sfondo, si vedrebbe solo da dentro: se la posizione iniziale non è al suo interno, viene girato e compare tra i `riorientati`.
 
 Il generatore proietta le superfici di supporto nella fascia da 1 mm a 50 cm lungo la normale. Verifica che la loro unione copra tutto il triangolo, tenendo conto delle porzioni dentro i solidi e dei contatti diretti con le loro pareti. Anche un bordo libero deve risultare coperto per tutta la lunghezza. I ritagli sono temporanei e non aggiungono triangoli al TXT.
 
@@ -161,26 +164,26 @@ Genera il mondo e leggi la diagnostica di `save()` su stderr. Per una prova usa 
 
 I controlli usano i solidi prima della rimozione delle facce interne e verificano gli spigoli rimasti dopo le ottimizzazioni. Le coordinate degli esempi sono in metri, con Y verso l'alto, nello spazio del generatore. Ogni categoria riporta il totale e fino a tre esempi.
 
-| Livello | Risultato                          | Come intervenire                                                                                                                                                                         |
-| ------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Errore  | `involucro`                        | Verifica i raccordi, il verso delle facce, la posizione iniziale e le superfici incluse in `boundary()`.                                                                                 |
-| Errore  | `fessure`                          | Un bordo libero segue tutto il perimetro di una superficie piana di un solido lasciando una striscia scoperta. Verifica il raccordo e riusa le stesse coordinate per entrambi i profili. |
-| Errore  | `invertiti`, `condivisi`           | Correggi gli spigoli percorsi due volte nello stesso verso o da più di due triangoli.                                                                                                    |
-| Errore  | `degeneri`                         | Controlla i vertici dei poligoni interamente privi di area dopo l'arrotondamento.                                                                                                        |
-| Errore  | `doppi chiusi`                     | Rifai i pezzi chiusi come solidi a una faccia.                                                                                                                                           |
-| Avviso  | `aperti`                           | Giustifica i bordi liberi o chiudi le fessure. Sono esclusi i bordi intenzionali dello sfondo e i raccordi riconosciuti come chiusi dal supporto.                                        |
-| Avviso  | `quasi appoggiati`                 | Controlla le dimensioni dei pezzi piani a due facce rispetto al supporto, ad esempio una fascia che oltrepassa il muro.                                                                  |
-| Avviso  | `quasi sepolti`                    | Verifica la parte di triangolo che sporge da un solido.                                                                                                                                  |
-| Avviso  | `quasi chiusi`                     | Verifica il raccordo di un’apertura piana con i volumi di appoggio.                                                                                                                      |
-| Avviso  | `allineati`                        | Un triangolo del ventaglio ha area nulla. Verifica se i vertici suddividono un bordo condiviso prima di rimuoverli.                                                                      |
-| Avviso  | `doppi dentro`, `doppi appoggiati` | Devono essere zero nel modello finito. Elimina i pezzi sepolti e rendi a una faccia quelli appoggiati.                                                                                   |
-| Info    | `appoggiati`, `doppi`              | Sono ammessi i bordi di pezzi piani appoggiati. Giustifica ogni elemento a due facce rimasto, come un guscio sottile o un billboard.                                                     |
+| Livello | Risultato                | Come intervenire                                                                                                                                                                         |
+| ------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Errore  | `involucro`              | Verifica i raccordi, il verso delle facce, la posizione iniziale e le superfici incluse in `boundary()`.                                                                                 |
+| Errore  | `fessure`                | Un bordo libero segue tutto il perimetro di una superficie piana di un solido lasciando una striscia scoperta. Verifica il raccordo e riusa le stesse coordinate per entrambi i profili. |
+| Errore  | `invertiti`, `condivisi` | Correggi gli spigoli percorsi due volte nello stesso verso o da più di due triangoli.                                                                                                    |
+| Errore  | `degeneri`               | Controlla i vertici dei poligoni interamente privi di area dopo l'arrotondamento.                                                                                                        |
+| Errore  | `doppi chiusi`           | Le facce di un pezzo chiuso a due facce non concordano lungo gli spigoli condivisi. Rifallo come solido a una faccia.                                                                    |
+| Avviso  | `aperti`                 | Giustifica i bordi liberi o chiudi le fessure. Sono esclusi i bordi intenzionali dello sfondo e i raccordi riconosciuti come chiusi dal supporto.                                        |
+| Avviso  | `quasi appoggiati`       | Controlla le dimensioni dei pezzi piani a due facce rispetto al supporto, ad esempio una fascia che oltrepassa il muro.                                                                  |
+| Avviso  | `quasi sepolti`          | Verifica la parte di triangolo che sporge da un solido.                                                                                                                                  |
+| Avviso  | `quasi chiusi`           | Verifica il raccordo di un’apertura piana con i volumi di appoggio.                                                                                                                      |
+| Avviso  | `allineati`              | Un triangolo del ventaglio ha area nulla. Verifica se i vertici suddividono un bordo condiviso prima di rimuoverli.                                                                      |
+| Info    | `appoggiati`             | Sono ammessi i bordi di pezzi piani appoggiati.                                                                                                                                          |
+| Info    | `sovrapposti`            | Facce complanari di colori diversi che si sovrappongono: l’ordine del generatore decide quale si vede. Verifica che sia voluto, come per un decoro.                                      |
 
 Il controllo delle fessure cerca anelli complanari con lati corrispondenti, anche su gusci a due facce. La distanza perpendicolare massima è 10 cm e può variare fino a 2 mm lungo ciascun lato. Gli estremi devono distare al massimo il 5% della lunghezza del lato e comunque meno di 20 cm. Controlla anche visivamente giunti parziali o con suddivisioni diverse.
 
 I tre avvisi `quasi` indicano una copertura di almeno il 99% con area residua positiva. Controlla le coordinate e l’area scoperta prima di modificare il generatore. La soglia vale solo per la diagnostica.
 
-Gli errori interrompono la generazione prima della scrittura. Gli avvisi richiedono una valutazione anche se il TXT viene salvato. Il riepilogo distingue i poligoni collassati scartati, i triangoli coincidenti opposti e interni rimossi, i triangoli scartati per vertici ripetuti, le conversioni a una o due facce, i riorientamenti e i conteggi finali. Il TXT mantiene il formato del 2003.
+Gli errori interrompono la generazione prima della scrittura. Gli avvisi richiedono una valutazione anche se il TXT viene salvato. Il riepilogo distingue i poligoni collassati scartati, i triangoli coincidenti opposti, interni e coperti rimossi, i triangoli scartati per vertici ripetuti, le conversioni a una o due facce, i riorientamenti e i conteggi finali. Il TXT mantiene il formato del 2003.
 
 ### Localizzare le anomalie
 

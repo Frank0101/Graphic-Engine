@@ -14,9 +14,10 @@ import { command } from "../fixtures/cli.js";
 
 function capture(t, options) {
   const log = t.mock.method(console, "error", () => {});
-  const { report, finish } = diagnostics(options);
+  const { report, reportPiece, finish } = diagnostics(options);
   return {
     report,
+    reportPiece,
     result() {
       finish({ triangoli: 20 });
       return log.mock.calls[0].arguments[0];
@@ -33,6 +34,32 @@ test("Bounds include the full edge or triangle and preserve global counts", (t) 
   assert.match(text, /allineati: 1 in zona su 2/);
   assert.match(text, /aperti: 0 in zona su 1/);
   assert.doesNotMatch(text, /3,0,1|1,0,-1/);
+});
+
+test("Bounds include or exclude a whole piece", (t) => {
+  const { reportPiece, result } = capture(t, { bounds: [0, 6, 0, 30] });
+  const inside = [
+    [1, 0, 20],
+    [2, 0, 20],
+    [1, 1, 20],
+  ];
+  reportPiece("quasi appoggiati", [
+    inside,
+    [
+      [2, 0, 20],
+      [5, 1, 20],
+      [1, 1, 20],
+    ],
+  ]);
+  reportPiece("quasi appoggiati", [
+    inside,
+    [
+      [2, 0, 20],
+      [7, 1, 20],
+      [1, 1, 20],
+    ],
+  ]);
+  assert.match(result(), /quasi appoggiati: 2 in zona su 4/);
 });
 
 test("Errors outside the selected area still block the save", () => {
@@ -75,7 +102,7 @@ test("Groups use the first edge after rounding both ends to centimetres", (t) =>
   assert.match(text, /aperti: 1\n  \[-8,0,16\] 1/);
 });
 
-test("CLI bounds include or exclude a whole double-sided piece", (t) => {
+test("CLI bounds filter the construction reports", (t) => {
   const { file } = command(t, "diagnostics");
   mkdirSync(file("tools/worlds"), { recursive: true });
   writeFileSync(file("package.json"), '{"type":"module"}');
@@ -114,7 +141,6 @@ test("CLI bounds include or exclude a whole double-sided piece", (t) => {
   }
   const partial = run("--bounds", "5", "8", "20", "20", "--groups");
   assert.equal(partial.status, 0, partial.stderr);
-  assert.match(partial.stderr, /doppi: 0 in zona su 2/);
   assert.doesNotMatch(partial.stderr, /\[8,0,16\]/);
   assert.match(
     partial.stderr,
@@ -130,17 +156,16 @@ test("CLI bounds include or exclude a whole double-sided piece", (t) => {
     full.stderr,
     /INFO triangoli con vertici ripetuti scartati: 1 in zona su 1/,
   );
-  assert.match(full.stderr, /doppi: 2 in zona su 2\n  \[8,0,16\] 2/);
   assert.ok(full.stdout.trim() && !existsSync(full.stdout.trim()));
   assert.equal(run("--bounds", "10", "5", "20", "20").status, 1);
 });
 
 test("Reports are ordered by severity, including automatic changes", () => {
   const { report, finish } = diagnostics();
-  for (const kind of ["doppi", "quasi sepolti", "invertiti"])
+  for (const kind of ["interni", "quasi sepolti", "invertiti"])
     report(kind, [0, 0, 0], [1, 0, 0]);
   assert.throws(
     () => finish({ riorientati: 2 }),
-    /^Error: ERRORE invertiti.*\nAVVISO quasi sepolti.*\nINFO doppi.*\nINFO riorientati: 2$/,
+    /^Error: ERRORE invertiti.*\nAVVISO quasi sepolti.*\nINFO interni.*\nINFO riorientati: 2$/,
   );
 });

@@ -1,7 +1,8 @@
 // The solids of a model: one-sided triangles joined by their edges.
 // P holds the points with Y up, F the one-sided faces [a, b, c, ...] and
 // D the double-sided ones; cover the background, which only covers others,
-// and world the certified shell of the world, which can close an opening.
+// and world the certified shell of the world: when closed, all beyond it
+// is solid, which hides and closes what lies there.
 //  - enclosure(i), container(t, n, own): the one solid a triangle lies all
 //    inside, if any;
 //  - sunk(a, b, own): the edge from a to b of solid own lies in another
@@ -17,6 +18,8 @@
 //    turned;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
+// validateWorld certifies the shell round the eye; overlaps finds coplanar
+// triangles that are covered, or overlap with a different colour.
 
 import {
   cap,
@@ -24,6 +27,7 @@ import {
   topology,
   normal,
   dot,
+  det,
   validateShell,
 } from "./shell.js";
 
@@ -32,8 +36,8 @@ import {
 const epsilon = 1e-7;
 const contactTolerance = 1e-10;
 
-// World surfaces are certified separately and can support an opening,
-// but the air inside the world is never a solid host.
+// The air inside the world is never a solid host: the sky comes out as a
+// solid seen from inside, and only what lies beyond it is solid.
 export function solids(P, F, D = [], cover = [], world = []) {
   const { parent, root, walks, rims, joined, broken } = topology(P, F);
   const open = new Set(rims.keys());
@@ -44,16 +48,19 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // host.
   const corners = F.map((f) => f.slice(0, 3).map((i) => P[i]));
   const volume = new Map();
-  corners.forEach(([a, b, c], i) => {
-    const v =
-      a[0] * (b[1] * c[2] - b[2] * c[1]) -
-      a[1] * (b[0] * c[2] - b[2] * c[0]) +
-      a[2] * (b[0] * c[1] - b[1] * c[0]);
-    volume.set(root(i), (volume.get(root(i)) ?? 0) + v);
-  });
+  corners.forEach((t, i) =>
+    volume.set(root(i), (volume.get(root(i)) ?? 0) + det(...t)),
+  );
   const supported = new Set();
+
+  // Beyond a closed shell lies a solid too, with no faces of its own:
+  // its surface is the shell, whose normals already point out of the world.
+  const exterior = -2,
+    sealed = world.length > 0 && closedShell(world);
   const host = (s) =>
-    supported.has(s) || (volume.get(s) < 0 && !open.has(s) && !broken.has(s));
+    (s === exterior && sealed) ||
+    supported.has(s) ||
+    (volume.get(s) < 0 && !open.has(s) && !broken.has(s));
 
   const normals = corners.map(normal);
 
@@ -131,7 +138,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
       if (s !== own && above(p, corners[j]))
         crossings.set(s, (crossings.get(s) ?? 0) + 1);
     }
-    return [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
+    const held = [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
+    if (own !== exterior && outside(p)) held.push(exterior);
+    return held;
   }
 
   // Test the original triangle against the host boundary. Only a solid
@@ -143,23 +152,21 @@ export function solids(P, F, D = [], cover = [], world = []) {
   function container(t, n, own) {
     if (!n) return null;
 
-    const candidates = hosts.get(cell(t[0][0], t[0][2]));
-    if (!candidates) return null;
-    for (const s of candidates) {
+    for (const s of hosts.get(cell(t[0][0], t[0][2])) ?? []) {
       if (s === own) continue;
       const { lo, hi } = bounds.get(s);
       if (t.some((p) => p.some((v, k) => v < lo[k] || v > hi[k]))) continue;
 
       if (coveredBoundary(t, n, s, host(own))) return s;
     }
+    if (sealed && coveredBoundary(t, n, exterior, host(own))) return exterior;
     return null;
   }
 
   function coveredBoundary(t, n, s, allowBase) {
     let flush = false;
     for (const j of nearby(t, s)) {
-      const u = corners[j];
-      const m = normals[j];
+      const [u, m] = surface(j);
       if (separated(t, n, u, m)) continue;
       if (!m) return false;
 
@@ -181,7 +188,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     const probe = t[0].map(
       (v, k) => 0.317 * v + 0.431 * t[1][k] + 0.252 * t[2][k],
     );
-    return holders(probe, -1).includes(s);
+    return s === exterior ? outside(probe) : holders(probe, -1).includes(s);
   }
 
   // The faces of each solid, and whether it is flat: all its faces on one
@@ -254,6 +261,38 @@ export function solids(P, F, D = [], cover = [], world = []) {
         }
   });
 
+  // The certified shell is a solid seen from inside: its normals point
+  // out of the world, and all that lies beyond it is never seen. It holds
+  // a point when a ray going up crosses it an even number of times.
+  const worldNormals = world.map(normal),
+    worldCells = new Map();
+  world.forEach((t, i) => {
+    const xs = t.map((p) => p[0]),
+      zs = t.map((p) => p[2]);
+    for (let x = Math.floor(Math.min(...xs) / 2); x <= Math.max(...xs) / 2; x++)
+      for (
+        let z = Math.floor(Math.min(...zs) / 2);
+        z <= Math.max(...zs) / 2;
+        z++
+      ) {
+        const key = `${x} ${z}`;
+        if (!worldCells.has(key)) worldCells.set(key, []);
+        worldCells.get(key).push(t);
+      }
+  });
+
+  function outside(p) {
+    if (!sealed) return false;
+    const list = worldCells.get(cell(p[0], p[2])) ?? [];
+    return list.filter((t) => above(p, t)).length % 2 === 0;
+  }
+
+  // The corners and normal of a solid triangle or of a shell one.
+  const surface = (j) =>
+    j >= worldStart
+      ? [all[j], worldNormals[j - worldStart]]
+      : [corners[j], normals[j]];
+
   // Visit each potentially relevant surface once, even across cell boundaries.
   function* nearby(points, owner) {
     const lo = [0, 1, 2].map(
@@ -271,7 +310,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
           for (const j of cubes.get(x + " " + y + " " + z) ?? []) {
             if (
               owner !== undefined &&
-              (j >= corners.length || root(j) !== owner)
+              (owner === exterior
+                ? j < worldStart
+                : j >= corners.length || root(j) !== owner)
             )
               continue;
             if (seen.has(j)) continue;
@@ -308,15 +349,16 @@ export function solids(P, F, D = [], cover = [], world = []) {
       }
     const facingAway = new Map();
     for (const j of nearby(parts.flat(), only)) {
+      const shell = j >= worldStart,
+        [u, m] = surface(j),
+        owner = shell ? exterior : root(j);
       if (
-        j >= corners.length ||
-        !normals[j] ||
-        root(j) === own ||
-        !host(root(j))
+        (!shell && j >= corners.length) ||
+        !m ||
+        owner === own ||
+        !host(owner)
       )
         continue;
-      const u = corners[j],
-        m = normals[j];
       const plane = (p) => distance(p, u[0], m);
       const next = [];
       for (const part of parts) {
@@ -324,7 +366,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         if (!front.length && !back.length) {
           // A coplanar patch covers only its actual footprint.
           if (direction && dot(direction, m) < 0) {
-            facingAway.set(j, root(j));
+            facingAway.set(j, owner);
             next.push(part);
           } else next.push(...subtract(part, u, m));
         } else {
@@ -344,14 +386,15 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
         // A ray starting on a wall can count its far side. Reject that
         // host if the requested direction actually points out of it.
-        for (const [j, owner] of facingAway)
+        for (const [j, owner] of facingAway) {
+          const [u, m] = surface(j);
           if (
             owner === s &&
-            Math.abs(distance(center, corners[j][0], normals[j])) <
-              contactTolerance &&
-            !subtract([center], corners[j], normals[j]).length
+            Math.abs(distance(center, u[0], m)) < contactTolerance &&
+            !subtract([center], u, m).length
           )
             return false;
+        }
         return true;
       });
     };
@@ -480,8 +523,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
       );
 
   // The double-sided triangles in pieces joined by their edges, each with
-  // whether it is closed, whether it lies in solids on both sides, and,
-  // for a flat piece, the side nothing of it is seen from, if any.
+  // whether it is closed and, for a flat piece, the side nothing of it is
+  // seen from, if any.
   function pieces(skip = new Set(), promoted = []) {
     // Keep the original spatial index even when save promotes a flat piece.
     const triangles = promoted.length
@@ -552,12 +595,6 @@ export function solids(P, F, D = [], cover = [], world = []) {
       return {
         list,
         closed: !open.has(g),
-        sunk:
-          !!n0 &&
-          list.every((i) => {
-            const n = normal(triangles[i]);
-            return !n || container(triangles[i], n, -1) !== null;
-          }),
         shut: support,
         near,
       };
@@ -722,6 +759,11 @@ export function solids(P, F, D = [], cover = [], world = []) {
           return;
         }
       }
+      if (!sealed || !outside(center)) return;
+      const misses = [];
+      enclosed([t], own, undefined, misses, exterior);
+      const note = coverage([t], misses);
+      if (note) reportPiece("quasi sepolti", [t], note);
     }
     F.forEach((f, i) => {
       if (!gone.has(f) && normals[i]) check(corners[i], root(i));
@@ -791,6 +833,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
 // A planar surface can extend beyond the walls. Clip only the analysis
 // copy and prove coverage of the entire opening before accepting the cap.
+// The certified shell comes back as triangles, closed round the eye.
 export function validateWorld(P, F, eye) {
   const mesh = topology(P, F);
   if (!mesh.broken.size && mesh.rims.size === 2 && !F.some((f) => f[6] === 2)) {
@@ -848,16 +891,142 @@ export function validateWorld(P, F, eye) {
       for (const t of plane)
         rest = rest.flatMap((part) => subtract(part, t, n));
       if (!rest.length) {
-        validateShell(
-          points,
-          faces.concat(patch.map((t) => t.map(index))),
-          eye,
-        );
-        return;
+        const closed = faces.concat(patch.map((t) => t.map(index)));
+        validateShell(points, closed, eye);
+        return closed.map((f) => f.map((j) => points[j]));
       }
     }
   }
   validateShell(P, F, eye);
+  return F.map((f) => f.slice(0, 3).map((j) => P[j]));
+}
+
+// Coplanar triangles end up in one BSP node and are drawn in file order.
+// A triangle whose visible side is covered by later ones is never seen:
+// those come back as hidden. Partial overlaps of different colours, not
+// both in the background, show what the order decides.
+export function overlaps(triangles, twoSided, colors, backdrop) {
+  const planes = new Map();
+  triangles.forEach((t, i) => {
+    const n = normal(t);
+    if (!n) return;
+    const k = n.findIndex((v) => Math.abs(v) > 1e-9),
+      m = n[k] < 0 ? n.map((v) => -v) : n,
+      d = dot(m, t[0]);
+    const key =
+      m.map((v) => Math.round(v * 1e3)).join(" ") + "|" + Math.round(d * 1e3);
+    if (!planes.has(key)) planes.set(key, []);
+    planes.get(key).push({
+      i,
+      n,
+      lo: [0, 1, 2].map((k) => Math.min(...t.map((p) => p[k]))),
+      hi: [0, 1, 2].map((k) => Math.max(...t.map((p) => p[k]))),
+    });
+  });
+
+  // The part of a that b covers, seen from the side a faces.
+  const patch = (a, b) =>
+    dot(a.n, b.n) > 0 ? triangles[b.i] : triangles[b.i].toReversed();
+  const pairs = [];
+  for (const list of planes.values()) {
+    list.sort((a, b) => a.lo[0] - b.lo[0]);
+    for (let x = 0; x < list.length; x++)
+      for (
+        let y = x + 1;
+        y < list.length && list[y].lo[0] <= list[x].hi[0] + 2e-4;
+        y++
+      ) {
+        const [a, b] = [list[x], list[y]].sort((u, v) => u.i - v.i);
+        if (a.lo.some((v, k) => v > b.hi[k] + 2e-4 || b.lo[k] > a.hi[k] + 2e-4))
+          continue;
+        const gap = Math.max(
+          ...triangles[b.i].map((p) =>
+            Math.abs(distance(p, triangles[a.i][0], a.n)),
+          ),
+        );
+        if (gap <= 2e-4)
+          pairs.push({
+            a,
+            b,
+            exact: sameNode(triangles[a.i], triangles[b.i]),
+          });
+      }
+  }
+
+  // Only triangles in one BSP node keep the file order. A later one-sided
+  // triangle hides only the side it faces.
+  const covers = new Map();
+  for (const { a, b, exact } of pairs)
+    if (exact && (twoSided[b.i] || (!twoSided[a.i] && dot(a.n, b.n) > 0))) {
+      if (!covers.has(a)) covers.set(a, []);
+      covers.get(a).push(b);
+    }
+  const hidden = new Set();
+  for (const [a, list] of covers) {
+    let rest = [triangles[a.i]];
+    for (const b of list) {
+      rest = rest.flatMap((part) => subtract(part, patch(a, b), a.n));
+      if (!rest.length) break;
+    }
+    if (area(rest) <= contactTolerance) hidden.add(a.i);
+  }
+  const partial = [];
+  for (const { a, b } of pairs) {
+    if (hidden.has(a.i) || hidden.has(b.i)) continue;
+    if (colors[a.i] === colors[b.i] || (backdrop[a.i] && backdrop[b.i]))
+      continue;
+    if (dot(a.n, b.n) < 0 && !twoSided[a.i] && !twoSided[b.i]) continue;
+    const t = triangles[a.i],
+      overlap = area([t]) - area(subtract(t, patch(a, b), a.n));
+    if (overlap > 1e-6) partial.push({ i: a.i, overlap });
+  }
+  return { hidden, partial };
+}
+
+// Whether triangles given by their corners close up, T-junctions included.
+function closedShell(triangles) {
+  const points = [],
+    ids = new Map();
+  const faces = triangles.map((t) =>
+    t.map((p) => {
+      const key = p.join(" ");
+      if (!ids.has(key)) ids.set(key, points.push(p) - 1);
+      return ids.get(key);
+    }),
+  );
+  const { rims, broken } = topology(points, faces);
+  return !rims.size && !broken.size;
+}
+
+// Whether the BSP puts two triangles in one node: each lies on the plane of
+// the other as bsp.js measures it, with the TXT coordinates (Y down) in
+// SINGLE precision, the plane through the three corners and 1e-6.
+function sameNode(t, u) {
+  const engine = (q) =>
+    q.map(([x, y, z]) => [Math.fround(x), Math.fround(-y), Math.fround(z)]);
+
+  function on(t, u) {
+    const [a, b, c] = t,
+      x = b[0] - a[0],
+      y = b[1] - a[1],
+      z = b[2] - a[2],
+      s = c[0] - a[0],
+      w = c[1] - a[1],
+      r = c[2] - a[2];
+    const A = y * r - z * w,
+      B = z * s - x * r,
+      C = x * w - y * s,
+      D = Math.hypot(A, B, C);
+    if (D <= 1e-10) return false;
+    const d = -(A * a[0] + B * a[1] + C * a[2]) / D;
+    return u.every(
+      (p) =>
+        Math.abs((A / D) * p[0] + (B / D) * p[1] + (C / D) * p[2] + d) <= 1e-6,
+    );
+  }
+  const a = engine(t),
+    b = engine(u);
+  return on(a, b) && on(b, a);
 }
 
 // A note on how much of parts is covered, when misses leave at most 1%.

@@ -67,9 +67,86 @@ test("Edges walked twice in the same direction or by three faces are errors", (t
   assert.throws(fixture(t, "nonManifold").run, /ERRORE condivisi: 1/);
 });
 
-test("Closed double-sided shapes must be remodelled as solids", (t) => {
-  const { run } = fixture(t, "doubleBox");
-  assert.throws(run, /ERRORE doppi chiusi: 12/);
+test("A closed double-sided shape becomes a one-sided solid", (t) => {
+  const double = fixture(t, "doubleBox");
+  assert.match(double.run(), /INFO convertiti a una faccia: 12 /);
+  const single = fixture(t, "singleBox");
+  single.run();
+  assert.equal(
+    readFileSync(double.file, "utf8"),
+    readFileSync(single.file, "utf8"),
+  );
+});
+
+test("A solid turned inside out is turned round unless the eye is inside", (t) => {
+  const { file, run } = fixture(t, "insideOutBox");
+  assert.match(run(), /riorientati: 12,/);
+  const lines = readFileSync(file, "utf8").trim().split("\n");
+  const points = lines.slice(2, 10).map((l) => l.split(",").map(Number));
+  let volume = 0;
+  for (const f of lines.slice(10).map((l) => l.split(",").map(Number))) {
+    const [a, b, c] = f.slice(0, 3).map((k) => points[k]);
+    volume +=
+      a[0] * (b[1] * c[2] - b[2] * c[1]) +
+      a[1] * (b[2] * c[0] - b[0] * c[2]) +
+      a[2] * (b[0] * c[1] - b[1] * c[0]);
+  }
+  assert.ok(volume > 0);
+
+  // Seen from within, as a room round the eye, it stays as drawn.
+  const room = createFixture("insideOutRoom", { eye: [0, 1, 0] });
+  assert.match(fixture(t, room).run(), /riorientati: 0,/);
+});
+
+test("A closed piece is wound outwards whatever its drawn sides", (t) => {
+  const corners = [
+    [0, 0, 20],
+    [2, 0, 20],
+    [0, 0, 22],
+    [0, 2, 20],
+  ];
+  const tetrahedron = (turned) => {
+    const model = createModel();
+    model.doubleSided(() =>
+      [
+        [0, 1, 2],
+        [0, 3, 1],
+        [0, 2, 3],
+        [1, 3, 2],
+      ].forEach((f, i) =>
+        model.poly(
+          0xffffff,
+          ...(turned[i] ? f.toReversed() : f).map((k) => corners[k]),
+        ),
+      ),
+    );
+    return fixture(t, model);
+  };
+
+  // Each edge walked once each way, with the positive volume of box().
+  for (const turned of [
+    [0, 0, 0, 0],
+    [1, 0, 1, 0],
+    [1, 1, 1, 1],
+  ]) {
+    const { file, run } = tetrahedron(turned);
+    assert.doesNotMatch(run(), /AVVISO|doppi/);
+    const lines = readFileSync(file, "utf8").trim().split("\n");
+    const points = lines.slice(2, 6).map((l) => l.split(",").map(Number));
+    const faces = lines.slice(6).map((l) => l.split(",").map(Number));
+    const walks = new Set();
+    let volume = 0;
+    for (const f of faces) {
+      for (let k = 0; k < 3; k++) walks.add(f[k] + ">" + f[(k + 1) % 3]);
+      const [a, b, c] = f.slice(0, 3).map((k) => points[k]);
+      volume +=
+        a[0] * (b[1] * c[2] - b[2] * c[1]) +
+        a[1] * (b[2] * c[0] - b[0] * c[2]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    assert.equal(walks.size, 12);
+    assert.ok(volume > 0);
+  }
 });
 
 test("An open relief needs a support behind its rim", (t) => {
@@ -92,6 +169,20 @@ test("Touching boxes and enclosed geometry report removals without false gaps", 
   assert.doesNotMatch(report, /AVVISO/);
 });
 
+test("Vertices left only by removed faces are not written", (t) => {
+  const { file, run } = fixture(t, "touching");
+  const report = run();
+  const lines = readFileSync(file, "utf8").trim().split("\n");
+  const [nv, nf] = lines[1].split(",").map(Number);
+  const used = new Set(
+    lines.slice(2 + nv).flatMap((l) => l.split(",").slice(0, 3).map(Number)),
+  );
+  assert.equal(lines.length, 2 + nv + nf);
+  assert.equal(used.size, nv);
+  assert.ok(Math.max(...used) < nv);
+  assert.match(report, new RegExp("vertici: " + nv + ","));
+});
+
 test("A buried chimney base leaves a supported opening", (t) => {
   const { run } = fixture(t, "chimney");
   const report = run();
@@ -103,7 +194,7 @@ test("A supported double-sided panel becomes single-sided before validation", (t
   const { run } = fixture(t, "supportedPanel");
   const report = run();
   assert.match(report, /INFO convertiti a una faccia: 2 \(.*→/);
-  assert.doesNotMatch(report, /AVVISO|INFO doppi:/);
+  assert.doesNotMatch(report, /AVVISO/);
 });
 
 test("A chain of overlapping boxes loses both buried bases in one pass", (t) => {
@@ -116,7 +207,7 @@ test("A chain of overlapping boxes loses both buried bases in one pass", (t) => 
 
 test("Intentional background edges do not produce gap warnings", (t) => {
   const { run } = fixture(t, "backdrop");
-  assert.doesNotMatch(run(), /AVVISO|INFO doppi:/);
+  assert.doesNotMatch(run(), /AVVISO/);
 });
 
 test("An empty model after rounding is rejected before writing", (t) => {
@@ -179,6 +270,35 @@ test("A tiled floor closes a world across T-junctions without extra triangles", 
 
 test("An overhanging floor closes the walls only in the analysis copy", (t) => {
   assert.equal(fixture(t, "overhangingRoom").save().at(-1), 12);
+});
+
+test("Coplanar faces are drawn in file order: covered ones are left out", (t) => {
+  assert.match(
+    fixture(t, "overlappingPanels").run(),
+    /INFO sovrapposti: 3 \(.*sovrapposizione 0\.500 m².*1\.00 m²/,
+  );
+  assert.doesNotMatch(fixture(t, "adjacentPanels").run(), /sovrapposti/);
+  assert.match(fixture(t, "coveredPanel").run(), /coperti: 2,.*triangoli: 2$/);
+  const offset = fixture(t, "offsetPanel").run();
+  assert.match(offset, /coperti: 0,.*triangoli: 4$/);
+  assert.match(offset, /INFO sovrapposti: 2 /);
+  const decal = fixture(t, "decalPanel").run();
+  assert.match(decal, /coperti: 0,.*triangoli: 4$/);
+  assert.match(decal, /INFO sovrapposti: 2 /);
+
+  // Two halves of a leaf fanned from one corner share a triangle.
+  assert.match(fixture(t, "sharedFan").run(), /coperti: 1,.*triangoli: 3$/);
+});
+
+test("Beyond the world shell lies a solid that hides and closes", (t) => {
+  assert.match(fixture(t, "buriedColumn").run(), /interni: 2,.*triangoli: 22$/);
+  assert.doesNotMatch(fixture(t, "openColumn").run(), /AVVISO/);
+
+  // Under the floor that overhangs the walls lies the outside too.
+  assert.match(
+    fixture(t, "underOverhang").run(),
+    /interni: 12,.*triangoli: 12$/,
+  );
 });
 
 for (const name of ["brokenRoom", "missingFloor", "overflowGap", "falseBottom"])

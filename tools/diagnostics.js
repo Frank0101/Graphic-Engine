@@ -24,8 +24,6 @@ export function diagnostics({ bounds, groups } = options, initial) {
     "quasi appoggiati",
     "quasi sepolti",
     "quasi chiusi",
-    "doppi dentro",
-    "doppi appoggiati",
     "allineati",
   ]);
 

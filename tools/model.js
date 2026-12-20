@@ -4,8 +4,8 @@ import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
 import { diagnostics } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
-import { normal } from "./shell.js";
-import { solids, validateWorld } from "./solids.js";
+import { det, normal, solidAngle, topology } from "./shell.js";
+import { overlaps, solids, validateWorld } from "./solids.js";
 
 export const tau = 2 * Math.PI;
 
@@ -188,23 +188,28 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
       "triangoli con vertici ripetuti scartati",
       "coincidenti",
       "interni",
+      "coperti",
       "convertiti a una faccia",
       "convertiti a due facce",
       "riorientati",
     ];
+    const used = [...new Set(result.flatMap((f) => f.slice(0, 3)))].sort(
+      (a, b) => a - b,
+    );
     checks.finish({
       ...Object.fromEntries(totals.map((kind) => [kind, checks.total(kind)])),
-      vertici: vertices.length,
+      vertici: used.length,
       triangoli: result.length,
     });
-    return write(file, zoom, result);
+    return write(file, zoom, result, used);
   }
 
-  // A face inside another, closed solid is never seen: left out, and so is
-  // a double-sided triangle inside one.
+  // What is never seen is left out: a face inside another closed solid or
+  // beyond the shell of the world, a double-sided triangle with a solid on
+  // both sides, a face covered by coplanar ones drawn after it.
   // A flat piece is drawn on both sides, unless it is laid on something
   // that hides it from behind, as a window on a wall, or in front, when it
-  // is turned round.
+  // is turned round. Closed pieces are turned to be seen from outside.
   function unseen({ report, reportPiece }) {
     const P = vertices.map((key) => {
         const [x, y, z] = key.split(",").map(Number);
@@ -216,11 +221,13 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
       twoSided = remaining.filter((f) => f[6] === 2),
       D = twoSided.map(corners),
       // The background is no solid, but it covers what lies against it.
-      cover = remaining
-        .filter((f) => backgroundFaces.has(f) && !boundaryFaces.has(f))
-        .map(corners),
+      scenery = remaining.filter(
+        (f) => backgroundFaces.has(f) && !boundaryFaces.has(f),
+      ),
+      cover = scenery.map(corners),
       shell = remaining.filter((f) => boundaryFaces.has(f));
-    if (eye || shell.length) validateWorld(P, shell, eye ?? [0, 0, 0]);
+    const world =
+      eye || shell.length ? validateWorld(P, shell, eye ?? [0, 0, 0]) : [];
     const {
         checkEdges,
         checkNear,
@@ -232,7 +239,7 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
         laid,
         turned,
         pieces,
-      } = solids(P, F, D, cover, shell.map(corners)),
+      } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
     F.forEach((f, i) => {
@@ -250,6 +257,18 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
             if (!gone.has(F[i])) report("riorientati", ...corners(F[i]));
           } else F[i][6] = 2;
       }
+
+    // A closed piece turned inside out, as the sky, is seen only from
+    // within: unless the eye is there, it is turned round. Pieces in the
+    // background count too, but not the shell of the world.
+    const backdrop = scenery.filter((f) => f[6] !== 2);
+    for (const list of [...insideOut(P, F), ...insideOut(P, backdrop)]) {
+      if (eye && Math.abs(solidAngle(list.map(corners), eye)) > 6) continue;
+      for (const f of list) {
+        [f[1], f[2]] = [f[2], f[1]];
+        if (!gone.has(f)) report("riorientati", ...corners(f));
+      }
+    }
 
     // A double-sided triangle inside a solid on both sides is never seen.
     const sunk = new Set();
@@ -274,8 +293,36 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
             [f[1], f[2]] = [f[2], f[1]];
           f[6] = 0;
         }
+
+    // A closed double-sided piece is a solid, never seen from inside.
+    for (const { list, closed } of originalPieces)
+      if (closed)
+        orient(
+          P,
+          list.map((i) => twoSided[i]),
+        );
     for (const f of gone) report("interni", ...corners(f));
-    const result = remaining.filter((f) => !gone.has(f));
+    const visible = remaining.filter((f) => !gone.has(f));
+
+    // Coplanar faces are drawn in file order: one covered by later ones is
+    // never seen. Where colours differ, the order decides what shows.
+    const { hidden, partial } = overlaps(
+      visible.map(corners),
+      visible.map((f) => f[6] === 2),
+      visible.map((f) => f.slice(3, 6).join()),
+      visible.map((f) => backgroundFaces.has(f)),
+    );
+    for (const k of hidden) {
+      gone.add(visible[k]);
+      report("coperti", ...corners(visible[k]));
+    }
+    for (const { i, overlap } of partial)
+      reportPiece(
+        "sovrapposti",
+        [corners(visible[i])],
+        "sovrapposizione " + overlap.toPrecision(3) + " m²",
+      );
+    const result = visible.filter((f) => !gone.has(f));
     const attached = result.filter(
       (f) => f[6] !== 2 && backgroundFaces.has(f) && !boundaryFaces.has(f),
     );
@@ -287,7 +334,8 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
       }
     });
     twoSided.forEach((f, i) => {
-      if (f[6] !== 2) {
+      if (gone.has(f)) sunk.add(i);
+      else if (f[6] !== 2) {
         sunk.add(i);
         attached.push(f);
         report("convertiti a una faccia", ...corners(f));
@@ -301,20 +349,12 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     // Only promoted triangles can join previously separate pieces.
     const finalPieces = promoted.length
       ? pieces(sunk, promoted)
-      : originalPieces.filter((p) => !p.shut);
-    for (const { list, closed, sunk: inside, shut, near } of finalPieces) {
-      const kind = closed
-        ? "doppi chiusi"
-        : inside
-          ? "doppi dentro"
-          : shut
-            ? "doppi appoggiati"
-            : "doppi";
-      const originals = list.map((i) =>
-        i < D.length ? twoSided[i] : F[promoted[i - D.length]],
+      : originalPieces.filter((p) => !p.shut && twoSided[p.list[0]][6] === 2);
+    for (const { list, closed, near } of finalPieces) {
+      const triangles = list.map((i) =>
+        corners(i < D.length ? twoSided[i] : F[promoted[i - D.length]]),
       );
-      const triangles = originals.map(corners);
-      reportPiece(kind, triangles);
+      if (closed) reportPiece("doppi chiusi", triangles);
       if (near) reportPiece("quasi appoggiati", triangles, near);
     }
     return result;
@@ -342,6 +382,67 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     return faces.filter((f) => !gone.has(f));
   }
 
+  // The closed pieces among faces turned inside out: with Y up their
+  // signed volume comes out positive, as the sky's.
+  function insideOut(P, list) {
+    const { root, rims, broken } = topology(P, list),
+      pieces = new Map();
+    list.forEach((f, i) => {
+      const s = root(i);
+      if (!pieces.has(s)) pieces.set(s, { faces: [], volume: 0 });
+      const piece = pieces.get(s);
+      piece.faces.push(f);
+      piece.volume += det(...f.slice(0, 3).map((j) => P[j]));
+    });
+    return [...pieces]
+      .filter(
+        ([s, { volume }]) => volume > 1e-9 && !rims.has(s) && !broken.has(s),
+      )
+      .map(([, { faces }]) => faces);
+  }
+
+  // Wind a closed piece as a one-sided solid: each edge walked once each
+  // way and, with Y up, a negative signed volume, as box() draws it. A
+  // piece whose sides cannot agree stays double-sided.
+  function orient(P, list) {
+    const key = (a, b) => (a < b ? a + " " + b : b + " " + a),
+      forward = (f, a, b) => f[(f.indexOf(a) + 1) % 3] === b,
+      edges = new Map(),
+      flip = new Map([[list[0], false]]),
+      queue = [list[0]];
+    for (const f of list)
+      for (let k = 0; k < 3; k++) {
+        const edge = key(f[k], f[(k + 1) % 3]);
+        if (!edges.has(edge)) edges.set(edge, []);
+        edges.get(edge).push(f);
+      }
+    while (queue.length) {
+      const f = queue.pop();
+      for (let k = 0; k < 3; k++) {
+        const a = f[k],
+          b = f[(k + 1) % 3],
+          way = forward(f, a, b) !== flip.get(f);
+        for (const g of edges.get(key(a, b))) {
+          if (g === f) continue;
+          const turn = forward(g, a, b) === way;
+          if (!flip.has(g)) {
+            flip.set(g, turn);
+            queue.push(g);
+          } else if (flip.get(g) !== turn) return;
+        }
+      }
+    }
+    let volume = 0;
+    for (const f of list)
+      volume += det(
+        ...(flip.get(f) ? [f[0], f[2], f[1]] : f.slice(0, 3)).map((j) => P[j]),
+      );
+    for (const f of list) {
+      if (flip.get(f) !== volume > 0) [f[1], f[2]] = [f[2], f[1]];
+      f[6] = 0;
+    }
+  }
+
   // Collinear corners may split a boundary shared with a neighbour.
   // Distinguish a zero-area fan triangle from a whole collapsed polygon.
   function checkFans(degenerate, report, corners) {
@@ -360,10 +461,18 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
   }
 
   // Recover the original visibility flags only after validation succeeds.
-  function write(file, zoom, faces) {
-    const header = [3, 1024, 768, zoom, 2, vertices.length, faces.length];
+  // Every vertex is projected each frame, so write only the used ones, in
+  // their original order.
+  function write(file, zoom, result, used) {
+    const index = new Map(used.map((v, i) => [v, i])),
+      points = used.map((v) => vertices[v]),
+      faces = result.map((f) => [
+        ...f.slice(0, 3).map((v) => index.get(v)),
+        ...f.slice(3),
+      ]);
+    const header = [3, 1024, 768, zoom, 2, points.length, faces.length];
     const input = header.concat(
-      vertices.join(",").split(",").map(Number),
+      points.join(",").split(",").map(Number),
       faces.flat(),
     );
     const { Poligoni } = Engine(
@@ -376,7 +485,7 @@ export function createModel({ eye, decimals = 4, shadePolygon } = {}) {
     });
     writeFileSync(
       file,
-      [header.slice(0, 5), header.slice(5), ...vertices, ...faces].join("\n") +
+      [header.slice(0, 5), header.slice(5), ...points, ...faces].join("\n") +
         "\n",
     );
     return header;
