@@ -1094,23 +1094,9 @@ background(() => {
       return Math.acos(Math.min(1, cos));
     };
 
-  // The clouds keep their side of the sky and its curve: each one turned
-  // round the centre of the sky towards where it stood on the old line,
-  // just inside the walls and facing in.
-  for (let i = 0; i < 30; i++) {
-    // Two low ones from the far right cross to the far left, below and
-    // past the sun.
-    const crossed = i === 15 || i === 23,
-      along = Math.sin(i * 73) * 155 * (crossed ? -1 : 1),
-      y = 26 + ((i * 47) % 98),
-      r = 146 - i * 0.22,
-      w = 10 + ((i * 31) % 28);
-    const turn = Math.atan2(along, 113),
-      where = [r * Math.sin(turn), y, 30 + r * Math.cos(turn)],
-      off = apart(where, sun);
-
-    // None behind the sun, and only every other one round it.
-    if (off < 0.14 || (off < 0.3 && i % 2 && !crossed)) continue;
+  // A cloud w wide at height y, r from the centre of the sky, turned by
+  // turn round it and facing in.
+  const cloud = (turn, y, r, w) =>
     local(0, 30, -turn, () => {
       poly(
         0xffedb2,
@@ -1123,7 +1109,30 @@ background(() => {
       poly(0xfff5cf, [-w, y, r], [0, y + 4, r], [-w * 0.14, y + 6, r]);
       poly(0xfff5cf, [0, y + 4, r], [0.4 * w, y + 2, r], [-w * 0.14, y + 6, r]);
     });
+
+  // The clouds keep their side of the sky and its curve: each one turned
+  // round the centre of the sky towards where it stood on the old line,
+  // just inside the walls.
+  for (let i = 0; i < 30; i++) {
+    // Two low ones from the far right cross to the far left, past the sun
+    // and a little higher.
+    const crossed = i === 15 || i === 23,
+      along = Math.sin(i * 73) * 155 * (crossed ? -1 : 1),
+      y = 26 + ((i * 47) % 98) + (crossed ? 15 : 0),
+      r = 146 - i * 0.22,
+      w = 10 + ((i * 31) % 28);
+    const turn = Math.atan2(along, 113),
+      where = [r * Math.sin(turn), y, 30 + r * Math.cos(turn)],
+      off = apart(where, sun);
+
+    // None behind the sun, and only every other one round it.
+    if (off < 0.14 || (off < 0.3 && i % 2 && !crossed)) continue;
+    cloud(turn, y, r, w);
   }
+
+  // One passes in front of the sun, nearer than its disk, across its lower
+  // part.
+  cloud(Math.atan2(sun[0], sun[2] - 30), sun[1] - 9, 100, 24);
 });
 console.log(
   save(
