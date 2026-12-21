@@ -481,12 +481,19 @@ export function createModel({ eye, shadePolygon } = {}) {
       visible.map((f) => f.slice(3, 6).join()),
       visible.map((f) => backgroundFaces.has(f)),
     );
+
+    // The same three corners drawn twice, by two polygons sharing a
+    // triangle, say so.
+    const same = (f, g) =>
+      f.slice(0, 3).every((v) => g.slice(0, 3).includes(v));
     for (const [k, j] of hidden) {
       gone.add(visible[k]);
       reportPiece(
         "coperti",
         [corners(visible[k])],
-        "coperto da facce sullo stesso piano disegnate dopo",
+        same(visible[k], visible[j])
+          ? "lo stesso triangolo disegnato due volte"
+          : "coperto da facce sullo stesso piano disegnate dopo",
         corners(visible[j]),
       );
     }

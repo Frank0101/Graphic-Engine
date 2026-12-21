@@ -1019,15 +1019,20 @@ for (const s of [-1, 1]) {
       }
     });
   }
-  // The shadows of the lamps fall away from the sun, as long as their
-  // height across the ground at the sun's slope, as wide as their bases.
-  const reach = 9.25 / sun[1],
-    [dx, dz] = [-sun[0] * reach, -(sun[2] - 30) * reach],
-    side = Math.hypot(dx, dz),
-    [px, pz] = [-dz / side, dx / side];
+
+  // The shadows of the lamps point straight away from the sun as it is
+  // drawn, each as long as a lamp 9.25 m high casts under the sun's slope
+  // seen from the centre of the sky: the shadow of a post as square as its
+  // base.
+  const length = (9.25 * Math.hypot(sun[0], sun[2] - 30)) / sun[1];
   for (let i = 0; i < 7; i++) {
     const x = s * (32 + i * 3.6),
-      z = -9 - i * 12;
+      z = -9 - i * 12,
+      away = Math.hypot(x - sun[0], z - sun[2]),
+      [dx, dz] = [
+        ((x - sun[0]) * length) / away,
+        ((z - sun[2]) * length) / away,
+      ];
     box(x, 0, z, 2, 1.2, 2);
     taper(x, 1.2, z, 0.36, 5, 0.19, lead);
     box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone);
@@ -1036,10 +1041,12 @@ for (const s of [-1, 1]) {
     outward(
       0xad9587,
       [0, 1, 0],
-      [x - px, 0.03, z - pz],
-      [x + px, 0.03, z + pz],
-      [x + px + dx, 0.03, z + pz + dz],
-      [x - px + dx, 0.03, z - pz + dz],
+      [x - 1, 0.03, z + 1],
+      [x - 1, 0.03, z - 1],
+      [x - 1 + dx, 0.03, z - 1 + dz],
+      [x + 1 + dx, 0.03, z - 1 + dz],
+      [x + 1 + dx, 0.03, z + 1 + dz],
+      [x + 1, 0.03, z + 1],
     );
   }
 }

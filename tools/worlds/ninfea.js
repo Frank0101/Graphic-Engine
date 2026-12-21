@@ -185,12 +185,13 @@ function lily(x, z, radius, angle, bloom, hue) {
           const base = p(0.05, 0.12, 0),
             tip = p(length, height, 0),
             spine = p(length * 0.59, height * 0.68 + 0.04, 0);
+
+          // The inner half covers the spine, so the outer one ends at the tip.
           poly(
             outer,
             base,
             p(length * 0.55, height * 0.61, -length * 0.28),
             tip,
-            spine,
           );
           poly(
             inner,
@@ -337,7 +338,8 @@ lily(1.74, 2.8, 1.26, 2.72, true, 1);
 lily(3.56, 5.03, 0.91, 3.6, false, 2);
 lily(-3.04, 5.7, 0.85, 1.96, true, 1);
 
-function tube(rings, sides, colors) {
+// Leave out a cap that always ends inside another solid, which closes the tube.
+function tube(rings, sides, colors, { start = true, end = true } = {}) {
   const at = ([x, y, z, r], i) => {
     const a = (i * tau) / sides;
     return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
@@ -352,9 +354,9 @@ function tube(rings, sides, colors) {
       poly(color, a, b, c);
       poly(color, a, c, d);
     }
-  const end = (ring) => Array.from({ length: sides }, (_, i) => at(ring, i));
-  poly(colors[0], ...end(rings[0]).reverse());
-  poly(colors.at(-1), ...end(rings.at(-1)));
+  const cap = (ring) => Array.from({ length: sides }, (_, i) => at(ring, i));
+  if (start) poly(colors[0], ...cap(rings[0]).reverse());
+  if (end) poly(colors.at(-1), ...cap(rings.at(-1)));
 }
 
 const bark = [
@@ -382,6 +384,7 @@ function willow(x, z, h, width, r, far = false) {
     ],
     far ? 7 : 8,
     timber,
+    { start: !far },
   );
   const count = far ? 2 : 4;
   for (let i = 0; i < count; i++) {
@@ -405,6 +408,7 @@ function willow(x, z, h, width, r, far = false) {
       ],
       5,
       timber,
+      { end: false },
     );
     const color = far ? canopy[2] : pick(r, canopy);
     oval(
@@ -438,6 +442,7 @@ function willow(x, z, h, width, r, far = false) {
         ],
         5,
         timber,
+        { end: false },
       );
     }
 }
@@ -492,13 +497,9 @@ function vine(x, y, z, length, phase) {
         sign = i % 2 === 0 ? 1 : -1;
       const tip = [x + sign * (0.3 + 0.12 * Math.sin(i)), y - 0.3, z - 0.1];
       const fold = [x + 0.17 * sign, y - 0.14, z - 0.12];
-      poly(
-        0x396752,
-        [x, y, z],
-        [x + 0.29 * sign, y - 0.06, z + 0.05],
-        tip,
-        fold,
-      );
+
+      // The lighter half covers the fold, so the darker one ends at the tip.
+      poly(0x396752, [x, y, z], [x + 0.29 * sign, y - 0.06, z + 0.05], tip);
       poly(0x589167, [x, y, z], fold, tip, [
         x + 0.085 * sign,
         y - 0.22,
@@ -687,7 +688,6 @@ for (const [x, z, h] of [
   [1.47, -1.94, 0.43],
   [1.28, -1.88, 0.25],
   [1.58, -2.02, 0.31],
-  [-7.25, 6.91, 0.31],
 ]) {
   tube(
     [
@@ -696,6 +696,7 @@ for (const [x, z, h] of [
     ],
     6,
     [0x827190, 0xab8faa, 0xceabc1],
+    { end: false },
   );
   oval(
     [x + 0.03, h * 0.7, z],

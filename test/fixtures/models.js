@@ -197,6 +197,18 @@ const fixtures = {
     fixtures.wallOverBlock(model, true);
   },
 
+  // A quad and, drawn after it, one of the triangles of its fan.
+  sharedTriangle({ poly }) {
+    const [a, b, c, d] = [
+      [0, 1, 20],
+      [2, 1, 20],
+      [2, 3, 20],
+      [0, 3, 20],
+    ];
+    poly(stone, a, b, c, d);
+    poly(shadow, a, c, d);
+  },
+
   boxInBox({ box }) {
     box(0, 0, 20, 4, 4, 4, ...colors);
     box(0, 1, 20, 1, 1, 1, ...colors);
