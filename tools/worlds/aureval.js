@@ -1098,7 +1098,10 @@ background(() => {
   // round the centre of the sky towards where it stood on the old line,
   // just inside the walls and facing in.
   for (let i = 0; i < 30; i++) {
-    const along = Math.sin(i * 73) * 155,
+    // Two low ones from the far right cross to the far left, below and
+    // past the sun.
+    const crossed = i === 15 || i === 23,
+      along = Math.sin(i * 73) * 155 * (crossed ? -1 : 1),
       y = 26 + ((i * 47) % 98),
       r = 146 - i * 0.22,
       w = 10 + ((i * 31) % 28);
@@ -1107,7 +1110,7 @@ background(() => {
       off = apart(where, sun);
 
     // None behind the sun, and only every other one round it.
-    if (off < 0.14 || (off < 0.3 && i % 2)) continue;
+    if (off < 0.14 || (off < 0.3 && i % 2 && !crossed)) continue;
     local(0, 30, -turn, () => {
       poly(
         0xffedb2,
