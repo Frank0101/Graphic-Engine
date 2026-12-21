@@ -1113,7 +1113,8 @@ background(() => {
     if (along < 0) {
       const z = 143 - depth;
       if (Math.hypot(along, z - 30) < 149) cloud(along, z, 0, y, w);
-    } else {
+    } else if (i !== 2 && i !== 23) {
+      // The highest and the lowest of this side are left out.
       const turn = Math.atan2(along, 113),
         r = 146 - depth;
       cloud(r * Math.sin(turn), 30 + r * Math.cos(turn), turn, y, w);
