@@ -163,7 +163,7 @@ export function diagnostics(
       const level = ["ERRORE", "AVVISO", "INFO"][priority(kind)];
 
       // One category on request; errors always show, since they block.
-      if (only && kind !== only && !errors.has(kind)) continue;
+      if (only && !kind.includes(only) && !errors.has(kind)) continue;
       if (errors.has(kind)) failed = true;
       const amount = bounds ? count + " in zona su " + total : count;
 
@@ -210,7 +210,7 @@ const help = `node tools/diagnostics.js <mondo> [--groups] [--all] [--only categ
 Esegue il generatore una volta su un TXT temporaneo. I filtri valgono anche per le INFO sulle modifiche automatiche.
 --groups   Raggruppa ogni categoria per righe del generatore (senza, per cubi di 8 m): i 12 gruppi più numerosi con un esempio ciascuno.
 --all      Con --groups mostra tutti i gruppi; senza, tutti gli esempi, uno per riga.
---only     Mostra solo la categoria indicata, ad esempio --only "quasi sepolti". Gli errori restano sempre visibili.
+--only     Mostra solo le categorie che contengono il testo indicato, ad esempio --only "quasi sepolti" o --only collassati. Gli errori restano sempre visibili.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
 Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
 I totali e gli errori bloccanti riguardano sempre il mondo intero.

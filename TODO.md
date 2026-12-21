@@ -10,7 +10,7 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 - **Aperture ad anello.** Un pezzo aperto su un anello, come le rovine delle capanne di Nuraxi appoggiate al terreno (56 `pezzi non chiusi`, «apertura con un foro»), non viene mai certificato: le chiusure dell'analisi coprono un contorno alla volta e non sanno descrivere un foro. Da valutare se trattare il foro sottraendolo alla chiusura esterna.
 - **Fogli che chiudono un volume.** Una superficie a due facce non conta come chiusura: un pezzo aperto coperto solo da un foglio non diventa un solido, anche quando nessun punto esplorabile ne vede l'interno. Esempio: le case di Neravia con le falde del tetto a due facce, come erano prima del 15 dicembre (commit `3eddf50`), dove la falda passa sopra il cornicione senza spigoli in comune con i muri. Da valutare se `save()` può riconoscere questi casi.
 - **`quasi chiusi`.** Aggiungere nella skill un esempio preso da un caso reale.
-- **`background()`.** Toglie i pezzi dai controlli dei solidi. Sostituirlo con un indicatore stretto e verificato, dopo aver misurato i suoi usi in ogni mondo.
+- **`background()`.** Toglie i pezzi dai controlli dei solidi. Sostituirlo con un indicatore stretto e verificato, dopo aver misurato i suoi usi in ogni mondo. Esempio: in Umbra la fascia sotto l'ombra, l'immagine della faccia inferiore del disco, è a una faccia dentro `background()`; ci si può girare dietro e da lì sparisce, ma `save()` non lo dice.
 
 ## Mondi e skill
 

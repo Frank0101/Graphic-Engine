@@ -872,7 +872,8 @@ corners.forEach(([x, z], k) =>
         .filter((a, k, list) => k === 0 || a - list[k - 1] > 1e-6);
 
       // A closed ring comes back to the first joint of the next course;
-      // round the door the ledge ends on the jambs of the course above.
+      // round the door the ledge ends on the jambs of the course above,
+      // leaving out the joints that repeat a jamb.
       ring =
         o1 - o0 > 359.999 && inner.length
           ? [...inner, inner[0] + 360]
@@ -880,7 +881,9 @@ corners.forEach(([x, z], k) =>
             ? [
                 next.cuts[0][0],
                 ...inner.filter(
-                  (a) => a > next.cuts[0][0] && a < next.cuts.at(-1)[0],
+                  (a) =>
+                    a > next.cuts[0][0] + 1e-6 &&
+                    a < next.cuts.at(-1)[0] - 1e-6,
                 ),
                 next.cuts.at(-1)[0],
               ]
@@ -904,19 +907,21 @@ corners.forEach(([x, z], k) =>
       top.push({ a: s1, p }, ...under);
 
       // Seen from the axis at its own height: the faces high up lean a
-      // little, and an eye far below would take them for floors.
+      // little, and an eye far below would take them for floors. Turned
+      // round its first corner, so that the fan never starts on the top
+      // edge, where the points under the joints lie in a row.
+      const face = [
+        at(r0)(s0, y0),
+        at(r0)(e0, y0),
+        q,
+        ...under.map(({ p }) => p).reverse(),
+        p,
+      ];
       poly(
         tones[k],
-        ...toward(
-          [x, (y0 + y1) / 2, z],
-          [
-            at(r0)(s0, y0),
-            at(r0)(e0, y0),
-            q,
-            ...under.map(({ p }) => p).reverse(),
-            p,
-          ],
-        ),
+        ...(toward([x, (y0 + y1) / 2, z], face) === face
+          ? face
+          : [face[0], ...face.slice(1).reverse()]),
       );
     }
     top.push({ a: o1, p: at(r0)(o1, y1) });
@@ -1299,10 +1304,13 @@ for (const [z, x0, slope, bend] of [
       y,
       v,
     ];
+
+    // The foot of the brazier, wider, closes the top.
     solid(
       around(x, z, 0.3, 0, 6, -120).map(bent),
       around(x, z, 0.225, 0.6, 6, -120).map(bent),
       rock,
+      false,
     );
     brazier(x, z, 0.6, bent);
   }
@@ -1375,7 +1383,7 @@ function hut(name, x, z, r, top, a0, door) {
     y,
     z + u[1] * rad + t[1] * tan,
   ];
-  const slab = (r0, r1, t0, t1, y0, y1) =>
+  const slab = (r0, r1, t0, t1, y0, y1, lid = true) =>
     solid(
       [
         local(r1, t0, y0),
@@ -1390,10 +1398,13 @@ function hut(name, x, z, r, top, a0, door) {
         local(r0, t0, y1),
       ],
       rock,
+      lid,
     );
+
+  // The lintel, wider, closes the tops of the jambs.
   const w = 0.31 * r;
-  slab(r - 0.3, r + 0.3, -w - 0.408, -w, 0, top - h);
-  slab(r - 0.3, r + 0.3, w, w + 0.408, 0, top - h);
+  slab(r - 0.3, r + 0.3, -w - 0.408, -w, 0, top - h, false);
+  slab(r - 0.3, r + 0.3, w, w + 0.408, 0, top - h, false);
   slab(r - 0.36, r + 0.36, -w - 0.6, w + 0.6, top - h, top - h + 0.48);
   poly(
     0xffc467,

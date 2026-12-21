@@ -681,7 +681,9 @@ export function createModel({ eye, shadePolygon } = {}) {
               [corners(faces[i])],
               kind === "degeneri"
                 ? "poligono senza area"
-                : "triangolo del ventaglio senza area: vertici allineati",
+                : "triangolo del ventaglio senza area: il primo vertice è " +
+                    "in linea con altri due · ventaglio da " +
+                    point(corners(faces[i])[0]),
             );
       }
       first = end;

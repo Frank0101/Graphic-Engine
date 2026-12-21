@@ -256,3 +256,17 @@ test("With only, only one category is shown", (t) => {
   assert.match(text, /allineati: 1/);
   assert.doesNotMatch(text, /aperti/);
 });
+
+test("With only, part of a name is enough", (t) => {
+  const { report, result } = capture(t, { only: "vertici ripetuti" });
+  report(
+    "triangoli con vertici ripetuti scartati",
+    [0, 0, 0],
+    [0, 0, 0],
+    [1, 0, 0],
+  );
+  report("allineati", [0, 0, 0], [1, 0, 1], [3, 0, 1]);
+  const text = result();
+  assert.match(text, /triangoli con vertici ripetuti scartati: 1/);
+  assert.doesNotMatch(text, /allineati/);
+});

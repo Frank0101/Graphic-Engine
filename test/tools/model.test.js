@@ -58,7 +58,10 @@ test("Invalid geometry cannot overwrite an existing TXT", (t) => {
 
 test("A collinear fan edge is reported without deleting the polygon", (t) => {
   const { run } = fixture(t, "fan");
-  assert.match(run(), /AVVISO allineati: 1/);
+  assert.match(
+    run(),
+    /AVVISO allineati: 1 \(.*il primo vertice è in linea con altri due · ventaglio da 0,1,20/,
+  );
 });
 
 test("Edges walked twice in the same direction or by three faces are errors", (t) => {
