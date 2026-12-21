@@ -13,8 +13,9 @@
 //  - laid(s): solid s is a flat piece laid on something, with a surface
 //    right behind it, as a window on a wall, or sunk into a solid behind:
 //    never seen from behind, it needs no thickness;
-//  - shut(i, n): nothing is seen of face i from the side of n, as for a
-//    window with the wall right behind it;
+//  - blind(t, n, i): nothing is seen of polygon t, on face i or on no
+//    solid face, from the side of n, as for a window with the wall right
+//    behind it;
 //  - turned(s): solid s is a flat piece laid on something in front of it,
 //    drawn the wrong way round: never seen from the front, it is laid once
 //    turned;
@@ -548,6 +549,11 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // there, or a solid it is sunk into.
   const shut = (i, n) => covered(corners[i], n, i, solid[i]);
 
+  // The same for a polygon t on face i, or on no solid face at all, as a
+  // double-sided one.
+  const blind = (t, n, i) =>
+    i === undefined ? covered(t, n, -1, -1) : covered(t, n, i, solid[i]);
+
   // A face is laid when it is shut behind. With Y up, the right-hand
   // normal points behind a one-sided face.
   const behind = (i) => !normals[i] || shut(i, normals[i]);
@@ -971,7 +977,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     checkEdges,
     checkNear,
     normals,
-    shut,
+    blind,
     pieces,
     enclosure,
     container,
@@ -1138,7 +1144,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
         i: a.i,
         j: b.i,
         overlap,
-        at: common(t, patch(a, b), a.n),
+        region: common(t, patch(a, b), a.n),
       });
   }
   return { hidden, partial };
@@ -1166,14 +1172,14 @@ const within = (p, u, k, e) =>
     e,
   );
 
-// The centre of the part of triangle t inside the coplanar triangle u.
+// The part of triangle t inside the coplanar triangle u.
 function common(t, u, n) {
   let part = t;
   for (let k = 0; k < 3 && part.length > 2; k++) {
     const e = inward(u, k, n);
     if (e) [part] = split(part, (p) => within(p, u, k, e));
   }
-  return centroid(part.length > 2 ? part : t);
+  return part.length > 2 ? part : t;
 }
 
 // Whether triangles given by their corners close up, T-junctions included.

@@ -186,6 +186,17 @@ const fixtures = {
   },
 
   // A small box inside a larger one: nothing of it is ever seen.
+  // A double-sided wall with a block flush behind it, of another colour.
+  // A panel 30 cm in front hides where they overlap, as for a window.
+  wallOverBlock({ box, doubleSided, panel }, screen = false) {
+    doubleSided(() => panel(0, 0, 20, 4, 4, stone));
+    box(0, 1, 20.5, 1, 1, 1, shadow, shadow, shadow);
+    if (screen) panel(0, 0.5, 19.7, 2, 2, top);
+  },
+  screenedWall(model) {
+    fixtures.wallOverBlock(model, true);
+  },
+
   boxInBox({ box }) {
     box(0, 0, 20, 4, 4, 4, ...colors);
     box(0, 1, 20, 1, 1, 1, ...colors);

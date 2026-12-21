@@ -340,7 +340,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         laid,
         turned,
         pieces,
-        shut,
+        blind,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
@@ -495,30 +495,44 @@ export function createModel({ eye, shadePolygon } = {}) {
     // a window on a wall, a surface right in front of the visible side
     // hides the overlap from every reachable point.
     const index = new Map(F.map((f, i) => [f, i]));
-    const unseenSide = (f) => {
-      const i = index.get(f),
-        n = normal(corners(f));
-      return (
-        i !== undefined &&
-        !!n &&
-        shut(
-          i,
-          n.map((v) => -v),
-        )
-      );
+
+    // A one-sided face shows the overlap on its visible side, against
+    // its right-hand normal. A double-sided one shows it where the other
+    // face looks from, or on both sides if that one is double-sided too.
+    // Only the region they share needs a surface in front of it.
+    const unseen = (f, g, region) => {
+      const n = normal(corners(f)),
+        m = normal(corners(g));
+      if (!n) return false;
+      const sides =
+        f[6] !== 2
+          ? [n.map((v) => -v)]
+          : g[6] !== 2 && m
+            ? [m.map((v) => -v)]
+            : [n, n.map((v) => -v)];
+      return sides.every((side) => blind(region, side, index.get(f)));
     };
 
-    // Each triangle once, named after the face it shares most with.
+    // Each triangle once, named after the face it shares most with. Silent
+    // when every region it shares is hidden, as for a window on a wall.
     const shared = new Map();
-    for (const { i, j, overlap, at } of partial) {
-      const s = shared.get(i) ?? { faces: 0, area: 0, j, most: 0, at };
+    for (const { i, j, overlap, region } of partial) {
+      const s = shared.get(i) ?? {
+        faces: 0,
+        area: 0,
+        j,
+        most: 0,
+        region,
+        seen: false,
+      };
       s.faces++;
       s.area += overlap;
-      if (overlap > s.most) [s.j, s.most, s.at] = [j, overlap, at];
+      if (overlap > s.most) [s.j, s.most, s.region] = [j, overlap, region];
+      s.seen ||= !unseen(visible[i], visible[j], region);
       shared.set(i, s);
     }
-    for (const [i, { faces, area, j, at }] of shared)
-      if (!unseenSide(visible[i]))
+    for (const [i, { faces, area, j, region, seen }] of shared)
+      if (seen)
         reportPiece(
           "sovrapposti",
           [corners(visible[i])],
@@ -527,7 +541,7 @@ export function createModel({ eye, shadePolygon } = {}) {
             " m²" +
             (faces > 1 ? " con " + faces + " facce" : "") +
             " · attorno a " +
-            point(at) +
+            point(centroid(region)) +
             " · " +
             (j > i ? "coperto dall'altro" : "copre l'altro"),
           corners(visible[j]),

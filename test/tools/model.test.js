@@ -288,6 +288,11 @@ test("A strip past the plane of a concave edge is still inside", (t) => {
   assert.match(fixture(t, "ledgeOnCorner").run(), /, interni: 0,/);
 });
 
+test("A double-sided face hides an overlap behind a surface in front", (t) => {
+  assert.match(fixture(t, "wallOverBlock").run(), /AVVISO sovrapposti/);
+  assert.doesNotMatch(fixture(t, "screenedWall").run(), /sovrapposti/);
+});
+
 test("A fan that folds back over a concave outline is a warning", (t) => {
   const model = createModel();
   model.poly(0x808080, [0, 0, 0], [4, 0, 0], [4, 0, 4], [2, 0, 1], [0, 0, 4]);
