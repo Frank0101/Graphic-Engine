@@ -59,7 +59,7 @@ Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane.
 
 ### Umbra
 
-[Nebulose e anelli attorno al buco nero](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [UMBRA.TXT](docs/worlds/UMBRA.TXT) · 20.158 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/worlds/umbra.js`.
+[L’orizzonte degli eventi](https://frank0101.github.io/Graphic-Engine/?world=umbra) · [UMBRA.TXT](docs/worlds/UMBRA.TXT) · 20.158 vertici e 27.171 triangoli. Per rigenerarlo esegui `node tools/worlds/umbra.js`.
 
 Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui un gigante ad anelli, in un cielo di stelle e nebulose. Il disco si curva sopra l’ombra e una fascia più sottile ricompare sotto, come approssimazione geometrica della lente gravitazionale. Gira la visuale per vedere i pianeti alle tue spalle.
 

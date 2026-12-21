@@ -54,10 +54,11 @@ export function diagnostics(
   // The bounds apply to an entire connected double-sided piece. other,
   // the triangle that covers them or a description, is named after note;
   // given as a function, it is worked out only for an example shown.
-  function reportPiece(kind, triangles, note = "", other) {
+  // part, when given, names the reports to count apart, as «di cui».
+  function reportPiece(kind, triangles, note = "", other, part) {
     const selected = !bounds || triangles.every((t) => t.every(inBounds));
     triangles.forEach((triangle) =>
-      record(kind, triangle, selected, note, other),
+      record(kind, triangle, selected, note, other, part),
     );
   }
 
@@ -92,7 +93,7 @@ export function diagnostics(
     return other && locate?.(other);
   }
 
-  function record(kind, points, selected, note, other) {
+  function record(kind, points, selected, note, other, part) {
     const where = locate?.(points);
 
     // A group named after the generator lines leaves them out of its example.
@@ -106,11 +107,18 @@ export function diagnostics(
       );
     };
     if (!issues.has(kind))
-      issues.set(kind, { count: 0, total: 0, examples: [], groups: new Map() });
+      issues.set(kind, {
+        count: 0,
+        total: 0,
+        examples: [],
+        groups: new Map(),
+        parts: 0,
+      });
     const entry = issues.get(kind);
     entry.total++;
     if (!selected) return;
     entry.count++;
+    if (part) [entry.part, entry.parts] = [part, entry.parts + 1];
     if (groups) {
       // One group per generator line; without one, round both endpoints to
       // centimetres and bin their midpoint by 8 m.
@@ -127,8 +135,15 @@ export function diagnostics(
             .join(",") +
           "]";
       if (!entry.groups.has(key))
-        entry.groups.set(key, { count: 0, example: example(null), points });
-      entry.groups.get(key).count++;
+        entry.groups.set(key, {
+          count: 0,
+          example: example(null),
+          points,
+          parts: 0,
+        });
+      const group = entry.groups.get(key);
+      group.count++;
+      if (part) group.parts++;
       return;
     }
     if (all || entry.examples.length < 3) entry.examples.push(example());
@@ -139,9 +154,12 @@ export function diagnostics(
     const priority = (kind) =>
       errors.has(kind) ? 0 : warnings.has(kind) ? 1 : 2;
     let failed = false;
-    for (const [kind, { count, total, examples, groups }] of [...issues].sort(
-      ([a], [b]) => priority(a) - priority(b),
-    )) {
+
+    // How many of the reports counted are of the part named apart.
+    const of = (parts, part) => (parts ? ", di cui " + parts + " " + part : "");
+    for (const [kind, { count, total, examples, groups, part, parts }] of [
+      ...issues,
+    ].sort(([a], [b]) => priority(a) - priority(b))) {
       const level = ["ERRORE", "AVVISO", "INFO"][priority(kind)];
 
       // One category on request; errors always show, since they block.
@@ -152,7 +170,7 @@ export function diagnostics(
       // With --all and no groups, every example on its own line.
       const sample =
         examples.length && !all ? " (" + examples.join(" | ") + ")" : "";
-      lines.push(level + " " + kind + ": " + amount + sample);
+      lines.push(level + " " + kind + ": " + amount + of(parts, part) + sample);
       if (all) for (const example of examples) lines.push("  " + example);
       const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
       const shown = all ? ranked.length : 12;
@@ -162,6 +180,7 @@ export function diagnostics(
             key +
             "  ×" +
             unit(kind, group.points, group.count) +
+            of(group.parts, part) +
             "  " +
             group.example,
         );

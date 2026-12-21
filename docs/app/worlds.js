@@ -31,7 +31,7 @@ export const worlds = [
   {
     id: "umbra",
     name: "Umbra",
-    subtitle: "Nebulose e anelli attorno al buco nero",
+    subtitle: "L’orizzonte degli eventi",
     file: "UMBRA.TXT?v=6",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
   },

@@ -106,6 +106,20 @@ test("Without groups, all lists every example on its own line", (t) => {
   assert.equal(text.match(/^  \d/gm).length, 5);
 });
 
+test("A part of the reports is counted apart, in all and in each group", (t) => {
+  const { reportPiece, result } = capture(t, { groups: true });
+  const t1 = [
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 0, 1],
+  ];
+  reportPiece("interni", [t1, t1], "", undefined, "in poligoni interi");
+  reportPiece("interni", [t1]);
+  const text = result();
+  assert.match(text, /INFO interni: 3, di cui 2 in poligoni interi\n/);
+  assert.match(text, /×3 triangoli, di cui 2 in poligoni interi /);
+});
+
 test("A group names what it counts", (t) => {
   const { report, reportPiece, result } = capture(t, { groups: true });
   const t1 = [

@@ -278,7 +278,10 @@ test("Openings on different planes are each closed by their own support", (t) =>
 });
 
 test("A strip past the plane of a concave edge is still inside", (t) => {
-  assert.match(fixture(t, "stripInCorner").run(), /INFO interni: 1 /);
+  assert.match(
+    fixture(t, "stripInCorner").run(),
+    /INFO interni: 1, di cui 1 in poligoni interi \(/,
+  );
   assert.match(fixture(t, "ledgeOnCorner").run(), /, interni: 0,/);
 });
 

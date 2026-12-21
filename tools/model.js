@@ -451,7 +451,26 @@ export function createModel({ eye, shadePolygon } = {}) {
         for (const i of list)
           single.set(twoSided[i], "pezzo chiuso, visto solo da fuori");
       }
-    for (const f of gone) reportPiece("interni", [corners(f)], "", inside(f));
+
+    // A face whose whole polygon is gone could be left out of the generator
+    // without splitting the polygon.
+    const kept = new Set(remaining.filter((f) => !gone.has(f)));
+    let start = 0;
+    const whole = new Set();
+    for (const end of fanEnds) {
+      const polygon = faces.slice(start, end);
+      if (!polygon.some((f) => kept.has(f)))
+        for (const f of polygon) whole.add(f);
+      start = end;
+    }
+    for (const f of gone)
+      reportPiece(
+        "interni",
+        [corners(f)],
+        "",
+        inside(f),
+        whole.has(f) && "in poligoni interi",
+      );
     const visible = remaining.filter((f) => !gone.has(f));
 
     // Coplanar faces are drawn in file order: one covered by later ones is
