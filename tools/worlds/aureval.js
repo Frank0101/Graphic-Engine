@@ -948,6 +948,9 @@ const skyHalf = 152;
 // The river, where the walls of the sky begin.
 const river = -3.6;
 
+// The sun, low in the west, far enough to light the scene as from afar.
+const sun = [-87, 85, 104];
+
 // The river, seen only from above: a square as wide as the sky, centred
 // on it.
 boundary(() =>
@@ -1016,6 +1019,12 @@ for (const s of [-1, 1]) {
       }
     });
   }
+  // The shadows of the lamps fall away from the sun, as long as their
+  // height across the ground at the sun's slope, as wide as their bases.
+  const reach = 9.25 / sun[1],
+    [dx, dz] = [-sun[0] * reach, -(sun[2] - 30) * reach],
+    side = Math.hypot(dx, dz),
+    [px, pz] = [-dz / side, dx / side];
   for (let i = 0; i < 7; i++) {
     const x = s * (32 + i * 3.6),
       z = -9 - i * 12;
@@ -1023,12 +1032,14 @@ for (const s of [-1, 1]) {
     taper(x, 1.2, z, 0.36, 5, 0.19, lead);
     box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone);
     taper(x, 7.8, z, 1, 1.45, 0, lead, 4);
-    poly(
+
+    outward(
       0xad9587,
-      [x - 1, 0.03, z - 1],
-      [x + 1, 0.03, z - 1],
-      [x + 7, 0.03, z + 3],
-      [x + 5, 0.03, z + 3],
+      [0, 1, 0],
+      [x - px, 0.03, z - pz],
+      [x + px, 0.03, z + pz],
+      [x + px + dx, 0.03, z + pz + dz],
+      [x - px + dx, 0.03, z - pz + dz],
     );
   }
 }
@@ -1074,9 +1085,6 @@ boundary(() => {
       poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
     });
 });
-
-// The sun, low in the west.
-const sun = [-87, 85, 104];
 
 background(() => {
   for (const [i, c] of [
