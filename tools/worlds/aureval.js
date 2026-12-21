@@ -945,15 +945,18 @@ for (const s of [-1, 1])
 // sides 150 m from its centre at z = 30, its corners about 151.3 m away.
 const skyHalf = 152;
 
+// The river, where the walls of the sky begin.
+const river = -3.6;
+
 // The river, seen only from above: a square as wide as the sky, centred
 // on it.
 boundary(() =>
   poly(
     0x82a6af,
-    [-skyHalf, -3.6, 30 - skyHalf],
-    [skyHalf, -3.6, 30 - skyHalf],
-    [skyHalf, -3.6, 30 + skyHalf],
-    [-skyHalf, -3.6, 30 + skyHalf],
+    [-skyHalf, river, 30 - skyHalf],
+    [skyHalf, river, 30 - skyHalf],
+    [skyHalf, river, 30 + skyHalf],
+    [-skyHalf, river, 30 + skyHalf],
   ),
 );
 for (let i = -11; i <= 11; i++) {
@@ -1044,7 +1047,7 @@ background(() =>
 
 // Warm horizon, blue zenith and concentric aureole.
 const bands = [
-  [-30, 0xffde95],
+  [river, 0xffde95],
   [12, 0xffe59e],
   [24, 0xffdf92],
   [38, 0xffd68b],
