@@ -25,7 +25,7 @@ export const worlds = [
     id: "aureval",
     name: "Auréval",
     subtitle: "La cattedrale del sole",
-    file: "AUREVAL.TXT?v=16",
+    file: "AUREVAL.TXT?v=17",
     spawn: { x: 0, y: -1.718, z: -68, yaw: 0, pitch: 0.37 },
   },
   {

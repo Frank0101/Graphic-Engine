@@ -1074,11 +1074,26 @@ boundary(() => {
       poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
     });
 });
+
+// The sun, low in the west.
+const sun = [-87, 85, 104];
+
 background(() => {
   for (const [i, c] of [
     0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
   ].entries())
-    disk(-87, 85, 104 - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
+    disk(sun[0], sun[1], sun[2] - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
+
+  // The angle between two points seen from the start in worlds.js.
+  const eye = [0, 1.718, -68],
+    apart = (p, q) => {
+      const [u, v] = [p, q].map((t) => t.map((c, k) => c - eye[k]));
+      const cos =
+        u.reduce((sum, c, k) => sum + c * v[k], 0) /
+        (Math.hypot(...u) * Math.hypot(...v));
+      return Math.acos(Math.min(1, cos));
+    };
+
   // The clouds keep their side of the sky and its curve: each one turned
   // round the centre of the sky towards where it stood on the old line,
   // just inside the walls and facing in.
@@ -1087,8 +1102,13 @@ background(() => {
       y = 26 + ((i * 47) % 98),
       r = 146 - i * 0.22,
       w = 10 + ((i * 31) % 28);
-    if (Math.hypot(along + 79, y - 111) < 38) continue;
-    local(0, 30, -Math.atan2(along, 113), () => {
+    const turn = Math.atan2(along, 113),
+      where = [r * Math.sin(turn), y, 30 + r * Math.cos(turn)],
+      off = apart(where, sun);
+
+    // None behind the sun, and only every other one round it.
+    if (off < 0.14 || (off < 0.3 && i % 2)) continue;
+    local(0, 30, -turn, () => {
       poly(
         0xffedb2,
         [-w, y, r],
