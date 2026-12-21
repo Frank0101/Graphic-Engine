@@ -53,7 +53,7 @@ export const worlds = [
     id: "brumalia",
     name: "Brumalia",
     subtitle: "Il mercatino degli gnomi",
-    file: "BRUMALIA.TXT?v=5",
+    file: "BRUMALIA.TXT?v=6",
     spawn: { x: 0, y: -1.7, z: -66, yaw: 0, pitch: 0.1 },
   },
   {

@@ -88,9 +88,13 @@ const lit = (color, ...points) =>
   poly(shade(color, normalOf(points)), ...points);
 
 // A polygon turned to show the side that faces along hint; glow keeps its
-// colour, like the lights and the lit windows.
+// colour, like the lights and the lit windows. The fan keeps its first
+// point when the polygon is turned.
 function face(color, points, hint, glow = false) {
-  const shown = dot(normalOf(points), hint) < 0 ? points.toReversed() : points;
+  const shown =
+    dot(normalOf(points), hint) < 0
+      ? [points[0], ...points.slice(1).reverse()]
+      : points;
   if (glow) poly(color, ...shown);
   else lit(color, ...shown);
 }
@@ -125,14 +129,14 @@ function loft(rings, color, bottom = true, top = true) {
     lit(tone(0, 0), ...rings[0].toReversed());
 }
 
-const box = (x0, x1, y0, y1, z0, z1, color, bottom = true) => {
+const box = (x0, x1, y0, y1, z0, z1, color, bottom = true, top = true) => {
   const rect = (y) => [
     [x0, y, z0],
     [x1, y, z0],
     [x1, y, z1],
     [x0, y, z1],
   ];
-  loft([rect(y0), rect(y1)], color, bottom);
+  loft([rect(y0), rect(y1)], color, bottom, top);
 };
 
 // An ellipsoid in rows from the bottom to the top.
@@ -178,7 +182,8 @@ function bulb(p, r, color) {
 const garland = [0xfff0b8, 0xff5a4a, 0x7dff8a, 0xffd24a, 0x7ab8ff];
 const warm = [0xfff0b8, 0xffe08a, 0xffc860];
 
-// A string of lights hanging between two points, with a thin wire.
+// A string of lights hanging between two points, with a thin wire. A wire
+// that ends in a lamp is closed by its light.
 function festoon(p, q, sag, colors = garland, step = 0.45) {
   const n = Math.max(2, Math.round(Math.hypot(...sub(q, p)) / step)),
     points = Array.from({ length: n + 1 }, (_, i) => {
@@ -194,6 +199,8 @@ function festoon(p, q, sag, colors = garland, step = 0.45) {
       add(c, add(scale(across, r), [0, -r, 0])),
     ]),
     0x1d2a22,
+    !hung.has(p),
+    !hung.has(q),
   );
   points.forEach((c, i) => {
     if (i > 0 && i < n)
@@ -537,7 +544,7 @@ function hut(x, z, a, name) {
       }
 
     // The counter in front of it.
-    box(-1.7, 1.7, 0, 1.02, -d - 0.55, -d - 0.02, plank, false);
+    box(-1.7, 1.7, 0, 1.02, -d - 0.55, -d - 0.02, plank, false, false);
     box(-1.8, 1.8, 1.0, 1.07, -d - 0.62, -d - 0.02, seam);
 
     // Lights under the front eave.
@@ -556,7 +563,8 @@ function hut(x, z, a, name) {
 const needles = [0x2f5a3c, 0x2a5236, 0x356544, 0x2c573f];
 
 // A fir of tiers with a jagged hem. Returns how far its branches reach at
-// a height, to hang the decorations on.
+// a height, to hang the decorations on: the widest point of the hem, or
+// the surface of the needles along the angle a.
 function fir(
   x,
   z,
@@ -576,7 +584,7 @@ function fir(
       r = H * 0.33 * (1 - k / (tiers + 0.7)),
       y1 = y0 + H * (k + 1 === tiers ? 0.9 - (0.72 * k) / tiers : 0.34),
       green = pick(color);
-    shape.push([y0, y1, r]);
+    shape.push([y0, y1, r, k * 0.4]);
     const hem = Array.from({ length: 2 * sides }, (_, i) => {
       const a = (i * tau) / (2 * sides) + k * 0.4,
         rr = i % 2 ? r * 0.82 : r;
@@ -601,12 +609,26 @@ function fir(
       [ring(x, base, z, r, 6), ring(x, base + H * 0.14, z, r * 0.8, 6)],
       0x4e3424,
       false,
+      false,
     );
   }
-  return (y) => {
+  const step = tau / (2 * sides);
+  return (y, a) => {
     let r = 0;
-    for (const [y0, y1, rr] of shape)
-      if (y >= y0 && y <= y1) r = Math.max(r, (rr * (y1 - y)) / (y1 - y0));
+    for (const [y0, y1, rr, phase] of shape) {
+      if (y < y0 || y > y1) continue;
+      let hem = rr;
+      if (a !== undefined) {
+        // Where the ray from the axis crosses the side of the hem.
+        const i = Math.floor((a - phase) / step),
+          t = a - phase - i * step,
+          [r0, r1] = i % 2 ? [rr * 0.82, rr] : [rr, rr * 0.82];
+        hem =
+          (r0 * r1 * Math.sin(step)) /
+          (r0 * Math.sin(t) + r1 * Math.sin(step - t));
+      }
+      r = Math.max(r, (hem * (y1 - y)) / (y1 - y0));
+    }
     return r;
   };
 }
@@ -643,30 +665,29 @@ function christmasTree(
 ) {
   chance(name);
   const reach = fir(x, z, H, { tiers, sides, frost: 0.1 });
+
+  // Baubles and lights hang among the needles, never wholly inside them,
+  // and a light that would end wholly inside a bauble is left out.
+  const hanging = [];
   for (let i = 0; i < balls; i++) {
     const y = between(0.18, 0.78) * H,
       a = random() * tau,
-      r = reach(y) * 0.92 + H * 0.012,
-      size = H * between(0.018, 0.026);
-    oval(
-      [x + r * Math.cos(a), y, z + r * Math.sin(a)],
-      [size, size, size],
-      pick(baubles),
-      6,
-      4,
-    );
+      size = H * between(0.018, 0.026),
+      r = Math.max(reach(y) * 0.92 + H * 0.012, reach(y, a) + size * 0.3),
+      c = [x + r * Math.cos(a), y, z + r * Math.sin(a)];
+    hanging.push([c, size]);
+    oval(c, [size, size, size], pick(baubles), 6, 4);
   }
   for (let i = 0; i < lights; i++) {
     const t = i / lights,
       y = H * (0.14 + 0.7 * t),
       a = t * tau * 6.5,
-      r = reach(y) * 0.9 + H * 0.008;
-    if (r > 0)
-      bulb(
-        [x + r * Math.cos(a), y, z + r * Math.sin(a)],
-        H * 0.0075,
-        pick(warm),
-      );
+      size = H * 0.0075,
+      r = Math.max(reach(y) * 0.9 + H * 0.008, reach(y, a) + size * 0.4),
+      p = [x + r * Math.cos(a), y, z + r * Math.sin(a)],
+      color = pick(warm);
+    if (hanging.every(([c, rr]) => Math.hypot(...sub(p, c)) + size > rr))
+      bulb(p, size, color);
   }
 
   // The star stands on the tip, which goes only into its lower notch.
@@ -691,7 +712,7 @@ function gnome(x, z, a, size, name, y = 0) {
       ring(0, y + height * size, 0, radius * size, sides);
     for (const u of [-0.1, 0.1])
       oval(
-        at(u, 0.04, -0.12),
+        at(u, 0.04, -0.2),
         [0.08 * size, 0.06 * size, 0.12 * size],
         0x3a2a22,
         6,
@@ -704,17 +725,20 @@ function gnome(x, z, a, size, name, y = 0) {
         section(0.55, 0.17),
       ],
       coat,
+      false,
+      false,
     );
     loft([section(0.18, 0.275), section(0.24, 0.275)], 0x2a1e18);
 
-    // A beard spreading down over the coat; the hat goes into the white
-    // brim, which closes it.
+    // A beard spreading down over the coat; the coat and the hat go into
+    // the white brim, which closes them, and the snow or the ice closes the
+    // coat below.
     const beard = ring(0, 0, 0, 1, 10).map(([x, , z]) =>
       at(0.17 * x, 0.57, -0.14 + 0.1 * z),
     );
     loft([[at(0, 0.12, -0.3)], beard], 0xf2f2f6);
     const tip = at(lean, 1.2, 0.12);
-    loft([section(0.53, 0.2), [tip]], hat);
+    loft([section(0.53, 0.2), [tip]], hat, false);
     loft([section(0.5, 0.22, 12), section(0.6, 0.22, 12)], 0xf2f2f6);
     oval(
       at(0, 0.47, -0.3),
@@ -729,19 +753,31 @@ function gnome(x, z, a, size, name, y = 0) {
 }
 
 // ── Lamps and the gate ──────────────────────────────────────────────
+// The points inside the lights where the strings are hung.
+const hung = new Set();
+
+// The pole ends inside the light, and the light inside the cap.
 function lamp(x, z) {
   lamps.push([x, z, 4.5]);
   loft([ring(x, 0, z, 0.16, 6), ring(x, 0.45, z, 0.12, 6)], 0x1f2b26, false);
-  loft([ring(x, 0, z, 0.07, 6), ring(x, 3.3, z, 0.07, 6)], 0x1f2b26, false);
-  box(x - 0.16, x + 0.16, 3.2, 3.62, z - 0.16, z + 0.16, 0xffe6a0);
+  loft(
+    [ring(x, 0, z, 0.07, 6), ring(x, 3.3, z, 0.07, 6)],
+    0x1f2b26,
+    false,
+    false,
+  );
+  box(x - 0.16, x + 0.16, 3.2, 3.62, z - 0.16, z + 0.16, 0xffe6a0, true, false);
   loft([ring(x, 3.58, z, 0.26, 4, tau / 8), [[x, 3.9, z]]], 0x1f2b26);
-  return [x, 3.45, z];
+  const top = [x, 3.45, z];
+  hung.add(top);
+  return top;
 }
 
+// The posts end inside the beam, and the beam under the snow on it.
 function gate(z) {
   for (const x of [-8.6, 8.6])
-    box(x - 0.25, x + 0.25, 0, 5.4, z - 0.25, z + 0.25, 0x6f4a32, false);
-  box(-9.1, 9.1, 5.1, 5.6, z - 0.35, z + 0.35, 0x7c5235);
+    box(x - 0.25, x + 0.25, 0, 5.4, z - 0.25, z + 0.25, 0x6f4a32, false, false);
+  box(-9.1, 9.1, 5.1, 5.6, z - 0.35, z + 0.35, 0x7c5235, true, false);
   box(-9.3, 9.3, 5.6, 5.72, z - 0.45, z + 0.45, 0xe9eefa);
 
   // A wreath with a red bow under the middle of the beam.
@@ -763,12 +799,13 @@ function gate(z) {
   }
   loft(rings, (j, i) => ((j + i) % 3 ? 0x2c5a38 : 0x386b45), false, false);
   oval(add(c, [0, -R, -0.25]), [0.12, 0.12, 0.1], 0xd8323a, 6, 4);
-  for (let k = 0; k <= 24; k++)
-    bulb(
-      [-8.9 + (k * 17.8) / 24, 5.0, z - 0.42],
-      0.06,
-      garland[k % garland.length],
-    );
+
+  // The lights along the beam, but for the two inside the wreath.
+  for (let k = 0; k <= 24; k++) {
+    const p = [-8.9 + (k * 17.8) / 24, 5.0, z - 0.42];
+    if (Math.abs(Math.hypot(p[0] - c[0], p[1] - c[1]) - R) < r) continue;
+    bulb(p, 0.06, garland[k % garland.length]);
+  }
 }
 
 // ── Ice rink ────────────────────────────────────────────────────────
