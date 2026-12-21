@@ -14,7 +14,7 @@ import {
   solidAngle,
   topology,
 } from "./shell.js";
-import { overlaps, solids, validateWorld } from "./solids.js";
+import { overlaps, solids, toTriangle, validateWorld } from "./solids.js";
 
 export const tau = 2 * Math.PI;
 
@@ -355,7 +355,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         by;
       for (const j of members.get(s)) {
         const u = corners(F[j]),
-          d = Math.hypot(...centroid(u).map((v, k) => v - c[k]));
+          d = toTriangle(c, u);
         if (d < best) [best, by] = [d, u];
       }
       return by;

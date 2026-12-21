@@ -229,6 +229,8 @@ Per provare i controlli di `save()` usa `npm run test:tools`. Prima della pubbli
 
 ## 9. Integrazione e pubblicazione
 
+Prima di finire, per un mondo nuovo o esistente, esamina avvisi e INFO con `node tools/diagnostics.js <mondo> --groups`. Decidi per ciascun gruppo se correggerlo o lasciarlo, come spiegato nella sezione 8, e nel resoconto di' cosa hai corretto, cosa hai lasciato e perché.
+
 ### Nuovo mondo
 
 1. Verifica la voce già creata in `docs/app/worlds.js`, con `id` uguale al nome del mondo in minuscolo e senza accenti. Questo diventa il link `?world=<id>`. Imposta `name`, `subtitle`, `file: "<FILE>.TXT?v=1"` e `spawn` con il punto di partenza verificato con `render.js`.

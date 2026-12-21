@@ -69,8 +69,14 @@ function solid(
 }
 const prism = (x, z, n, r0, r1, y0, y1, material, lid, base) =>
   solid(ring(x, z, r0, y0, n), ring(x, z, r1, y1, n), material, lid, base);
-const box = (x0, x1, z0, z1, y0, y1, material, lid) =>
-  solid(rect(x0, x1, z0, z1, y0), rect(x0, x1, z0, z1, y1), material, lid);
+const box = (x0, x1, z0, z1, y0, y1, material, lid, base) =>
+  solid(
+    rect(x0, x1, z0, z1, y0),
+    rect(x0, x1, z0, z1, y1),
+    material,
+    lid,
+    base,
+  );
 
 // Its base is closed unless it stands on the ground or on walls going on
 // below it.
@@ -229,17 +235,22 @@ const masonry = [0x47405a, 0x25283f, 0x23253c, 0x34334d],
   dark = 0x101222;
 
 // Square box of half side h around (x, z).
-const square = (x, z, h, y0, y1, material, lid) =>
-  box(x - h, x + h, z - h, z + h, y0, y1, material, lid);
+const square = (x, z, h, y0, y1, material, lid, base) =>
+  box(x - h, x + h, z - h, z + h, y0, y1, material, lid, base);
 
-// Bronze strips across the squares on both sides.
-for (const z of [23.1, 30.3, 43.5, 59.7])
+// Bronze strips across the squares on both sides, but not under the
+// pavilion.
+[23.1, 30.3, 43.5, 59.7].forEach((z, row) => {
   for (let k = 0; k < 6; k++) {
-    flat(bronze, -7.8 - 3.6 * k, -6.6 - 3.6 * k, z, z + 0.09, 0.018);
+    if (row !== 2 || k !== 3)
+      flat(bronze, -7.8 - 3.6 * k, -6.6 - 3.6 * k, z, z + 0.09, 0.018);
     flat(bronze, 6.6 + 3.6 * k, 7.8 + 3.6 * k, z, z + 0.09, 0.018);
   }
+});
 
 // ── Street lamps ────────────────────────────────────────────────────
+// The shaft and the glass are open where the blocks above and below close
+// them.
 function lamp(x, z) {
   square(
     x,
@@ -249,16 +260,19 @@ function lamp(x, z) {
     0.54,
     masonry,
   );
-  square(x, z, 0.096, 0.54, 1.56, slate);
+  square(x, z, 0.096, 0.54, 1.56, slate, false, false);
   square(x, z, 0.2475, 1.56, 1.68, bronze);
-  square(x, z, 0.129, 1.68, 2.28, glass);
+  square(x, z, 0.129, 1.68, 2.28, glass, false, false);
   pyramid(ring(x, z, 0.3 * Math.SQRT2, 2.28, 4), [x, 2.79, z], slate);
   pyramid(ring(x, z, 0.045, 2.79, 4), [x, 3.09, z], gold);
 }
 for (const z of [1.5, 7.5, 13.5, 18.3, 25.5, 32.1, 39.3, 45.9])
   for (const x of [-2.1, 2.1]) lamp(x, z);
+
+// The last row skips the lamps that would stand inside the nave's pillars.
 for (const z of [2.1, 13.5, 33, 46.5, 57.9])
-  for (const x of [-5.4, -22.2, 5.4, 22.2]) lamp(x, z);
+  for (const x of [-5.4, -22.2, 5.4, 22.2])
+    if (z < 57.9 || Math.abs(x) > 6) lamp(x, z);
 for (let k = 0; k < 13; k++)
   for (const x of [-26.4, 26.4]) lamp(x, -1.5 + 4.8 * k);
 
@@ -291,7 +305,7 @@ function window(x, y, z, w, tone, h = 1.95) {
 
 // Diamond facing -Z.
 const diamond = (col, x, y, z, w, h) =>
-  poly(col, [x - w, y, z], [x, y + h, z], [x + w, y, z], [x, y - h, z]);
+  poly(col, [x - w, y, z], [x, y - h, z], [x + w, y, z], [x, y + h, z]);
 
 // ── Towers ──────────────────────────────────────────────────────────
 // Square tower of half side h up to top, with two bronze bands, two
@@ -308,7 +322,7 @@ function tower(x, z, h, top, tone, banner) {
     for (const t of [-1, 1]) {
       const u = x + s * 0.9 * h,
         v = z + t * 0.9 * h;
-      square(u, v, 0.225, top, top + 0.9, masonry);
+      square(u, v, 0.225, top, top + 0.9, masonry, false, false);
       pyramid(
         ring(u, v, 0.282 * Math.SQRT2, top + 0.9, 4),
         [u, top + 2.7, v],
@@ -350,8 +364,9 @@ const profile = [
 ];
 
 // An arch of half span w between two piers, its spandrels up to top, with
-// a bronze cornice and merlons every 0.9 m. Each half is a closed solid, its
-// end hidden in the pier; a pier shared by two arches is drawn once.
+// a bronze cornice and merlons every 0.9 m. Each half is a solid open
+// at the top, which the cornice closes, its end hidden in the pier; a pier
+// shared by two arches is drawn once.
 const piers = new Set();
 
 function span(x, w, z0, z1, top) {
@@ -375,15 +390,6 @@ function span(x, w, z0, z1, top) {
       poly(col, ...m([at(a, z0), at(b, z0), [b[0], top, z0], [a[0], top, z0]]));
       poly(col, ...m([at(a, z1), [a[0], top, z1], [b[0], top, z1], at(b, z1)]));
       poly(dark, ...m([at(a, z0), at(a, z1), at(b, z1), at(b, z0)]));
-      poly(
-        col,
-        ...m([
-          [a[0], top, z0],
-          [b[0], top, z0],
-          [b[0], top, z1],
-          [a[0], top, z1],
-        ]),
-      );
       if (k === 0)
         poly(
           col,
@@ -398,13 +404,15 @@ function span(x, w, z0, z1, top) {
           at(a, z0 - 0.024, 0.168),
         ]),
       );
+
+      // The gold band runs on the back too, in front of the wall.
       poly(
         gold,
         ...m([
-          at(a, z1 - 0.024),
-          at(a, z1 - 0.024, 0.168),
-          at(b, z1 - 0.024, 0.168),
-          at(b, z1 - 0.024),
+          at(a, z1 + 0.024),
+          at(a, z1 + 0.024, 0.168),
+          at(b, z1 + 0.024, 0.168),
+          at(b, z1 + 0.024),
         ]),
       );
     }
@@ -413,9 +421,11 @@ function span(x, w, z0, z1, top) {
     if (!piers.has(key)) box(pier, pier + 0.9, z0, z1, 0, top + 0.9, masonry);
     piers.add(key);
   }
+
+  // The cornice juts out over the ends of the piers as over their sides.
   box(
-    x - w - 0.9,
-    x + w + 0.9,
+    x - w - 0.975,
+    x + w + 0.975,
     z0 - 0.075,
     z1 + 0.075,
     top,
@@ -432,6 +442,8 @@ function span(x, w, z0, z1, top) {
       top + 0.24,
       top + 0.78,
       masonry,
+      true,
+      false,
     );
 }
 span(0, 2.7, 26.4, 27.6, 6.6);
@@ -476,8 +488,10 @@ function rose(x, y, z, r) {
   }
   disk(x, y, z - 0.09, r * 0.18, warm, 12);
 }
+
+// The side walls of the door end inside the towers, under the gable block.
 for (const s of [-1, 1])
-  box(s < 0 ? -4.05 : 1.95, s < 0 ? -1.95 : 4.05, 49.05, 51.15, 0, 10.8, stone);
+  box(s < 0 ? -3.9 : 1.95, s < 0 ? -1.95 : 3.9, 49.05, 51.15, 0, 10.8, stone);
 box(-3.9, 3.9, 49.05, 51.15, 6, 12, stone);
 
 // Gables and roof are thin.
@@ -503,13 +517,19 @@ for (const x of [-2.4, -3.9, -5.4, -6.9, 2.4, 3.9, 5.4, 6.9]) {
 for (const x of [-3.6, -2.4, -1.2, 1.2, 2.4, 3.6])
   window(x, 1.2, 59.4, 0.42, glass, 5.7);
 box(-7.5, 7.5, 59.55, 60.45, 0, 9.6, stone);
-rose(0, 5.4, 59.4, 0.9);
-for (const z of [51.9, 54.3, 56.7, 58.8]) {
-  for (const x of [-1.8, 1.8]) {
-    square(x, z, 0.195, 0, 6.3, masonry);
-    square(x, z, 0.255, 1.2, 1.365, bronze);
-    square(x, z, 0.3, 6, 6.24, gold);
-  }
+
+// The small rose stands in front of the windows' frames.
+rose(0, 5.4, 59.39, 0.9);
+
+// The last two pairs of pillars would stand inside the towers: only their
+// ribs show.
+[51.9, 54.3, 56.7, 58.8].forEach((z, k) => {
+  if (k < 2)
+    for (const x of [-1.8, 1.8]) {
+      square(x, z, 0.195, 0, 6.3, masonry);
+      square(x, z, 0.255, 1.2, 1.365, bronze);
+      square(x, z, 0.3, 6, 6.24, gold);
+    }
 
   // Both halves face the same way, as one flat piece.
   for (const s of [-1, 1]) {
@@ -521,7 +541,7 @@ for (const z of [51.9, 54.3, 56.7, 58.8]) {
     ];
     poly(bronze, ...(s < 0 ? points.reverse() : points));
   }
-}
+});
 doubleSided(() => {
   for (const s of [-1, 1])
     poly(
@@ -532,7 +552,7 @@ doubleSided(() => {
       [s * 2.1, 6, 59.7],
     );
 });
-for (const z of [53.7, 56.4]) for (const x of [-1.38, 1.38]) lamp(x, z);
+for (const x of [-1.38, 1.38]) lamp(x, 53.7);
 
 // Carpet and altar.
 for (let k = 0; k < 6; k++) {
@@ -542,8 +562,8 @@ for (let k = 0; k < 6; k++) {
 flat(gold, -0.54, -0.513, 51, 58.2, 0.066);
 flat(gold, 0.54, 0.567, 51, 58.2, 0.066);
 box(-1.2, 1.2, 57.9, 59.1, 0, 0.165, masonry);
-box(-0.9, 0.9, 58.05, 58.95, 0.165, 0.33, masonry);
-box(-0.6, 0.6, 58.2, 58.8, 0.33, 0.495, masonry);
+box(-0.9, 0.9, 58.05, 58.95, 0.165, 0.33, masonry, true, false);
+box(-0.6, 0.6, 58.2, 58.8, 0.33, 0.495, masonry, true, false);
 prism(0, 58.5, 6, 0.45, 0.27, 0.495, 1.395, bronze);
 poly(
   glass,
@@ -564,7 +584,7 @@ poly(
     const a = k * 30 * deg,
       u = x + 3.3 * Math.cos(a),
       v = z + 3.3 * Math.sin(a);
-    prism(u, v, 6, 0.3, 0.3, 0.9, 5.7, masonry);
+    prism(u, v, 6, 0.3, 0.3, 0.9, 5.7, masonry, false);
     prism(u, v, 6, 0.45, 0.45, 5.7, 6, bronze);
   }
 
@@ -604,6 +624,7 @@ const facades = [
 ];
 
 // A polygon seen from outside along out, whichever way its points turn.
+// Turning it keeps the first point, where the fan starts.
 function outward(col, out, ...points) {
   const [a, b, c] = points,
     u = b.map((v, k) => v - a[k]),
@@ -616,7 +637,7 @@ function outward(col, out, ...points) {
   poly(
     col,
     ...(n[0] * out[0] + n[1] * out[1] + n[2] * out[2] > 0
-      ? points.reverse()
+      ? [a, ...points.slice(1).reverse()]
       : points),
   );
 }
@@ -700,7 +721,7 @@ function house(x, z0, h, facade) {
   }
   arch(dark, x, 0, z0 - 0.033, 0.51, 1.74);
   window(x, h + 0.075, z0 - 0.105, 0.216, warm, 1.14);
-  square(x + 0.891, z0 + 2.55, 0.225, h + 0.6, h + 2.1, masonry);
+  square(x + 0.891, z0 + 2.55, 0.225, h + 0.6, h + 2.1, masonry, true, false);
 }
 
 // Three houses on each side of the street, in eight rows.

@@ -1246,7 +1246,7 @@ function uncovered(misses) {
 }
 
 // Distance from a point to a triangle, through its closest point.
-function toTriangle(p, [a, b, c]) {
+export function toTriangle(p, [a, b, c]) {
   const sub = (u, v) => u.map((x, k) => x - v[k]),
     dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2],
     to = (q) => Math.hypot(...sub(p, q)),

@@ -83,7 +83,7 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Neravia
 
-[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.562 vertici e 24.325 triangoli**. La suddivisione BSP genera 43.405 triangoli prima del culling e del clipping.
+[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.768 vertici e 24.477 triangoli**. La suddivisione BSP genera 42.995 triangoli prima del culling e del clipping.
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
