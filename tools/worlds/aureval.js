@@ -1084,55 +1084,41 @@ background(() => {
   ].entries())
     disk(sun[0], sun[1], sun[2] - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
 
-  // The angle between two points seen from the start in worlds.js.
-  const eye = [0, 1.718, -68],
-    apart = (p, q) => {
-      const [u, v] = [p, q].map((t) => t.map((c, k) => c - eye[k]));
-      const cos =
-        u.reduce((sum, c, k) => sum + c * v[k], 0) /
-        (Math.hypot(...u) * Math.hypot(...v));
-      return Math.acos(Math.min(1, cos));
-    };
-
-  // A cloud w wide at height y, r from the centre of the sky, turned by
-  // turn round it and facing in.
-  const cloud = (turn, y, r, w) =>
-    local(0, 30, -turn, () => {
+  // A cloud w wide at height y, centred on (x, z) and turned by turn round
+  // Y, facing in.
+  const cloud = (x, z, turn, y, w) =>
+    local(x, z, -turn, () => {
       poly(
         0xffedb2,
-        [-w, y, r],
-        [-w * 0.36, y - 1, r],
-        [w, y + 1, r],
-        [0.4 * w, y + 2, r],
-        [0, y + 4, r],
+        [-w, y, 0],
+        [-w * 0.36, y - 1, 0],
+        [w, y + 1, 0],
+        [0.4 * w, y + 2, 0],
+        [0, y + 4, 0],
       );
-      poly(0xfff5cf, [-w, y, r], [0, y + 4, r], [-w * 0.14, y + 6, r]);
-      poly(0xfff5cf, [0, y + 4, r], [0.4 * w, y + 2, r], [-w * 0.14, y + 6, r]);
+      poly(0xfff5cf, [-w, y, 0], [0, y + 4, 0], [-w * 0.14, y + 6, 0]);
+      poly(0xfff5cf, [0, y + 4, 0], [0.4 * w, y + 2, 0], [-w * 0.14, y + 6, 0]);
     });
 
-  // The clouds keep their side of the sky and its curve: each one turned
-  // round the centre of the sky towards where it stood on the old line,
-  // just inside the walls.
+  // On the sun's side the clouds stand on a line behind it, those past the
+  // walls of the sky left out; on the other side they follow the curve of
+  // the sky, just inside its walls, turned towards where they stood on the
+  // line.
   for (let i = 0; i < 30; i++) {
-    // Two low ones from the far right cross to the far left, past the sun
-    // and a little higher.
-    const crossed = i === 15 || i === 23,
-      along = Math.sin(i * 73) * 155 * (crossed ? -1 : 1),
-      y = 26 + ((i * 47) % 98) + (crossed ? 15 : 0),
-      r = 146 - i * 0.22,
+    const along = Math.sin(i * 73) * 155,
+      y = 26 + ((i * 47) % 98),
+      depth = i * 0.22,
       w = 10 + ((i * 31) % 28);
-    const turn = Math.atan2(along, 113),
-      where = [r * Math.sin(turn), y, 30 + r * Math.cos(turn)],
-      off = apart(where, sun);
-
-    // None behind the sun, and only every other one round it.
-    if (off < 0.14 || (off < 0.3 && i % 2 && !crossed)) continue;
-    cloud(turn, y, r, w);
+    if (Math.hypot(along + 79, y - 111) < 38) continue;
+    if (along < 0) {
+      const z = 143 - depth;
+      if (Math.hypot(along, z - 30) < 149) cloud(along, z, 0, y, w);
+    } else {
+      const turn = Math.atan2(along, 113),
+        r = 146 - depth;
+      cloud(r * Math.sin(turn), 30 + r * Math.cos(turn), turn, y, w);
+    }
   }
-
-  // One passes in front of the sun, nearer than its disk, across its lower
-  // part.
-  cloud(Math.atan2(sun[0], sun[2] - 30), sun[1] - 9, 100, 24);
 });
 console.log(
   save(
