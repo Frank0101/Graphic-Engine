@@ -2,12 +2,15 @@ import { mkdtempSync, rmSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { decimals } from "./shell.js";
 
 const options = {};
 
-// Six decimals: below the 4 written ones, without floating-point noise.
+// Two decimals below the written ones, without floating-point noise.
 function format(points) {
-  return points.map((p) => p.map((v) => +v.toFixed(6)).join(",")).join(" → ");
+  return points
+    .map((p) => p.map((v) => +v.toFixed(decimals + 2)).join(","))
+    .join(" → ");
 }
 
 // Only the diagnostics command traces each polygon back to the generator.
@@ -36,6 +39,7 @@ export function diagnostics(
     "allineati",
     "sovrapposti",
     "ventagli ripiegati",
+    "pezzi non chiusi",
   ]);
 
   function inBounds([x, , z]) {
@@ -48,7 +52,8 @@ export function diagnostics(
   }
 
   // The bounds apply to an entire connected double-sided piece. other,
-  // the triangle that covers them or a description, is named after note.
+  // the triangle that covers them or a description, is named after note;
+  // given as a function, it is worked out only for an example shown.
   function reportPiece(kind, triangles, note = "", other) {
     const selected = !bounds || triangles.every((t) => t.every(inBounds));
     triangles.forEach((triangle) =>
@@ -56,16 +61,50 @@ export function diagnostics(
     );
   }
 
+  // What each report counts, named after the count in a group.
+  const units = {
+    "pezzi nascosti": ["pezzo", "pezzi"],
+    "pezzi non chiusi": ["pezzo", "pezzi"],
+    fessure: ["contorno", "contorni"],
+    "quasi chiusi": ["apertura", "aperture"],
+    "poligoni collassati scartati": ["poligono", "poligoni"],
+  };
+
+  function unit(kind, points, count) {
+    const [one, many] =
+      units[kind] ??
+      (points.length === 2
+        ? ["spigolo", "spigoli"]
+        : ["triangolo", "triangoli"]);
+    return count + " " + (count === 1 ? one : many);
+  }
+
+  // other may also list several triangles, named once each.
+  function name(other) {
+    if (typeof other === "function") other = other();
+    if (typeof other === "string") return other;
+    if (Array.isArray(other?.[0]?.[0]))
+      return (
+        [...new Set(other.map((t) => locate?.(t)).filter(Boolean))].join(
+          " e ",
+        ) || undefined
+      );
+    return other && locate?.(other);
+  }
+
   function record(kind, points, selected, note, other) {
-    const where = locate?.(points),
-      by = typeof other === "string" ? other : other && locate?.(other);
+    const where = locate?.(points);
 
     // A group named after the generator lines leaves them out of its example.
-    const example = (named = where) =>
-      format(points) +
-      (note ? " · " + note : "") +
-      (named ? " · " + named : "") +
-      (by ? " · con " + by : "");
+    const example = (named = where) => {
+      const by = name(other);
+      return (
+        format(points) +
+        (note ? " · " + note : "") +
+        (named ? " · " + named : "") +
+        (by ? " · con " + by : "")
+      );
+    };
     if (!issues.has(kind))
       issues.set(kind, { count: 0, total: 0, examples: [], groups: new Map() });
     const entry = issues.get(kind);
@@ -88,11 +127,11 @@ export function diagnostics(
             .join(",") +
           "]";
       if (!entry.groups.has(key))
-        entry.groups.set(key, { count: 0, example: example(null) });
+        entry.groups.set(key, { count: 0, example: example(null), points });
       entry.groups.get(key).count++;
       return;
     }
-    if (entry.examples.length < 3) entry.examples.push(example());
+    if (all || entry.examples.length < 3) entry.examples.push(example());
   }
 
   function finish(stats) {
@@ -109,12 +148,23 @@ export function diagnostics(
       if (only && kind !== only && !errors.has(kind)) continue;
       if (errors.has(kind)) failed = true;
       const amount = bounds ? count + " in zona su " + total : count;
-      const sample = examples.length ? " (" + examples.join(" | ") + ")" : "";
+
+      // With --all and no groups, every example on its own line.
+      const sample =
+        examples.length && !all ? " (" + examples.join(" | ") + ")" : "";
       lines.push(level + " " + kind + ": " + amount + sample);
+      if (all) for (const example of examples) lines.push("  " + example);
       const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
       const shown = all ? ranked.length : 12;
       for (const [key, group] of ranked.slice(0, shown))
-        lines.push("  " + key + "  ×" + group.count + "  " + group.example);
+        lines.push(
+          "  " +
+            key +
+            "  ×" +
+            unit(kind, group.points, group.count) +
+            "  " +
+            group.example,
+        );
       if (ranked.length > shown)
         lines.push("  … altri " + (ranked.length - shown) + " gruppi (--all)");
     }
@@ -137,10 +187,10 @@ export function diagnostics(
   return { report, reportPiece, finish, forSave, total };
 }
 
-const help = `node tools/diagnostics.js <mondo> [--groups [--all]] [--only categoria] [--bounds xMin xMax zMin zMax]
+const help = `node tools/diagnostics.js <mondo> [--groups] [--all] [--only categoria] [--bounds xMin xMax zMin zMax]
 Esegue il generatore una volta su un TXT temporaneo. I filtri valgono anche per le INFO sulle modifiche automatiche.
 --groups   Raggruppa ogni categoria per righe del generatore (senza, per cubi di 8 m): i 12 gruppi più numerosi con un esempio ciascuno.
---all      Con --groups mostra tutti i gruppi.
+--all      Con --groups mostra tutti i gruppi; senza, tutti gli esempi, uno per riga.
 --only     Mostra solo la categoria indicata, ad esempio --only "quasi sepolti". Gli errori restano sempre visibili.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
 Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
@@ -174,9 +224,6 @@ async function main([world, ...args]) {
       options.bounds = values;
     } else throw Error("Opzione sconosciuta o ripetuta: " + flag + "\n" + help);
   }
-
-  if (options.all && !options.groups)
-    throw Error("--all vale solo con --groups\n" + help);
 
   // Generators read argv[2] and import this same module through model.js.
   options.trace = true;

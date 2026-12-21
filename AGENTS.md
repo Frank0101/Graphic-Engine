@@ -32,6 +32,7 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 | `tools/`        | Strumenti generici: `model.js` (primitive), `render.js`, `compare.js`, `analyze.js`, `part.js`, `diagnostics.js`, `shell.js`, `solids.js` (verifica e analisi) |
 | `tools/worlds/` | Un generatore per ogni mondo, che produce il suo TXT; i dati casuali in `tools/worlds/data/`                                                                   |
 | `test/`         | Test del motore in `test/engine/`, degli strumenti in `test/tools/` e modelli di prova in `test/fixtures/`                                                     |
+| `TODO.md`       | I punti rimandati a più avanti: aggiungi ogni punto che si decide di vedere dopo, togli quelli fatti                                                           |
 
 Per creare, ampliare o correggere un mondo segui la skill [new-world](.claude/skills/new-world/SKILL.md). Correggi un mondo modificando il suo generatore, mai il TXT a mano.
 
@@ -41,19 +42,15 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
 
 ## Verifiche e pubblicazione
 
-- Crea ogni mondo con `createWorld(id)`. Includi in `boundary()` le superfici che racchiudono davvero la posizione iniziale, compresi terreno, acqua e sponde. Evita fondi artificiali. Un involucro aperto blocca il salvataggio. Non dedurre la chiusura dalla quota. Solo l’involucro verificato e i solidi già certificati possono chiudere le aperture degli altri volumi. Mantieni le T-junction geometricamente continue e rimuovi soltanto triangoli interamente nascosti.
-- I cieli guardano verso l'interno. Sole, stelle, nuvole e sagome distanti sono a una faccia, orientata verso la zona esplorabile. I bordi liberi delle sagome sono intenzionali.
-
 - `npm test` deve passare. Organizza i test per modulo in `test/engine/` e `test/tools/`. Usa fixture sintetiche indipendenti dai mondi pubblicati. In `test/fixtures/`, `geometry.js` prepara dati geometrici, `models.js` costruisce oggetti con le primitive del generatore e `cli.js` esegue i comandi su file temporanei.
-- `save()` in `tools/model.js` verifica la geometria prima di scrivere il TXT. Leggi la diagnostica del generatore. Gli errori bloccano il salvataggio. Esamina gli avvisi e giustifica i bordi aperti e le superfici a due facce rimaste. Per localizzare le anomalie usa `node tools/diagnostics.js <mondo> --groups` su un TXT temporaneo. Con `--bounds xMin xMax zMin zMax` restringi gli esempi alla zona in esame. Per i dettagli vedi la sezione 8 della skill `new-world`. Per verificare rapidamente questi controlli usa `npm run test:tools`. Mantieni la geometria dei casi di prova in `test/fixtures/models.js` e le aspettative in `test/tools/model.test.js`.
-- Modella i solidi indipendenti a una faccia con ogni spigolo percorso una volta per verso. Un rilievo può restare aperto sul retro se il supporto lo chiude. Correggi le facce invertite e gli spigoli condivisi da più di due triangoli. Riserva le due facce a superfici visibili da entrambi i lati, come i billboard. `save()` rende a una faccia i pezzi a due facce chiusi o appoggiati e toglie quelli sepolti.
-- Evita le compenetrazioni tra oggetti separati quando basta appoggiarli. Usa superfici di contatto semplici. Una faccia piatta parzialmente coperta può costare meno di un raccordo triangolato. Scegli in base alla resa visibile e al numero di triangoli.
+- `save()` in `tools/model.js` verifica la geometria prima di scrivere il TXT. La skill `new-world` spiega come leggerne la diagnostica e usarla nei mondi. Per verificare rapidamente questi controlli usa `npm run test:tools`. Mantieni la geometria dei casi di prova in `test/fixtures/models.js` e le aspettative in `test/tools/model.test.js`.
+- Quando aggiungi o modifichi una categoria di `save()`, fai che il messaggio riporti ciò che il controllo sa già: il pezzo, le righe del generatore, «con» gli altri pezzi coinvolti, «attorno a» il punto. Il messaggio deve spiegarsi da solo: se una parte va spiegata nella skill, migliora il messaggio invece di aggiungere la spiegazione. Nella tabella della skill elenca le strade possibili, compresa quella di lasciare com'è, e aggiungi un esempio solo se è un caso reale. Sono spunti per l'agente, non obblighi.
 - Verifica visivamente le modifiche alla geometria o al rendering con `tools/render.js`. Per i refactoring confronta le stesse inquadrature prima e dopo: devono restare identiche.
 - "Solito reformat, commit e push" significa:
   1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I refactoring devono preservare la geometria e la resa dei modelli interessati.
   2. Prettier dell'estensione VS Code su tutti i file supportati:
      ```bash
-     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md ".claude/**/*.md"
+     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md TODO.md ".claude/**/*.md"
      ```
      Nei file JavaScript lascia una riga vuota prima di ogni funzione e di ogni commento, tranne all'inizio di un blocco, subito dopo un altro commento o dove Prettier non la ammette (tra le variabili di una stessa dichiarazione).
   3. `npm test`.

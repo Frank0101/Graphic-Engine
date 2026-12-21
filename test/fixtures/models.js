@@ -173,6 +173,7 @@ const fixtures = {
     panel(0, 1, 20, 2, 2, stone);
     panel(0, 1.5, 20, 1, 1, shadow);
   },
+
   // The bases of two crossing boxes overlap. With a floor 30 cm below, as
   // for a window on a wall, nothing can see them.
   crossingBoxes(model, floor = false) {
@@ -182,6 +183,102 @@ const fixtures = {
   },
   boxesOverFloor(model) {
     fixtures.crossingBoxes(model, true);
+  },
+
+  // A small box inside a larger one: nothing of it is ever seen.
+  boxInBox({ box }) {
+    box(0, 0, 20, 4, 4, 4, ...colors);
+    box(0, 1, 20, 1, 1, 1, ...colors);
+  },
+
+  // A tower open at the top, its rim inside a collar: no edge is open,
+  // yet nothing closes the opening, so the tower is no solid.
+  openTower({ box, poly }) {
+    const ring = (y) => [
+      [-1, y, 19],
+      [1, y, 19],
+      [1, y, 21],
+      [-1, y, 21],
+    ];
+    const [a, b] = [ring(0), ring(3)];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      poly(stone, a[i], a[j], b[j], b[i]);
+    }
+    poly(shadow, ...a.toReversed());
+    box(0, 2.5, 20, 3, 0.5, 3, ...colors);
+  },
+
+  // A tower open on top and on one side, against a wall and under a
+  // block: its rim is one loop off any plane, so it cannot be capped.
+  openCorner({ box, poly }) {
+    const ring = (y) => [
+      [-1, y, 19],
+      [1, y, 19],
+      [1, y, 21],
+      [-1, y, 21],
+    ];
+    const [a, b] = [ring(0), ring(3)];
+    for (const i of [0, 2, 3]) {
+      const j = (i + 1) % 4;
+      poly(stone, a[i], a[j], b[j], b[i]);
+    }
+    poly(shadow, ...a.toReversed());
+    box(0, 3, 20, 3, 1, 3, ...colors);
+    box(1.5, 0, 20, 1, 3, 3, ...colors);
+  },
+
+  // A tower open at both ends, between a plinth and a wider block: each
+  // opening is closed on its own plane, with no vertex in common.
+  cappedTower({ box, poly }) {
+    const ring = (y) => [
+      [-1, y, 19],
+      [1, y, 19],
+      [1, y, 21],
+      [-1, y, 21],
+    ];
+    const [a, b] = [ring(1), ring(3)];
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      poly(stone, a[i], a[j], b[j], b[i]);
+    }
+    box(0, 0, 20, 4, 1, 4, ...colors);
+    box(0, 3, 20, 3, 1, 3, ...colors);
+    box(0, 1.5, 20, 0.5, 0.5, 0.5, ...colors);
+  },
+
+  // A strip inside an L-shaped block, touching its inner corner: past the
+  // plane of the concave edge it still lies inside.
+  stripInCorner({ poly }, ledge = false) {
+    const outline = [
+      [0, 0],
+      [4, 0],
+      [4, 1],
+      [1, 1],
+      [1, 4],
+      [0, 4],
+    ];
+    const at = ([x, y], z) => [x, y, z];
+    outline.forEach((p, i) => {
+      const q = outline[(i + 1) % outline.length];
+      poly(stone, at(p, 19), at(p, 21), at(q, 21), at(q, 19));
+    });
+    for (const [a, b, c] of [
+      [0, 1, 2],
+      [0, 2, 3],
+      [0, 3, 4],
+      [0, 4, 5],
+    ]) {
+      poly(shadow, ...[c, b, a].map((k) => at(outline[k], 21)));
+      poly(top, ...[a, b, c].map((k) => at(outline[k], 19)));
+    }
+    if (ledge) poly(0xffcc00, [2, 1, 19.5], [2, 1, 20.5], [5, 1, 20]);
+    else poly(0xffcc00, [0.5, 0.2, 20], [3, 0.2, 20], [1, 1, 20]);
+  },
+
+  // A ledge on the same block, out past the edge of its top.
+  ledgeOnCorner(model) {
+    fixtures.stripInCorner(model, true);
   },
   adjacentPanels({ panel }) {
     panel(0, 1, 20, 2, 2, stone);

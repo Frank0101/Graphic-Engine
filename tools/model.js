@@ -4,7 +4,16 @@ import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
 import { diagnostics, tracing } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
-import { cross, det, normal, solidAngle, topology } from "./shell.js";
+import {
+  centroid,
+  cross,
+  decimals,
+  det,
+  newell,
+  normal,
+  solidAngle,
+  topology,
+} from "./shell.js";
 import { overlaps, solids, validateWorld } from "./solids.js";
 
 export const tau = 2 * Math.PI;
@@ -91,7 +100,7 @@ export function createModel({ eye, shadePolygon } = {}) {
     if (q.length !== 3 || !q.every(Number.isFinite))
       throw Error("ERRORE Vertice non valido: " + q);
     q[1] *= -1;
-    const key = q.map((n) => +n.toFixed(4) || 0).join(",");
+    const key = q.map((n) => +n.toFixed(decimals) || 0).join(",");
     if (!ids.has(key)) {
       ids.set(key, vertices.length);
       vertices.push(key);
@@ -136,7 +145,9 @@ export function createModel({ eye, shadePolygon } = {}) {
       }
     }
     const id = (p) =>
-      ids.get([p[0], -p[1], p[2]].map((n) => +n.toFixed(4) || 0).join(","));
+      ids.get(
+        [p[0], -p[1], p[2]].map((n) => +n.toFixed(decimals) || 0).join(","),
+      );
     return located.get(
       points
         .map(id)
@@ -197,13 +208,7 @@ export function createModel({ eye, shadePolygon } = {}) {
   // started from the wrong corner, folds triangles back over the others.
   function folded(points) {
     if (points.length < 4) return;
-    const n = [0, 0, 0];
-    points.forEach((p, i) => {
-      const q = points[(i + 1) % points.length];
-      n[0] += (p[1] - q[1]) * (p[2] + q[2]);
-      n[1] += (p[2] - q[2]) * (p[0] + q[0]);
-      n[2] += (p[0] - q[0]) * (p[1] + q[1]);
-    });
+    const n = newell(points);
     for (let i = 2; i < points.length; i++) {
       const t = [points[0], points[i - 1], points[i]],
         m = cross(t),
@@ -212,7 +217,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         construction.reportPiece(
           "ventagli ripiegati",
           [t],
-          "area " +
+          "triangolo ripiegato di " +
             Number(area.toPrecision(3)) +
             " m² · ventaglio da " +
             points[0].map((v) => +v.toFixed(3)).join(","),
@@ -311,7 +316,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         return [x, -y, z];
       }),
       corners = (f) => f.slice(0, 3).map((i) => P[i]),
-      remaining = touching(report, corners),
+      remaining = touching(reportPiece, corners),
       F = remaining.filter((f) => f[6] !== 2 && !backgroundFaces.has(f)),
       twoSided = remaining.filter((f) => f[6] === 2),
       D = twoSided.map(corners),
@@ -338,10 +343,44 @@ export function createModel({ eye, shadePolygon } = {}) {
       } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
+
+    // The solid holding each face left inside, the world beyond the shell
+    // included, named after its face nearest to it.
+    const holder = new Map();
+    const inside = (f) => () => {
+      const s = holder.get(f),
+        c = centroid(corners(f));
+      if (!members.has(s)) return "oltre l'involucro del mondo";
+      let best = Infinity,
+        by;
+      for (const j of members.get(s)) {
+        const u = corners(F[j]),
+          d = Math.hypot(...centroid(u).map((v, k) => v - c[k]));
+        if (d < best) [best, by] = [d, u];
+      }
+      return by;
+    };
     F.forEach((f, i) => {
       if (!normals[i]) degenerate.add(f);
-      if (enclosure(i) !== null) gone.add(f);
+      const s = enclosure(i);
+      if (s !== null) {
+        gone.add(f);
+        holder.set(f, s);
+      }
     });
+
+    // A whole piece never seen: nothing of it shows, so the generator
+    // draws it for nothing, or it lies where it was not meant to be.
+    for (const list of members.values())
+      if (list.every((i) => gone.has(F[i]) || !normals[i])) {
+        const f = F[list.find((i) => normals[i]) ?? list[0]];
+        reportPiece(
+          "pezzi nascosti",
+          [corners(f)],
+          list.length + " triangoli",
+          inside(f),
+        );
+      }
     const reoriented = new Set();
     for (const [s, list] of members)
       if (loose(s) && list.some((i) => !gone.has(F[i])) && !laid(s)) {
@@ -350,7 +389,12 @@ export function createModel({ eye, shadePolygon } = {}) {
         for (const i of list)
           if (round) {
             [F[i][1], F[i][2]] = [F[i][2], F[i][1]];
-            if (!gone.has(F[i])) report("riorientati", ...corners(F[i]));
+            if (!gone.has(F[i]))
+              reportPiece(
+                "riorientati",
+                [corners(F[i])],
+                "supporto dal lato visibile",
+              );
           } else F[i][6] = 2;
       }
 
@@ -362,7 +406,8 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (eye && Math.abs(solidAngle(list.map(corners), eye)) > 6) continue;
       for (const f of list) {
         [f[1], f[2]] = [f[2], f[1]];
-        if (!gone.has(f)) report("riorientati", ...corners(f));
+        if (!gone.has(f))
+          reportPiece("riorientati", [corners(f)], "solido chiuso al rovescio");
       }
     }
 
@@ -371,14 +416,18 @@ export function createModel({ eye, shadePolygon } = {}) {
     twoSided.forEach((f, i) => {
       const n = normal(D[i]);
       if (!n) degenerate.add(f);
-      if (container(D[i], n, -1) !== null) {
+      const s = container(D[i], n, -1);
+      if (s !== null) {
         gone.add(f);
         sunk.add(i);
+        holder.set(f, s);
       }
     });
 
     // A flat double-sided piece never seen from one side is laid on it:
     // one-sided, its right-hand normal pointing to that side.
+    // Why each double-sided face keeps one side only.
+    const single = new Map();
     const originalPieces = pieces(sunk);
     for (const { list, shut } of originalPieces)
       if (shut)
@@ -388,16 +437,20 @@ export function createModel({ eye, shadePolygon } = {}) {
           if (n && n.reduce((s, v, k) => s + v * shut[k], 0) < 0)
             [f[1], f[2]] = [f[2], f[1]];
           f[6] = 0;
+          single.set(f, "appoggiato: un lato non si vede mai");
         }
 
     // A closed double-sided piece is a solid, never seen from inside.
     for (const { list, closed } of originalPieces)
-      if (closed)
+      if (closed) {
         orient(
           P,
           list.map((i) => twoSided[i]),
         );
-    for (const f of gone) report("interni", ...corners(f));
+        for (const i of list)
+          single.set(twoSided[i], "pezzo chiuso, visto solo da fuori");
+      }
+    for (const f of gone) reportPiece("interni", [corners(f)], "", inside(f));
     const visible = remaining.filter((f) => !gone.has(f));
 
     // Coplanar faces are drawn in file order: one covered by later ones is
@@ -408,9 +461,14 @@ export function createModel({ eye, shadePolygon } = {}) {
       visible.map((f) => f.slice(3, 6).join()),
       visible.map((f) => backgroundFaces.has(f)),
     );
-    for (const k of hidden) {
+    for (const [k, j] of hidden) {
       gone.add(visible[k]);
-      report("coperti", ...corners(visible[k]));
+      reportPiece(
+        "coperti",
+        [corners(visible[k])],
+        "coperto da facce sullo stesso piano disegnate dopo",
+        corners(visible[j]),
+      );
     }
 
     // Coplanar faces are drawn in file order: the later one shows. As for
@@ -432,14 +490,14 @@ export function createModel({ eye, shadePolygon } = {}) {
 
     // Each triangle once, named after the face it shares most with.
     const shared = new Map();
-    for (const { i, j, overlap } of partial) {
-      const s = shared.get(i) ?? { faces: 0, area: 0, j, most: 0 };
+    for (const { i, j, overlap, at } of partial) {
+      const s = shared.get(i) ?? { faces: 0, area: 0, j, most: 0, at };
       s.faces++;
       s.area += overlap;
-      if (overlap > s.most) [s.j, s.most] = [j, overlap];
+      if (overlap > s.most) [s.j, s.most, s.at] = [j, overlap, at];
       shared.set(i, s);
     }
-    for (const [i, { faces, area, j }] of shared)
+    for (const [i, { faces, area, j, at }] of shared)
       if (!unseenSide(visible[i]))
         reportPiece(
           "sovrapposti",
@@ -448,6 +506,8 @@ export function createModel({ eye, shadePolygon } = {}) {
             area.toPrecision(3) +
             " m²" +
             (faces > 1 ? " con " + faces + " facce" : "") +
+            " · attorno a " +
+            at.map((v) => +v.toFixed(3)).join(",") +
             " · " +
             (j > i ? "coperto dall'altro" : "copre l'altro"),
           corners(visible[j]),
@@ -460,7 +520,11 @@ export function createModel({ eye, shadePolygon } = {}) {
     F.forEach((f, i) => {
       if (!gone.has(f) && f[6] === 2) {
         promoted.push(i);
-        report("convertiti a due facce", ...corners(f));
+        reportPiece(
+          "convertiti a due facce",
+          [corners(f)],
+          "pezzo piano visibile da entrambi i lati",
+        );
       }
     });
     twoSided.forEach((f, i) => {
@@ -468,13 +532,13 @@ export function createModel({ eye, shadePolygon } = {}) {
       else if (f[6] !== 2) {
         sunk.add(i);
         attached.push(f);
-        report("convertiti a una faccia", ...corners(f));
+        reportPiece("convertiti a una faccia", [corners(f)], single.get(f));
       }
     });
     checkEdges(gone, attached, report, reoriented);
     checkNear(gone, twoSided, reportPiece);
     for (const f of backgroundFaces) if (!normal(corners(f))) degenerate.add(f);
-    checkFans(degenerate, report, corners);
+    checkFans(degenerate, reportPiece, corners);
 
     // Only promoted triangles can join previously separate pieces.
     const finalPieces = promoted.length
@@ -492,8 +556,8 @@ export function createModel({ eye, shadePolygon } = {}) {
 
   // Where two solids touch face to face, the two faces lie inside: they
   // are left out, and the solids close up into one.
-  function touching(report, corners) {
-    const drop = new Set();
+  function touching(reportPiece, corners) {
+    const drop = new Map();
     for (const list of polygons.values())
       for (let i = 0; i < list.length; i++)
         for (let j = i + 1; j < list.length; j++) {
@@ -505,10 +569,17 @@ export function createModel({ eye, shadePolygon } = {}) {
             !drop.has(list[j]) &&
             a.every((v, n) => b[(k + n) % b.length] === v)
           )
-            drop.add(list[i]).add(list[j]);
+            drop.set(list[i], list[j]).set(list[j], list[i]);
         }
-    const gone = new Set([...drop].flatMap((p) => p.faces));
-    for (const f of gone) report("coincidenti", ...corners(f));
+    const gone = new Set([...drop.keys()].flatMap((p) => p.faces));
+    for (const [p, other] of drop)
+      for (const f of p.faces)
+        reportPiece(
+          "coincidenti",
+          [corners(f)],
+          "a contatto con una faccia opposta",
+          corners(other.faces[0]),
+        );
     return faces.filter((f) => !gone.has(f));
   }
 
@@ -575,7 +646,7 @@ export function createModel({ eye, shadePolygon } = {}) {
 
   // Collinear corners may split a boundary shared with a neighbour.
   // Distinguish a zero-area fan triangle from a whole collapsed polygon.
-  function checkFans(degenerate, report, corners) {
+  function checkFans(degenerate, reportPiece, corners) {
     if (!degenerate.size) return;
     let first = 0;
     for (const end of fanEnds) {
@@ -584,7 +655,14 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (count) {
         const kind = count === end - first ? "degeneri" : "allineati";
         for (let i = first; i < end; i++)
-          if (degenerate.has(faces[i])) report(kind, ...corners(faces[i]));
+          if (degenerate.has(faces[i]))
+            reportPiece(
+              kind,
+              [corners(faces[i])],
+              kind === "degeneri"
+                ? "poligono senza area"
+                : "triangolo del ventaglio senza area: vertici allineati",
+            );
       }
       first = end;
     }

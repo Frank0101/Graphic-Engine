@@ -80,7 +80,9 @@ test("A closed double-sided shape becomes a one-sided solid", (t) => {
 
 test("A solid turned inside out is turned round unless the eye is inside", (t) => {
   const { file, run } = fixture(t, "insideOutBox");
-  assert.match(run(), /riorientati: 12,/);
+  const log = run();
+  assert.match(log, /riorientati: 12,/);
+  assert.match(log, /· solido chiuso al rovescio/);
   const lines = readFileSync(file, "utf8").trim().split("\n");
   const points = lines.slice(2, 10).map((l) => l.split(",").map(Number));
   let volume = 0;
@@ -159,6 +161,10 @@ test("Touching boxes and enclosed geometry report removals without false gaps", 
   const { run } = fixture(t, "touching");
   const report = run();
   assert.match(report, /coincidenti: 4, interni: 12/);
+  assert.match(
+    report,
+    /INFO coincidenti: 4 \(.*· a contatto con una faccia opposta/,
+  );
   for (const kind of ["coincidenti", "interni"]) {
     const line = report
       .split("\n")
@@ -193,7 +199,10 @@ test("A buried chimney base leaves a supported opening", (t) => {
 test("A supported double-sided panel becomes single-sided before validation", (t) => {
   const { run } = fixture(t, "supportedPanel");
   const report = run();
-  assert.match(report, /INFO convertiti a una faccia: 2 \(.*→/);
+  assert.match(
+    report,
+    /INFO convertiti a una faccia: 2 \(.*· appoggiato: un lato non si vede mai/,
+  );
   assert.doesNotMatch(report, /AVVISO/);
 });
 
@@ -232,13 +241,44 @@ test("Local coordinates reach the shading hook before TXT rounding and Y inversi
   assert.equal(lines[5], "0,1,2,18,52,86,2");
 });
 
+test("A whole piece never seen is counted apart from the faces inside", (t) => {
+  assert.match(
+    fixture(t, "boxInBox").run(),
+    /INFO pezzi nascosti: 1 \(.*12 triangoli\)/,
+  );
+});
+
+test("A piece left open with no open edge is no solid, and says so", (t) => {
+  const log = fixture(t, "openTower").run();
+  assert.match(log, /AVVISO pezzi non chiusi: 1 \(.*10 triangoli\)/);
+  assert.doesNotMatch(log, /AVVISO aperti/);
+});
+
+test("A rim that cannot be capped says why", (t) => {
+  assert.match(
+    fixture(t, "openCorner").run(),
+    /AVVISO pezzi non chiusi: 1 \(.*8 triangoli · contorno non piano/,
+  );
+});
+
+test("Openings on different planes are each closed by their own support", (t) => {
+  const log = fixture(t, "cappedTower").run();
+  assert.doesNotMatch(log, /pezzi non chiusi|AVVISO aperti/);
+  assert.match(log, /INFO pezzi nascosti: 1 \(.*12 triangoli\)/);
+});
+
+test("A strip past the plane of a concave edge is still inside", (t) => {
+  assert.match(fixture(t, "stripInCorner").run(), /INFO interni: 1 /);
+  assert.match(fixture(t, "ledgeOnCorner").run(), /, interni: 0,/);
+});
+
 test("A fan that folds back over a concave outline is a warning", (t) => {
   const model = createModel();
   model.poly(0x808080, [0, 0, 0], [4, 0, 0], [4, 0, 4], [2, 0, 1], [0, 0, 4]);
   const log = fixture(t, model).run();
   assert.match(
     log,
-    /AVVISO ventagli ripiegati: 1 \(.*area 2 m² · ventaglio da 0,0,0/,
+    /AVVISO ventagli ripiegati: 1 \(.*triangolo ripiegato di 2 m² · ventaglio da 0,0,0/,
   );
 });
 
@@ -246,7 +286,7 @@ test("An arch facing its wall remains supported after winding correction", (t) =
   const { file, run } = fixture(t, "reversedArch");
   const log = run();
   assert.doesNotMatch(log, /appoggiati:/);
-  assert.match(log, /INFO riorientati: 12 \(.*→/);
+  assert.match(log, /INFO riorientati: 12 \(.*· supporto dal lato visibile/);
   assert.doesNotMatch(log, /AVVISO aperti/);
   const faces = readFileSync(file, "utf8").trim().split("\n").slice(-12);
   assert.ok(faces.every((line) => line.split(",")[6] !== "2"));
@@ -284,12 +324,21 @@ test("An overhanging floor closes the walls only in the analysis copy", (t) => {
 test("Coplanar faces are drawn in file order: covered ones are left out", (t) => {
   assert.match(
     fixture(t, "overlappingPanels").run(),
-    /AVVISO sovrapposti: 2 \(.*sovrapposizione 1\.50 m² con 2 facce · coperto dall'altro.*0\.500 m²/,
+    /AVVISO sovrapposti: 2 \(.*sovrapposizione 1\.50 m² con 2 facce · attorno a 0\.5,2,20 · coperto dall'altro.*0\.500 m²/,
   );
   assert.doesNotMatch(fixture(t, "adjacentPanels").run(), /sovrapposti/);
   assert.match(fixture(t, "crossingBoxes").run(), /AVVISO sovrapposti/);
   assert.doesNotMatch(fixture(t, "boxesOverFloor").run(), /sovrapposti/);
-  assert.match(fixture(t, "coveredPanel").run(), /coperti: 2,.*triangoli: 2$/);
+  const covered = fixture(t, "coveredPanel").run();
+  assert.match(covered, /coperti: 2,.*triangoli: 2$/);
+  assert.match(
+    covered,
+    /INFO coperti: 2 \(.*· coperto da facce sullo stesso piano/,
+  );
+  assert.match(
+    covered,
+    /INFO convertiti a due facce: 2 \(.*· pezzo piano visibile/,
+  );
   const offset = fixture(t, "offsetPanel").run();
   assert.match(offset, /coperti: 0,.*triangoli: 4$/);
   assert.match(offset, /AVVISO sovrapposti: 2 /);
@@ -325,7 +374,7 @@ test("A centimetre of overhang on each side warns without changing the trim", (t
   const log = run();
   assert.match(
     log,
-    /AVVISO quasi appoggiati: 2 .*copertura 99\.875% · residuo 0\.02 m²/,
+    /AVVISO quasi appoggiati: 2 .*copertura del pezzo 99\.875% · residuo 0\.02 m²/,
   );
   assert.match(log, /INFO convertiti a due facce: 2 \(.*→/);
   for (const line of readFileSync(file, "utf8").trim().split("\n").slice(-2))
@@ -334,13 +383,16 @@ test("A centimetre of overhang on each side warns without changing the trim", (t
 
 test("An almost buried triangle remains in the TXT", (t) => {
   const log = fixture(t, "almostBuried").run();
-  assert.match(log, /AVVISO quasi sepolti: 1 /);
+  assert.match(log, /AVVISO quasi sepolti: 1 .*copertura del triangolo 99\./);
   assert.match(log, /triangoli: 13/);
 });
 
 test("An almost supported opening is still open", (t) => {
   const log = fixture(t, "almostClosed").run();
-  assert.match(log, /AVVISO quasi chiusi: 1 .*copertura 99\.500%/);
+  assert.match(
+    log,
+    /AVVISO quasi chiusi: 1 .*copertura dell'apertura 99\.500%/,
+  );
   assert.match(log, /AVVISO aperti/);
 });
 

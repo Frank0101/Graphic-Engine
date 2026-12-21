@@ -97,6 +97,31 @@ test("With all, every group is listed", (t) => {
   assert.doesNotMatch(text, /altri/);
 });
 
+test("Without groups, all lists every example on its own line", (t) => {
+  const { report, result } = capture(t, { all: true });
+  for (let i = 0; i < 5; i++)
+    report("aperti", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
+  const text = result();
+  assert.match(text, /AVVISO aperti: 5\n/);
+  assert.equal(text.match(/^  \d/gm).length, 5);
+});
+
+test("A group names what it counts", (t) => {
+  const { report, reportPiece, result } = capture(t, { groups: true });
+  const t1 = [
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 0, 1],
+  ];
+  report("aperti", [0, 0, 0], [1, 0, 0]);
+  reportPiece("interni", [t1, t1]);
+  reportPiece("pezzi nascosti", [t1], "12 triangoli");
+  const text = result();
+  assert.match(text, /×1 spigolo /);
+  assert.match(text, /×2 triangoli /);
+  assert.match(text, /×1 pezzo /);
+});
+
 test("Examples name the generator lines and the other triangle", (t) => {
   const log = t.mock.method(console, "error", () => {});
   const locate = ([[x]]) => "world.js:" + x;
@@ -108,10 +133,19 @@ test("Examples name the generator lines and the other triangle", (t) => {
   ];
   reportPiece("quasi sepolti", [t1], "copertura 99%", [[7, 0, 0], ...t1]);
   reportPiece("quasi sepolti", [t1], "copertura 99%", "oltre l'involucro");
+  reportPiece("pezzi non chiusi", [t1], "8 triangoli", [
+    [[7, 0, 0], ...t1],
+    [[9, 0, 0], ...t1],
+    [[7, 1, 0], ...t1],
+  ]);
   finish({});
   const text = log.mock.calls[0].arguments[0];
   assert.match(text, /copertura 99% · world\.js:1 · con world\.js:7/);
   assert.match(text, /world\.js:1 · con oltre l'involucro/);
+  assert.match(
+    text,
+    /8 triangoli · world\.js:1 · con world\.js:7 e world\.js:9\)/,
+  );
 });
 
 test("The CLI explains its options and rejects invalid input before generation", (t) => {
@@ -177,7 +211,7 @@ test("CLI bounds filter the construction reports", (t) => {
   assert.equal(full.status, 0, full.stderr);
   assert.match(
     full.stderr,
-    /INFO poligoni collassati scartati: 1 in zona su 1\n  sample\.js:\d+  ×1  9,2,20/,
+    /INFO poligoni collassati scartati: 1 in zona su 1\n  sample\.js:\d+  ×1 poligono  9,2,20/,
   );
   assert.match(
     full.stderr,

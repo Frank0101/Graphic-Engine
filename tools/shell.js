@@ -1,3 +1,28 @@
+// The TXT writes coordinates with four decimals: anything thinner than a
+// tenth of a millimetre is below the written precision.
+export const decimals = 4,
+  precision = 10 ** -decimals;
+
+// The centre of a polygon, as the mean of its corners.
+export function centroid(points) {
+  return [0, 1, 2].map(
+    (k) => points.reduce((sum, p) => sum + p[k], 0) / points.length,
+  );
+}
+
+// Newell's normal of a closed outline, as long as twice its area.
+export function newell(points) {
+  const n = [0, 0, 0];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    for (let k = 0; k < 3; k++) {
+      const [u, v] = [(k + 1) % 3, (k + 2) % 3];
+      n[k] += (p[u] - q[u]) * (p[v] + q[v]);
+    }
+  });
+  return n;
+}
+
 // Match directed edges in generator coordinates. Only unmatched edges need
 // the interval sweep, so a T-junction never changes the exported mesh.
 export function topology(P, F) {
@@ -141,11 +166,13 @@ export function solidAngle(triangles, eye) {
   return sum;
 }
 
-// Several disjoint feet (for instance a tunnel) may rest on one plane.
+// Each loop of free edges is capped on its own plane: the feet of a
+// tunnel, or the two ends of a tower open above and below. A rim that
+// cannot be capped gives the reason instead.
 export function openings(P, edges) {
   const next = new Map(edges);
-  if (next.size !== edges.length) return null;
-  const parts = [];
+  if (next.size !== edges.length) return "contorno ramificato";
+  const loops = [];
   while (next.size) {
     const start = next.keys().next().value,
       loop = [];
@@ -156,30 +183,53 @@ export function openings(P, edges) {
       next.delete(a);
       a = b;
     }
-    if (a !== start) return null;
-    const patch = cap(P, loop);
-    if (!patch) return null;
-    parts.push(...patch);
-  }
-  const n = normal(parts[0]),
-    origin = parts[0][0];
-  if (
-    parts.some(
-      (t) =>
-        dot(normal(t), n) < 1 - 1e-10 ||
-        t.some(
-          (p) =>
-            Math.abs(
-              dot(
-                n,
-                p.map((x, k) => x - origin[k]),
-              ),
-            ) > 1e-8,
-        ),
+    if (a !== start) return "contorno non chiuso";
+
+    // A loop off its own plane cannot be capped.
+    const points = loop.map(([i]) => P[i]),
+      m = newell(points),
+      length = Math.hypot(...m);
+    if (
+      length < 1e-12 ||
+      points.some(
+        (p) =>
+          Math.abs(
+            dot(
+              m,
+              p.map((x, k) => x - points[0][k]),
+            ),
+          ) /
+            length >
+          1e-8,
+      )
     )
-  )
-    return null;
-  return parts;
+      return "contorno non piano";
+    const patches = cap(P, loop);
+    if (!patches) return "contorno che si interseca";
+
+    // A cap folding over itself means the loop crosses itself.
+    const n = normal(patches[0]);
+    if (patches.some((t) => dot(normal(t), n) < 1 - 1e-10))
+      return "contorno che si interseca";
+    loops.push({ patches, n });
+  }
+
+  // Two loops on one plane, turned opposite ways, are usually a ring with
+  // its hole, which caps of single loops cannot describe.
+  for (const a of loops)
+    for (const b of loops)
+      if (
+        a !== b &&
+        dot(a.n, b.n) < -1 + 1e-10 &&
+        Math.abs(
+          dot(
+            a.n,
+            b.patches[0][0].map((x, k) => x - a.patches[0][0][k]),
+          ),
+        ) < 1e-8
+      )
+        return "apertura con un foro";
+  return loops;
 }
 
 // Reverse the rim to form a temporary cap, keeping the original vertices.

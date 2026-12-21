@@ -1,0 +1,31 @@
+# Punti aperti
+
+I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo; toglilo quando è fatto o quando si decide di lasciarlo perdere.
+
+## save() e diagnostica
+
+- **Compenetrazioni parziali.** Sotto il 99% di copertura un pezzo che entra in un altro non viene segnalato, e le sue parti nascoste restano nel TXT. Da decidere se segnalarle, come trattare un triangolo coperto da più solidi insieme e se toglierlo: il controllo con più solidi costava circa 8 s su Brumalia, la rimozione 140 s. Esempio: le statue della galleria dei re di Auréval tagliate a metà dai contrafforti della facciata.
+- **Facce sepolte.** La rimozione delle facce nascoste dove i solidi si compenetrano (basi dei camini nei tetti, plinti nei muri) è sospesa. Coperchi virtuali, unione CSG e test a raggi sono già stati provati e scartati.
+- **`aperti` lontano dalla causa.** Un bordo aperto può comparire lontano dal punto in cui il generatore ha lasciato il pezzo aperto.
+- **Aperture ad anello.** Un pezzo aperto su un anello, come le rovine delle capanne di Nuraxi appoggiate al terreno (56 `pezzi non chiusi`, «apertura con un foro»), non viene mai certificato: le chiusure dell'analisi coprono un contorno alla volta e non sanno descrivere un foro. Da valutare se trattare il foro sottraendolo alla chiusura esterna.
+- **`quasi chiusi`.** Aggiungere nella skill un esempio preso da un caso reale.
+- **`background()`.** Toglie i pezzi dai controlli dei solidi. Sostituirlo con un indicatore stretto e verificato, dopo aver misurato i suoi usi in ogni mondo.
+
+## Mondi e skill
+
+- **Agenti sui mondi.** Far migliorare ogni mondo a un agente con avvisi e INFO di `save()` e raccogliere le difficoltà con messaggi, strumenti e skill. Su Neravia l'agente ha girato tre volte e le sue difficoltà sono state risolte negli strumenti, ma le sue modifiche al generatore non sono state applicate: da rifare insieme ai giri sugli altri mondi, decidendo se la fascia d'oro sul retro dei ponti va resa visibile.
+- **Illuminazione statica.** Formalizzare nella skill la luce cotta nei colori: sorgenti, rapporto con i modi VSolid/VLight/VShade del motore, eventuale funzione comune in `model.js`.
+- **Convenzioni dei mondi.** Percorso di uscita dei generatori per i TXT di prova, telecamera, cavità sigillate, revisione dei generatori con le nuove INFO.
+
+## Motore e demo
+
+- **Fisica della telecamera.** Fermarsi contro i solidi e camminare sui pavimenti con la gravità, ad esempio per scendere le scale della terrazza di Aryan. Eviterebbe anche di vedere i buchi entrando nei muri, come nelle torri di Nuraxi o nel disco di Umbra.
+- **LOD.** Livelli di dettaglio, da discutere più avanti.
+
+## Lingua
+
+- **Testi nuovi in inglese.** Restano in italiano solo i testi del 2003: i commenti originali del BASIC in `engine.js` e `light.js` e i nomi originali di routine e variabili. Da portare in inglese: README, AGENTS.md (che oggi prescrive l'italiano per README e demo), la skill `new-world`, questo file, i messaggi degli strumenti (report di `save()` con livelli e categorie, aiuto ed errori dei comandi) e i test che li controllano. Per la demo (interfaccia, sottotitoli dei mondi, errori del motore) è da decidere. Da fare dopo il giro degli agenti su Neravia, che usa i testi attuali, e prima dei giri sugli altri mondi.
+
+## Routine
+
+- **Tempi.** Non aspettare la fine del deploy a ogni pubblicazione; durante il lavoro eseguire solo i test del modulo toccato. Rivedere il tempo di generazione di Albaris, il mondo più lento.
