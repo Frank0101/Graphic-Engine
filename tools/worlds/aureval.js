@@ -1079,27 +1079,27 @@ background(() => {
     0xffda88, 0xffdf8c, 0xffe698, 0xffedaa, 0xfff4bd, 0xfff9dc, 0xfffff4,
   ].entries())
     disk(-87, 85, 104 - i * 0.1, [23, 18, 14, 11, 8, 6, 4][i], c, 48);
+  // The clouds keep their side of the sky and its curve: each one turned
+  // round the centre of the sky towards where it stood on the old line,
+  // just inside the walls and facing in.
   for (let i = 0; i < 30; i++) {
-    const x = Math.sin(i * 73) * 155,
+    const along = Math.sin(i * 73) * 155,
       y = 26 + ((i * 47) % 98),
-      z = 143 - i * 0.22,
+      r = 146 - i * 0.22,
       w = 10 + ((i * 31) % 28);
-    if (Math.hypot(x + 79, y - 111) < 38) continue;
-    poly(
-      0xffedb2,
-      [x - w, y, z],
-      [x - w * 0.36, y - 1, z],
-      [x + w, y + 1, z],
-      [x + 0.4 * w, y + 2, z],
-      [x, y + 4, z],
-    );
-    poly(0xfff5cf, [x - w, y, z], [x, y + 4, z], [x - w * 0.14, y + 6, z]);
-    poly(
-      0xfff5cf,
-      [x, y + 4, z],
-      [x + w * 0.4, y + 2, z],
-      [x - w * 0.14, y + 6, z],
-    );
+    if (Math.hypot(along + 79, y - 111) < 38) continue;
+    local(0, 30, -Math.atan2(along, 113), () => {
+      poly(
+        0xffedb2,
+        [-w, y, r],
+        [-w * 0.36, y - 1, r],
+        [w, y + 1, r],
+        [0.4 * w, y + 2, r],
+        [0, y + 4, r],
+      );
+      poly(0xfff5cf, [-w, y, r], [0, y + 4, r], [-w * 0.14, y + 6, r]);
+      poly(0xfff5cf, [0, y + 4, r], [0.4 * w, y + 2, r], [-w * 0.14, y + 6, r]);
+    });
   }
 });
 console.log(
