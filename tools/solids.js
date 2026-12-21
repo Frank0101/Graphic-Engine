@@ -28,6 +28,7 @@ import {
   centroid,
   decimals,
   openings,
+  point,
   precision,
   topology,
   normal,
@@ -829,7 +830,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
           [corners[members.get(s)[0]]],
           members.get(s).length +
             " triangoli · bordi sovrapposti lungo una retta attorno a " +
-            p.map((v) => +v.toFixed(3)).join(","),
+            point(p),
         );
 
     // The pieces where the openings of s end: faces its rims lie on, and
@@ -880,11 +881,11 @@ export function solids(P, F, D = [], cover = [], world = []) {
     // The face of solid s nearest to the uncovered part: a solid can join
     // several drawn pieces, and its first face may lie far away.
     function nearest(s, misses) {
-      const point = uncovered(misses);
+      const spot = uncovered(misses);
       let best,
         distance = Infinity;
       for (const i of members.get(s)) {
-        const d = toTriangle(point, corners[i]);
+        const d = toTriangle(spot, corners[i]);
         if (d < distance) [best, distance] = [corners[i], d];
       }
       return best;
@@ -1247,9 +1248,7 @@ function coverage(parts, misses, what) {
     "% · residuo " +
     Number(residual.toPrecision(4)) +
     " m² attorno a " +
-    uncovered(misses)
-      .map((v) => +v.toFixed(3))
-      .join(",")
+    point(uncovered(misses))
   );
 }
 

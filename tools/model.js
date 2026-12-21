@@ -11,6 +11,7 @@ import {
   det,
   newell,
   normal,
+  point,
   solidAngle,
   topology,
 } from "./shell.js";
@@ -220,7 +221,7 @@ export function createModel({ eye, shadePolygon } = {}) {
           "triangolo ripiegato di " +
             Number(area.toPrecision(3)) +
             " m² · ventaglio da " +
-            points[0].map((v) => +v.toFixed(3)).join(","),
+            point(points[0]),
         );
     }
   }
@@ -507,7 +508,7 @@ export function createModel({ eye, shadePolygon } = {}) {
             " m²" +
             (faces > 1 ? " con " + faces + " facce" : "") +
             " · attorno a " +
-            at.map((v) => +v.toFixed(3)).join(",") +
+            point(at) +
             " · " +
             (j > i ? "coperto dall'altro" : "copre l'altro"),
           corners(visible[j]),

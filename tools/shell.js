@@ -3,6 +3,9 @@
 export const decimals = 4,
   precision = 10 ** -decimals;
 
+// A point as reports write it, to the millimetre.
+export const point = (p) => p.map((v) => +v.toFixed(3)).join(",");
+
 // The centre of a polygon, as the mean of its corners.
 export function centroid(points) {
   return [0, 1, 2].map(
