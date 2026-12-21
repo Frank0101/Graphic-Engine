@@ -173,6 +173,16 @@ const fixtures = {
     panel(0, 1, 20, 2, 2, stone);
     panel(0, 1.5, 20, 1, 1, shadow);
   },
+  // The bases of two crossing boxes overlap. With a floor 30 cm below, as
+  // for a window on a wall, nothing can see them.
+  crossingBoxes(model, floor = false) {
+    model.box(0, 0.3, 20, 2, 1, 2, stone, stone, stone);
+    model.box(1, 0.3, 20.5, 2, 1.2, 2, shadow, shadow, shadow);
+    if (floor) model.paving(0.5, 20, 6, 6, 0, stone);
+  },
+  boxesOverFloor(model) {
+    fixtures.crossingBoxes(model, true);
+  },
   adjacentPanels({ panel }) {
     panel(0, 1, 20, 2, 2, stone);
     panel(2, 1, 20, 2, 2, shadow);

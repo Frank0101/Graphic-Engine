@@ -282,6 +282,16 @@ test("Only a fully supported concave footprint can hide a chimney base", () => {
   );
 });
 
+test("An almost buried triangle names the face its tip comes through", () => {
+  const P = [...points, [1, 1, 1], [1, 2, 1], [8.02, 1, 1]];
+  let other, note;
+  solids(P, [...faces, [4, 5, 6]]).checkNear(new Set(), [], (kind, t, n, o) => {
+    if (kind === "quasi sepolti") [note, other] = [n, o];
+  });
+  assert.deepEqual(other, [P[1], P[3], P[2]]);
+  assert.match(note, / m² attorno a 8\.\d+,1\.\d+,1$/);
+});
+
 test("A tip out of a solid by less than the written precision is no warning", () => {
   for (const [out, warned] of [
     [0.00005, false],

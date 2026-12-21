@@ -84,8 +84,17 @@ test("The twelve largest groups are ranked per category after filtering", (t) =>
   const text = result();
   assert.match(text, /aperti: 17 in zona su 18\n  \[-8,0,0\]  ×3/);
   assert.equal(text.match(/^  \[/gm).length, 13);
-  assert.match(text, /\n  … altri 3 gruppi\n/);
+  assert.match(text, /\n  … altri 3 gruppi \(--all\)\n/);
   assert.match(text, /allineati: 1 in zona su 1\n  \[64,0,0\]  ×1/);
+});
+
+test("With all, every group is listed", (t) => {
+  const { report, result } = capture(t, { groups: true, all: true });
+  for (let i = 0; i < 14; i++)
+    report("aperti", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
+  const text = result();
+  assert.equal(text.match(/^  \[/gm).length, 14);
+  assert.doesNotMatch(text, /altri/);
 });
 
 test("Examples name the generator lines and the other triangle", (t) => {
@@ -189,4 +198,13 @@ test("Reports are ordered by severity, including automatic changes", () => {
     () => finish({ riorientati: 2 }),
     /^Error: ERRORE invertiti.*\nAVVISO quasi sepolti.*\nINFO interni.*\nINFO riorientati: 2$/,
   );
+});
+
+test("With only, only one category is shown", (t) => {
+  const { report, result } = capture(t, { only: "allineati" });
+  report("aperti", [0, 0, 0], [1, 0, 0]);
+  report("allineati", [64, 0, 0], [65, 0, 0], [66, 0, 1]);
+  const text = result();
+  assert.match(text, /allineati: 1/);
+  assert.doesNotMatch(text, /aperti/);
 });

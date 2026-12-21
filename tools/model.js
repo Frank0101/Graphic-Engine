@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
 import { diagnostics, tracing } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
-import { det, normal, solidAngle, topology } from "./shell.js";
+import { cross, det, normal, solidAngle, topology } from "./shell.js";
 import { overlaps, solids, validateWorld } from "./solids.js";
 
 export const tau = 2 * Math.PI;
@@ -12,6 +12,16 @@ export const tau = 2 * Math.PI;
 export function createWorld(id, options = {}) {
   const entry = worlds.find((w) => w.id === id);
   if (!entry) throw Error("Mondo non registrato: " + id);
+
+  // A report that blocks the save reads as one, not inside a stack trace.
+  process.once("uncaughtException", (error) => {
+    console.error(
+      /^(ERRORE|AVVISO|INFO) /.test(error.message)
+        ? error.message
+        : error.stack,
+    );
+    process.exitCode = 1;
+  });
   const { spawn } = entry;
   return createModel({ ...options, eye: [spawn.x, -spawn.y, spawn.z] });
 }
@@ -145,6 +155,7 @@ export function createModel({ eye, shadePolygon } = {}) {
     const indices = worldPoints.map(vertex),
       first = faces.length;
     if (sites) drawing = callSite();
+    folded(worldPoints);
     for (let i = 2; i < indices.length; i++) {
       const t = [indices[0], indices[i - 1], indices[i]];
       if (new Set(t).size < 3) {
@@ -178,6 +189,34 @@ export function createModel({ eye, shadePolygon } = {}) {
       const key = [...indices].sort((a, b) => a - b).join(" ");
       if (!polygons.has(key)) polygons.set(key, []);
       polygons.get(key).push({ indices, faces: faces.slice(first) });
+    }
+  }
+
+  // A fan from the first point covers the polygon only when every triangle
+  // turns the same way as the whole outline. A concave outline, or a fan
+  // started from the wrong corner, folds triangles back over the others.
+  function folded(points) {
+    if (points.length < 4) return;
+    const n = [0, 0, 0];
+    points.forEach((p, i) => {
+      const q = points[(i + 1) % points.length];
+      n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+      n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+      n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+    });
+    for (let i = 2; i < points.length; i++) {
+      const t = [points[0], points[i - 1], points[i]],
+        m = cross(t),
+        area = Math.hypot(...m) / 2;
+      if (area > 1e-8 && m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0)
+        construction.reportPiece(
+          "ventagli ripiegati",
+          [t],
+          "area " +
+            Number(area.toPrecision(3)) +
+            " m² · ventaglio da " +
+            points[0].map((v) => +v.toFixed(3)).join(","),
+        );
     }
   }
 
@@ -295,6 +334,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         laid,
         turned,
         pieces,
+        shut,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
@@ -372,13 +412,46 @@ export function createModel({ eye, shadePolygon } = {}) {
       gone.add(visible[k]);
       report("coperti", ...corners(visible[k]));
     }
-    for (const { i, j, overlap } of partial)
-      reportPiece(
-        "sovrapposti",
-        [corners(visible[i])],
-        "sovrapposizione " + overlap.toPrecision(3) + " m²",
-        corners(visible[j]),
+
+    // Coplanar faces are drawn in file order: the later one shows. As for
+    // a window on a wall, a surface right in front of the visible side
+    // hides the overlap from every reachable point.
+    const index = new Map(F.map((f, i) => [f, i]));
+    const unseenSide = (f) => {
+      const i = index.get(f),
+        n = normal(corners(f));
+      return (
+        i !== undefined &&
+        !!n &&
+        shut(
+          i,
+          n.map((v) => -v),
+        )
       );
+    };
+
+    // Each triangle once, named after the face it shares most with.
+    const shared = new Map();
+    for (const { i, j, overlap } of partial) {
+      const s = shared.get(i) ?? { faces: 0, area: 0, j, most: 0 };
+      s.faces++;
+      s.area += overlap;
+      if (overlap > s.most) [s.j, s.most] = [j, overlap];
+      shared.set(i, s);
+    }
+    for (const [i, { faces, area, j }] of shared)
+      if (!unseenSide(visible[i]))
+        reportPiece(
+          "sovrapposti",
+          [corners(visible[i])],
+          "sovrapposizione " +
+            area.toPrecision(3) +
+            " m²" +
+            (faces > 1 ? " con " + faces + " facce" : "") +
+            " · " +
+            (j > i ? "coperto dall'altro" : "copre l'altro"),
+          corners(visible[j]),
+        );
     const result = visible.filter((f) => !gone.has(f));
     const attached = result.filter(
       (f) => f[6] !== 2 && backgroundFaces.has(f) && !boundaryFaces.has(f),

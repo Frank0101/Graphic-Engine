@@ -232,10 +232,20 @@ test("Local coordinates reach the shading hook before TXT rounding and Y inversi
   assert.equal(lines[5], "0,1,2,18,52,86,2");
 });
 
+test("A fan that folds back over a concave outline is a warning", (t) => {
+  const model = createModel();
+  model.poly(0x808080, [0, 0, 0], [4, 0, 0], [4, 0, 4], [2, 0, 1], [0, 0, 4]);
+  const log = fixture(t, model).run();
+  assert.match(
+    log,
+    /AVVISO ventagli ripiegati: 1 \(.*area 2 m² · ventaglio da 0,0,0/,
+  );
+});
+
 test("An arch facing its wall remains supported after winding correction", (t) => {
   const { file, run } = fixture(t, "reversedArch");
   const log = run();
-  assert.match(log, /INFO appoggiati: 14 /);
+  assert.doesNotMatch(log, /appoggiati:/);
   assert.match(log, /INFO riorientati: 12 \(.*→/);
   assert.doesNotMatch(log, /AVVISO aperti/);
   const faces = readFileSync(file, "utf8").trim().split("\n").slice(-12);
@@ -274,16 +284,18 @@ test("An overhanging floor closes the walls only in the analysis copy", (t) => {
 test("Coplanar faces are drawn in file order: covered ones are left out", (t) => {
   assert.match(
     fixture(t, "overlappingPanels").run(),
-    /INFO sovrapposti: 3 \(.*sovrapposizione 0\.500 m².*1\.00 m²/,
+    /AVVISO sovrapposti: 2 \(.*sovrapposizione 1\.50 m² con 2 facce · coperto dall'altro.*0\.500 m²/,
   );
   assert.doesNotMatch(fixture(t, "adjacentPanels").run(), /sovrapposti/);
+  assert.match(fixture(t, "crossingBoxes").run(), /AVVISO sovrapposti/);
+  assert.doesNotMatch(fixture(t, "boxesOverFloor").run(), /sovrapposti/);
   assert.match(fixture(t, "coveredPanel").run(), /coperti: 2,.*triangoli: 2$/);
   const offset = fixture(t, "offsetPanel").run();
   assert.match(offset, /coperti: 0,.*triangoli: 4$/);
-  assert.match(offset, /INFO sovrapposti: 2 /);
+  assert.match(offset, /AVVISO sovrapposti: 2 /);
   const decal = fixture(t, "decalPanel").run();
   assert.match(decal, /coperti: 0,.*triangoli: 4$/);
-  assert.match(decal, /INFO sovrapposti: 2 /);
+  assert.match(decal, /AVVISO sovrapposti: 2 /);
 
   // Two halves of a leaf fanned from one corner share a triangle.
   assert.match(fixture(t, "sharedFan").run(), /coperti: 1,.*triangoli: 3$/);

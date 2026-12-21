@@ -5,8 +5,9 @@ import { pathToFileURL } from "node:url";
 
 const options = {};
 
+// Six decimals: below the 4 written ones, without floating-point noise.
 function format(points) {
-  return points.map((p) => p.join(",")).join(" → ");
+  return points.map((p) => p.map((v) => +v.toFixed(6)).join(",")).join(" → ");
 }
 
 // Only the diagnostics command traces each polygon back to the generator.
@@ -14,7 +15,11 @@ export const tracing = () => options.trace === true;
 
 // Keep diagnostics out of the TXT and bound the output for large scenes.
 // locate, when given, names the generator lines that drew the points.
-export function diagnostics({ bounds, groups } = options, initial, locate) {
+export function diagnostics(
+  { bounds, groups, all, only } = options,
+  initial,
+  locate,
+) {
   const issues = new Map(initial);
   const errors = new Set([
     "fessure",
@@ -29,6 +34,8 @@ export function diagnostics({ bounds, groups } = options, initial, locate) {
     "quasi sepolti",
     "quasi chiusi",
     "allineati",
+    "sovrapposti",
+    "ventagli ripiegati",
   ]);
 
   function inBounds([x, , z]) {
@@ -97,15 +104,19 @@ export function diagnostics({ bounds, groups } = options, initial, locate) {
       ([a], [b]) => priority(a) - priority(b),
     )) {
       const level = ["ERRORE", "AVVISO", "INFO"][priority(kind)];
+
+      // One category on request; errors always show, since they block.
+      if (only && kind !== only && !errors.has(kind)) continue;
       if (errors.has(kind)) failed = true;
       const amount = bounds ? count + " in zona su " + total : count;
       const sample = examples.length ? " (" + examples.join(" | ") + ")" : "";
       lines.push(level + " " + kind + ": " + amount + sample);
       const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
-      for (const [key, group] of ranked.slice(0, 12))
+      const shown = all ? ranked.length : 12;
+      for (const [key, group] of ranked.slice(0, shown))
         lines.push("  " + key + "  ×" + group.count + "  " + group.example);
-      if (ranked.length > 12)
-        lines.push("  … altri " + (ranked.length - 12) + " gruppi");
+      if (ranked.length > shown)
+        lines.push("  … altri " + (ranked.length - shown) + " gruppi (--all)");
     }
     lines.push(
       "INFO " +
@@ -120,14 +131,17 @@ export function diagnostics({ bounds, groups } = options, initial, locate) {
 
   // Construction and save use distinct categories. Share only the bounded
   // construction summaries so repeated saves do not accumulate reports.
-  const forSave = () => diagnostics({ bounds, groups }, issues, locate);
+  const forSave = () =>
+    diagnostics({ bounds, groups, all, only }, issues, locate);
   const total = (kind) => issues.get(kind)?.total ?? 0;
   return { report, reportPiece, finish, forSave, total };
 }
 
-const help = `node tools/diagnostics.js <mondo> [--groups] [--bounds xMin xMax zMin zMax]
+const help = `node tools/diagnostics.js <mondo> [--groups [--all]] [--only categoria] [--bounds xMin xMax zMin zMax]
 Esegue il generatore una volta su un TXT temporaneo. I filtri valgono anche per le INFO sulle modifiche automatiche.
 --groups   Raggruppa ogni categoria per righe del generatore (senza, per cubi di 8 m): i 12 gruppi più numerosi con un esempio ciascuno.
+--all      Con --groups mostra tutti i gruppi.
+--only     Mostra solo la categoria indicata, ad esempio --only "quasi sepolti". Gli errori restano sempre visibili.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
 Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
 I totali e gli errori bloccanti riguardano sempre il mondo intero.
@@ -145,6 +159,9 @@ async function main([world, ...args]) {
   while (args.length) {
     const flag = args.shift();
     if (flag === "--groups" && !options.groups) options.groups = true;
+    else if (flag === "--all" && !options.all) options.all = true;
+    else if (flag === "--only" && !options.only && args.length)
+      options.only = args.shift();
     else if (flag === "--bounds" && !options.bounds) {
       const values = args.splice(0, 4).map((v) => (v.trim() ? Number(v) : NaN));
       if (
@@ -157,6 +174,9 @@ async function main([world, ...args]) {
       options.bounds = values;
     } else throw Error("Opzione sconosciuta o ripetuta: " + flag + "\n" + help);
   }
+
+  if (options.all && !options.groups)
+    throw Error("--all vale solo con --groups\n" + help);
 
   // Generators read argv[2] and import this same module through model.js.
   options.trace = true;

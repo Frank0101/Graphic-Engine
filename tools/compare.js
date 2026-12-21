@@ -1,13 +1,16 @@
 // Compares two models triangle by triangle, ignoring file order and vertex
 // numbering. A triangle matches when its three points (to the millimetre),
-// its colour, its visible side and its double-sided flag are the same.
+// its colour, its visible side and its double-sided flag are the same. A
+// flat surface split along other diagonals also matches.
 import { readModel, showHelp } from "./cli.js";
+import { cross } from "./shell.js";
 import { Engine } from "../docs/engine/engine.js";
 
 showHelp(`node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
 Confronta geometria, colori e visibilità ignorando ordine e numerazione.
-Indica anche le corrispondenze entro 1 mm. Mostra fino a 10 esempi
-per modello, oppure il numero richiesto.
+Indica anche le corrispondenze entro 1 mm e le superfici piane divise
+con altre diagonali. Mostra fino a 10 esempi per modello, oppure il
+numero richiesto.
 Esempio: node tools/compare.js docs/worlds/ARYAN.TXT /tmp/aryan.TXT 5`);
 
 function triangles(file) {
@@ -118,9 +121,53 @@ onlyB = onlyB.filter((k) => {
   usedKeys.set(k, n - 1);
   return false;
 });
+
+// Third pass: the same flat surface split along other diagonals. Triangles
+// left over on each side are grouped by plane, colour and flags; a group
+// matches when it covers the same area through the same points.
+function surfaces(list) {
+  const groups = new Map();
+  for (const k of list) {
+    const { p, rest } = parse(k);
+    const n = cross(p),
+      l = Math.hypot(...n);
+    if (!l) continue;
+    let m = n.map((v) => v / l);
+
+    // A double-sided face has no side: fix the sign of its normal.
+    if (rest.endsWith("| 2") && (m.find((v) => Math.abs(v) > 1e-6) ?? 0) < 0)
+      m = m.map((v) => -v);
+    const d = m.reduce((sum, v, i) => sum + v * p[0][i], 0);
+    const key = [...m, d].map((v) => v.toFixed(3)).join(" ") + " " + rest;
+    const g = groups.get(key) ?? { keys: [], area: 0, points: new Set() };
+    g.keys.push(k);
+    g.area += l / 2;
+    p.forEach((q) => g.points.add(q.join(" ")));
+    groups.set(key, g);
+  }
+  return groups;
+}
+const [GA, GB] = [onlyA, onlyB].map(surfaces),
+  redrawn = new Set();
+let diagonals = 0;
+for (const [key, g] of GA) {
+  const h = GB.get(key);
+  if (
+    !h ||
+    Math.abs(g.area - h.area) > 1e-6 * Math.max(1, g.area) ||
+    g.points.size !== h.points.size ||
+    [...g.points].some((q) => !h.points.has(q))
+  )
+    continue;
+  g.keys.forEach((k) => redrawn.add(k));
+  h.keys.forEach((k) => redrawn.add(k));
+  diagonals += g.keys.length;
+}
+onlyA = onlyA.filter((k) => !redrawn.has(k));
+onlyB = onlyB.filter((k) => !redrawn.has(k));
 const total = [...A.values()].reduce((s, n) => s + n, 0);
 console.log(
-  `uguali ${total - onlyA.length}/${total} (${((100 * (total - onlyA.length)) / total).toFixed(2)}%), di cui ${close} entro 1 mm · solo nell'originale ${onlyA.length} · solo nel nuovo ${onlyB.length}`,
+  `uguali ${total - onlyA.length}/${total} (${((100 * (total - onlyA.length)) / total).toFixed(2)}%), di cui ${close} entro 1 mm e ${diagonals} con altre diagonali · solo nell'originale ${onlyA.length} · solo nel nuovo ${onlyB.length}`,
 );
 for (const [title, list] of [
   ["solo nell'originale", onlyA],

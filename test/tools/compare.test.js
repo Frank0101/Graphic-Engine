@@ -41,3 +41,35 @@ test("Compare detects colour, visible side, double-sided flag and duplicate coun
   assert.match(summary, /uguali 1\/3 /);
   assert.match(summary, /solo nell'originale 2 · solo nel nuovo 3/);
 });
+
+test("Compare matches a flat surface split along the other diagonal", (t) => {
+  const { model, run } = command(t, "compare");
+  const square = [
+    [-1, -1, 20],
+    [1, -1, 20],
+    [1, 1, 20],
+    [-1, 1, 20],
+  ];
+  const original = model(square, [
+    [0, 1, 2, 255, 0, 0, 0],
+    [0, 2, 3, 255, 0, 0, 0],
+  ]);
+  const other = model(
+    square,
+    [
+      [0, 1, 3, 255, 0, 0, 0],
+      [1, 2, 3, 255, 0, 0, 0],
+    ],
+    "new.txt",
+  );
+  assert.match(run(original, other), /uguali 2\/2 .*e 2 con altre diagonali/);
+  const shrunk = model(
+    [...square.slice(0, 3), [-0.9, 1, 20]],
+    [
+      [0, 1, 3, 255, 0, 0, 0],
+      [1, 2, 3, 255, 0, 0, 0],
+    ],
+    "shrunk.txt",
+  );
+  assert.match(run(original, shrunk), /uguali 0\/2 /);
+});

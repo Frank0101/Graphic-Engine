@@ -13,6 +13,8 @@
 //  - laid(s): solid s is a flat piece laid on something, with a surface
 //    right behind it, as a window on a wall, or sunk into a solid behind:
 //    never seen from behind, it needs no thickness;
+//  - shut(i, n): nothing is seen of face i from the side of n, as for a
+//    window with the wall right behind it;
 //  - turned(s): solid s is a flat piece laid on something in front of it,
 //    drawn the wrong way round: never seen from the front, it is laid once
 //    turned;
@@ -774,6 +776,19 @@ export function solids(P, F, D = [], cover = [], world = []) {
       if (note) reportPiece("quasi chiusi", [misses[0]], note);
     }
 
+    // The face of solid s nearest to the uncovered part: a solid can join
+    // several drawn pieces, and its first face may lie far away.
+    function nearest(s, misses) {
+      const point = uncovered(misses);
+      let best,
+        distance = Infinity;
+      for (const i of members.get(s)) {
+        const d = toTriangle(point, corners[i]);
+        if (d < distance) [best, distance] = [corners[i], d];
+      }
+      return best;
+    }
+
     function check(t, own) {
       // If the centroid is outside the box, at least 4/9 of the area is outside.
       const center = t[0].map((v, k) => (v + t[1][k] + t[2][k]) / 3);
@@ -785,7 +800,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         enclosed([t], own, undefined, misses, s);
         const note = coverage([t], misses);
         if (note) {
-          reportPiece("quasi sepolti", [t], note, corners[members.get(s)[0]]);
+          reportPiece("quasi sepolti", [t], note, nearest(s, misses));
           return;
         }
       }
@@ -830,9 +845,10 @@ export function solids(P, F, D = [], cover = [], world = []) {
         if (host(s) || sunk(P[a], P[b], s)) return;
 
         // turned() already verified the support using the corrected direction.
-        // Keep the original normals for containment tests.
+        // Keep the original normals for containment tests. A free edge on
+        // a support is accepted without a report.
         if (!supports.has(s)) supports.set(s, reoriented.has(s) || laid(s));
-        report(supports.get(s) ? "appoggiati" : "aperti", P[a], P[b]);
+        if (!supports.get(s)) report("aperti", P[a], P[b]);
       } else if (count > 2) report("condivisi", P[a], P[b]);
       else {
         const [f, g] = kept.map((i) => F[i]).concat(added);
@@ -850,6 +866,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     checkEdges,
     checkNear,
     normals,
+    shut,
     pieces,
     enclosure,
     container,
@@ -1076,14 +1093,62 @@ function coverage(parts, misses) {
     );
   if (misses.every((part) => width(part) < 1e-4)) return;
   const fraction = residual / area(parts);
-  if (fraction <= 0.01 + Number.EPSILON)
-    return (
-      "copertura " +
-      (100 * (1 - fraction)).toFixed(3) +
-      "% · residuo " +
-      Number(residual.toPrecision(4)) +
-      " m²"
-    );
+  if (fraction > 0.01 + Number.EPSILON) return;
+  return (
+    "copertura " +
+    (100 * (1 - fraction)).toFixed(3) +
+    "% · residuo " +
+    Number(residual.toPrecision(4)) +
+    " m² attorno a " +
+    uncovered(misses)
+      .map((v) => +v.toFixed(3))
+      .join(",")
+  );
+}
+
+// The centre of the largest uncovered part.
+function uncovered(misses) {
+  const largest = misses.reduce((a, b) => (area([b]) > area([a]) ? b : a));
+  return [0, 1, 2].map(
+    (k) => largest.reduce((sum, p) => sum + p[k], 0) / largest.length,
+  );
+}
+
+// Distance from a point to a triangle, through its closest point.
+function toTriangle(p, [a, b, c]) {
+  const sub = (u, v) => u.map((x, k) => x - v[k]),
+    dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2],
+    to = (q) => Math.hypot(...sub(p, q)),
+    along = (u, v, t) => u.map((x, k) => x + t * (v[k] - x));
+  const ab = sub(b, a),
+    ac = sub(c, a),
+    ap = sub(p, a),
+    d1 = dot(ab, ap),
+    d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) return to(a);
+  const bp = sub(p, b),
+    d3 = dot(ab, bp),
+    d4 = dot(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return to(b);
+  if (d1 * d4 - d3 * d2 <= 0 && d1 >= 0 && d3 <= 0)
+    return to(along(a, b, d1 / (d1 - d3)));
+  const cp = sub(p, c),
+    d5 = dot(ab, cp),
+    d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return to(c);
+  if (d5 * d2 - d1 * d6 <= 0 && d2 >= 0 && d6 <= 0)
+    return to(along(a, c, d2 / (d2 - d6)));
+  if (d3 * d6 - d5 * d4 <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0)
+    return to(along(b, c, (d4 - d3) / (d4 - d3 + (d5 - d6))));
+
+  // Inside the triangle: the distance from its plane.
+  const n = [
+      ab[1] * ac[2] - ab[2] * ac[1],
+      ab[2] * ac[0] - ab[0] * ac[2],
+      ab[0] * ac[1] - ab[1] * ac[0],
+    ],
+    l = Math.hypot(...n);
+  return l ? Math.abs(dot(n, ap)) / l : to(a);
 }
 
 // Clipping leaves convex polygons. Sum their areas in the original 3D plane.
