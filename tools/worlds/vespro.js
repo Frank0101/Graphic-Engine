@@ -222,8 +222,10 @@ function tower(x, z, r, h) {
 
 // ── Town wall ───────────────────────────────────────────────────────
 box(-11.85, 11.85, 11.4, 15.6, 0, 3.9, stone);
-for (let k = 0; k <= 12; k++) {
-  const x = -10.8 + 1.8 * k;
+
+// Merlons between the towers: those on a tower would stay buried in it.
+for (let k = 0; k < 6; k++) {
+  const x = -9 + 3.6 * k;
   box(x - 0.6, x + 0.6, 11.25, 12.75, 3.6, 4.5, stone);
 }
 for (let k = 0; k <= 6; k++) {

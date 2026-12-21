@@ -44,7 +44,7 @@ const contactTolerance = 1e-10;
 // The air inside the world is never a solid host: the sky comes out as a
 // solid seen from inside, and only what lies beyond it is solid.
 export function solids(P, F, D = [], cover = [], world = []) {
-  const { parent, root, walks, rims, joined, broken } = topology(P, F);
+  const { parent, root, walks, rims, joined, broken, tangled } = topology(P, F);
   const open = new Set(rims.keys());
 
   // With Y up, the right-hand normal of a one-sided face points into its
@@ -817,6 +817,19 @@ export function solids(P, F, D = [], cover = [], world = []) {
             .filter(Boolean)
             .join(" · "),
           closers(s),
+        );
+
+    // Rims overlapping along one line, neither side by side nor joined,
+    // leave the piece out of the solids: say so rather than drop it. A
+    // flat piece is no solid anyway.
+    for (const [s, p] of tangled)
+      if (members.has(s) && !flat(s))
+        reportPiece(
+          "pezzi non chiusi",
+          [corners[members.get(s)[0]]],
+          members.get(s).length +
+            " triangoli · bordi sovrapposti lungo una retta attorno a " +
+            p.map((v) => +v.toFixed(3)).join(","),
         );
 
     // The pieces where the openings of s end: faces its rims lie on, and

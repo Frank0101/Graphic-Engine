@@ -8,12 +8,15 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 - **Facce sepolte.** La rimozione delle facce nascoste dove i solidi si compenetrano (basi dei camini nei tetti, plinti nei muri) è sospesa. Coperchi virtuali, unione CSG e test a raggi sono già stati provati e scartati.
 - **`aperti` lontano dalla causa.** Un bordo aperto può comparire lontano dal punto in cui il generatore ha lasciato il pezzo aperto.
 - **Aperture ad anello.** Un pezzo aperto su un anello, come le rovine delle capanne di Nuraxi appoggiate al terreno (56 `pezzi non chiusi`, «apertura con un foro»), non viene mai certificato: le chiusure dell'analisi coprono un contorno alla volta e non sanno descrivere un foro. Da valutare se trattare il foro sottraendolo alla chiusura esterna.
+- **Fogli che chiudono un volume.** Una superficie a due facce non conta come chiusura: un pezzo aperto coperto solo da un foglio non diventa un solido, anche quando nessun punto esplorabile ne vede l'interno. Esempio: le case di Neravia con le falde del tetto a due facce, come erano prima del 15 dicembre (commit `3eddf50`), dove la falda passa sopra il cornicione senza spigoli in comune con i muri. Da valutare se `save()` può riconoscere questi casi.
 - **`quasi chiusi`.** Aggiungere nella skill un esempio preso da un caso reale.
 - **`background()`.** Toglie i pezzi dai controlli dei solidi. Sostituirlo con un indicatore stretto e verificato, dopo aver misurato i suoi usi in ogni mondo.
 
 ## Mondi e skill
 
 - **Agenti sui mondi.** Far migliorare ogni mondo a un agente con avvisi e INFO di `save()` e raccogliere le difficoltà con messaggi, strumenti e skill. Su Neravia l'agente ha girato tre volte e le sue difficoltà sono state risolte negli strumenti, ma le sue modifiche al generatore non sono state applicate: da rifare insieme ai giri sugli altri mondi, decidendo se la fascia d'oro sul retro dei ponti va resa visibile.
+- **Neravia, osservazioni di modellazione.** La terza barca del canale trasversale (x = 19,2) poggia per circa 5 m sul selciato dell'attraversamento; le colonne del padiglione hanno il centro sul bordo del gradino più alto e sporgono per metà nel vuoto; il cornicione delle case potrebbe essere una lastra unica che sporge, come sul ponte, e la gronda una falda unica a due facce (vedi «Fogli che chiudono un volume»).
+- **Vespro, osservazioni di modellazione.** Il cespuglio più alto in (−5,66; 2,81) buca il tetto della casa a (−7,2; 1,05) e ne esce di circa 0,9 m: da togliere o spostare.
 - **Illuminazione statica.** Formalizzare nella skill la luce cotta nei colori: sorgenti, rapporto con i modi VSolid/VLight/VShade del motore, eventuale funzione comune in `model.js`.
 - **Convenzioni dei mondi.** Percorso di uscita dei generatori per i TXT di prova, telecamera, cavità sigillate, revisione dei generatori con le nuove INFO.
 

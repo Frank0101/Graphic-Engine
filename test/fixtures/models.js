@@ -280,6 +280,35 @@ const fixtures = {
   ledgeOnCorner(model) {
     fixtures.stripInCorner(model, true);
   },
+
+  // Two blocks open below, on the floor of a room, one half inside the
+  // other: their rims run on one line the same way, yet each is a solid.
+  rockByHouse(model, third = false) {
+    room(model, "overflow");
+    const block = (x0, x1, z0, z1) => {
+      const ring = (y) => [
+        [x0, y, z0],
+        [x1, y, z0],
+        [x1, y, z1],
+        [x0, y, z1],
+      ];
+      const [a, b] = [ring(-3), ring(-1)];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        model.poly(stone, a[i], a[j], b[j], b[i]);
+      }
+      model.poly(top, ...b);
+    };
+    block(0, 2, -1, 1);
+    block(0, 0.5, -1.3, -0.7);
+    if (third) block(0, 0.3, -1.2, -0.8);
+    model.box(1, -2.5, 0, 0.4, 0.4, 0.4, ...colors);
+  },
+
+  // A third stone on the same line: three rims overlap, and none is sure.
+  stonesByHouse(model) {
+    fixtures.rockByHouse(model, true);
+  },
   adjacentPanels({ panel }) {
     panel(0, 1, 20, 2, 2, stone);
     panel(2, 1, 20, 2, 2, shadow);

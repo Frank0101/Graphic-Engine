@@ -29,6 +29,7 @@ export function topology(P, F) {
   const parent = F.map((_, i) => i),
     walks = new Map(),
     invalid = new Set(),
+    tangled = new Map(),
     lines = new Map(),
     free = [],
     joined = new Set();
@@ -80,6 +81,20 @@ export function topology(P, F) {
     lines.get(line).push({ a, b, i, key, axis });
     joined.add(key);
   }
+
+  // Two faces walking one line the same way, both on the same side of it,
+  // lie side by side, as a stone against a wall; on opposite sides, one of
+  // them is turned the wrong way.
+  function sideBySide(e, f) {
+    const across = ({ a, b, i }) => {
+      const p = P[a],
+        d = P[b].map((v, k) => v - p[k]),
+        c = P[F[i].find((v) => v !== a && v !== b)].map((v, k) => v - p[k]),
+        t = dot(c, d) / dot(d, d);
+      return c.map((v, k) => v - t * d[k]);
+    };
+    return root(e.i) !== root(f.i) && dot(across(e), across(f)) > 0;
+  }
   for (const group of lines.values()) {
     const k = group[0].axis;
     const ids = [...new Set(group.flatMap((e) => [e.a, e.b]))].sort(
@@ -100,13 +115,24 @@ export function topology(P, F) {
         positive = (e) => P[e.a][k] < P[e.b][k];
       if (active.length === 2 && positive(e) !== positive(active[1]))
         join(e.i, active[1].i);
-      else if (active.length === 1) {
-        joined.delete(e.key);
-        free.push(positive(e) ? [e.i, a, b] : [e.i, b, a]);
+      else if (
+        active.length === 1 ||
+        (active.length === 2 && sideBySide(active[0], active[1]))
+      ) {
+        // Two pieces side by side can run their rims along one line the
+        // same way: each keeps its own free edge.
+        for (const t of active) {
+          joined.delete(t.key);
+          free.push(positive(t) ? [t.i, a, b] : [t.i, b, a]);
+        }
       } else
         for (const t of active) {
           invalid.add(t.i);
           joined.delete(t.key);
+          tangled.set(
+            t.i,
+            P[a].map((v, n) => (v + P[b][n]) / 2),
+          );
         }
     }
   }
@@ -123,6 +149,9 @@ export function topology(P, F) {
     rims,
     joined,
     broken: new Set([...invalid].map(root)),
+
+    // Pieces broken by rims that overlap along one line, where they meet.
+    tangled: new Map([...tangled].map(([i, p]) => [root(i), p])),
   };
 }
 

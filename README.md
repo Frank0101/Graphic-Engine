@@ -79,7 +79,7 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.508 vertici e 11.442 triangoli, di cui 588 a due facce.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.348 vertici e 11.272 triangoli, di cui 582 a due facce.
 
 ### Neravia
 

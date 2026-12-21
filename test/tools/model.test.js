@@ -261,6 +261,16 @@ test("A rim that cannot be capped says why", (t) => {
   );
 });
 
+test("Two solids whose rims run side by side on one line both close", (t) => {
+  const log = fixture(t, "rockByHouse").run();
+  assert.match(log, /INFO pezzi nascosti: 1 \(.*12 triangoli/);
+  assert.doesNotMatch(log, /AVVISO/);
+  assert.match(
+    fixture(t, "stonesByHouse").run(),
+    /AVVISO pezzi non chiusi: \d+ \(.*bordi sovrapposti lungo una retta attorno a 0,-3,/,
+  );
+});
+
 test("Openings on different planes are each closed by their own support", (t) => {
   const log = fixture(t, "cappedTower").run();
   assert.doesNotMatch(log, /pezzi non chiusi|AVVISO aperti/);
