@@ -233,13 +233,14 @@ window.onkeydown = (e) => {
   }
 };
 
-// Frames per second, over half a second.
+// Frames per second, over half a second, and the triangles drawn.
 function ShowInfo(now) {
   if (fpsStart === null) fpsStart = now;
   else Frames++;
   if (now - fpsStart >= 500) {
     $("fps").textContent =
       Math.round((1000 * Frames) / (now - fpsStart)) + " FPS";
+    $("polys").textContent = engine.state().NPoliBuff.toLocaleString("it-IT");
     Frames = 0;
     fpsStart = now;
   }

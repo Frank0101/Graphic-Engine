@@ -21,10 +21,16 @@
       </header>
 
       <div id="stage">
-        <canvas id="surface" hidden></canvas>
-        <canvas id="cv" aria-label="Neravia in prima persona"></canvas>
+        <canvas id="surface" width="1024" height="768" hidden></canvas>
+        <canvas
+          id="cv"
+          width="1024"
+          height="768"
+          aria-label="Neravia in prima persona"
+        ></canvas>
         <output id="worldStatus" aria-live="polite"></output>
         <span id="fps">— FPS</span>
+        <span id="polys"></span>
       </div>
       <section id="touch" aria-label="Comandi touch">
         <div class="pads">

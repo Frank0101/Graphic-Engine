@@ -84,7 +84,8 @@ header div {
   gap: 15px;
   flex-wrap: wrap;
 }
-#fps {
+#fps,
+#polys {
   position: absolute;
   top: 10px;
   left: calc(max(0px, 50% - 48vh) + 10px);
@@ -94,6 +95,17 @@ header div {
   font: 600 13px monospace;
   border-radius: 3px;
   pointer-events: none;
+}
+
+/* The triangles drawn, smaller, in the opposite corner. */
+#polys {
+  left: auto;
+  right: calc(max(0px, 50% - 48vh) + 10px);
+  padding: 3px 6px;
+  font-size: 11px;
+}
+#polys:empty {
+  display: none;
 }
 .mode {
   white-space: nowrap;
@@ -242,6 +254,13 @@ header div {
   .phone #fps {
     left: 5px;
     top: 4px;
+  }
+
+  /* The world menu takes the top right corner: go under the FPS. */
+  .phone #polys {
+    right: auto;
+    left: 5px;
+    top: 30px;
   }
   .phone #touch {
     max-width: none;
