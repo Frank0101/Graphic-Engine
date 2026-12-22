@@ -29,13 +29,6 @@ export const worlds = [
     spawn: { x: 0, y: -1.718, z: -68, yaw: 0, pitch: 0.37 },
   },
   {
-    id: "flavia",
-    name: "Flavia",
-    subtitle: "L’anfiteatro dell’alba",
-    file: "FLAVIA.TXT?v=1",
-    spawn: { x: 0, y: -1.7, z: -168, yaw: 0, pitch: 0.15 },
-  },
-  {
     id: "umbra",
     name: "Umbra",
     subtitle: "L’orizzonte degli eventi",
@@ -69,6 +62,13 @@ export const worlds = [
     subtitle: "Persepoli all’ora blu",
     file: "ARYAN.TXT?v=54",
     spawn: { x: 35.6, y: -7.213, z: -13.1, yaw: 0, pitch: 0.13 },
+  },
+  {
+    id: "flavia",
+    name: "Flavia",
+    subtitle: "L’anfiteatro dell’alba",
+    file: "FLAVIA.TXT?v=1",
+    spawn: { x: 0, y: -1.7, z: -168, yaw: 0, pitch: 0.15 },
   },
 ];
 

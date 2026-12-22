@@ -31,6 +31,12 @@ Per aggiungere un mondo, crea prima una voce nel [catalogo](docs/app/worlds.js) 
 
 Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js`. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia inizialmente coincidevano triangolo per triangolo con i modelli di partenza. In seguito abbiamo raccordato il terreno al cielo e aggiunto le sponde ai canali di Neravia. Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
+### Flavia · Ispirata al Colosseo
+
+[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 108.841 vertici e 152.285 triangoli. Il BSP conta 546.859 frammenti.
+
+Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i rondoni in volo. Dalla posizione iniziale tieni premuto **W** per seguire la strada di basalto, attraversare la porta occidentale e uscire sul piano di legno dell’arena. Da lì una passerella attraversa i sotterranei scoperti fino alla porta opposta. Le misure seguono il monumento: un’ellisse di 188 × 156 metri, ottanta arcate e quattro ordini alti 48,5 metri. L’anello esterno resta in piedi solo a nord, tra i due speroni di mattoni dei restauri; altrove la facciata è il secondo anello. I corridoi voltati, i muri radiali e le arcate si possono percorrere al piano terra. Accanto sorgono un arco trionfale e, alle spalle della partenza, le colonne di un tempio. Il crollo della cavea e la città all’orizzonte sono interpretazioni di fantasia. Per rigenerare il mondo esegui `node tools/worlds/flavia.js`.
+
 ### Aryan · Ricostruzione ispirata a Persepoli
 
 [Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.370 vertici e 195.224 triangoli. Il BSP conta 305.561 frammenti.
@@ -70,12 +76,6 @@ Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
 
 Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici oltre il limite di 32.767 del tipo INTEGER di QBasic.
-
-### Flavia · Ispirata al Colosseo
-
-[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 108.841 vertici e 152.285 triangoli. Il BSP conta 546.859 frammenti.
-
-Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i rondoni in volo. Dalla posizione iniziale tieni premuto **W** per seguire la strada di basalto, attraversare la porta occidentale e uscire sul piano di legno dell’arena. Da lì una passerella attraversa i sotterranei scoperti fino alla porta opposta. Le misure seguono il monumento: un’ellisse di 188 × 156 metri, ottanta arcate e quattro ordini alti 48,5 metri. L’anello esterno resta in piedi solo a nord, tra i due speroni di mattoni dei restauri; altrove la facciata è il secondo anello. I corridoi voltati, i muri radiali e le arcate si possono percorrere al piano terra. Accanto sorgono un arco trionfale e, alle spalle della partenza, le colonne di un tempio. Il crollo della cavea e la città all’orizzonte sono interpretazioni di fantasia. Per rigenerare il mondo esegui `node tools/worlds/flavia.js`.
 
 ### Nuraxi
 
