@@ -255,8 +255,10 @@ export function openings(P, edges) {
     for (const b of loops)
       if (
         a !== b &&
-        dot(a.n, b.n) < -1 + 1e-10 &&
-        Math.abs(distance(b.base, a.base, a.n)) < 1e-8
+        dot(a.n, b.n) < 0 &&
+        b.patches
+          .flat()
+          .every((p) => Math.abs(distance(p, a.base, a.n)) <= precision)
       )
         return "apertura con un foro";
   return loops;

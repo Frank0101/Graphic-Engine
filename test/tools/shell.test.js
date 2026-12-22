@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateShell, topology, cap, openings } from "../../tools/shell.js";
+import {
+  validateShell,
+  topology,
+  cap,
+  decimals,
+  openings,
+} from "../../tools/shell.js";
 import { tiers } from "../fixtures/geometry.js";
 
 test("Only the inward shell surrounding the camera encloses the world", () => {
@@ -115,4 +121,40 @@ test("An opening is capped within the written precision of its plane", () => {
     openings(square(0.5), rim),
     /apertura non piana.*si scosta di 0\.\d+ m dal piano/,
   );
+});
+
+test("A ring is told from two facing openings, even off its plane by rounding", () => {
+  // A square and a smaller one turned the other way, lift above its plane,
+  // both rotated and tilted, then rounded as in the TXT.
+  const outline = (lift) =>
+    [
+      [-2, 0, -2],
+      [2, 0, -2],
+      [2, 0, 2],
+      [-2, 0, 2],
+      [-1, lift, -1],
+      [-1, lift, 1],
+      [1, lift, 1],
+      [1, lift, -1],
+    ].map(([u, w, v]) => {
+      const x = u * Math.cos(0.7) - w * Math.sin(0.7),
+        y = u * Math.sin(0.7) + w * Math.cos(0.7);
+      return [
+        x * Math.cos(0.3) - v * Math.sin(0.3),
+        y,
+        x * Math.sin(0.3) + v * Math.cos(0.3),
+      ].map((c) => +c.toFixed(decimals));
+    });
+  const rims = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+    [4, 5],
+    [5, 6],
+    [6, 7],
+    [7, 4],
+  ];
+  assert.equal(openings(outline(0), rims), "apertura con un foro");
+  assert.equal(openings(outline(1), rims).length, 2);
 });
