@@ -342,21 +342,18 @@ function height(r, k) {
   );
 }
 
+// Leave room behind the peaks for the full lunar halo.
 const dome = [
-  [skyR, 70],
-  [skyR, 110],
-  [skyR, 160],
-  [skyR, 200],
-  [skyR, 230],
-  [340, 265],
-  [240, 290],
-  [120, 302],
+  [465, 90],
+  [465, 315],
+  [340, 345],
+  [120, 365],
 ];
 
 // How far the sky is from the middle of the lake, along an elevation.
 function skyDistance(el) {
   const d = [Math.cos(el), Math.sin(el)],
-    profile = [[skyR, 0], ...dome, [0, 306]];
+    profile = [[skyR, 0], ...dome, [0, 370]];
   for (let i = 0; i + 1 < profile.length; i++) {
     const [p, q] = [profile[i], profile[i + 1]],
       e = sub(q, p),
@@ -380,7 +377,7 @@ boundary(() => {
       const pts = [a[j], b[j], b[j + 1], a[j + 1]];
       face(night, pts, sub([C[0], pts[0][1], C[2]], pts[0]));
     }
-    face(night, [[C[0], 306, C[2]], b.at(-1), a.at(-1)], [0, -1, 0]);
+    face(night, [[C[0], 370, C[2]], b.at(-1), a.at(-1)], [0, -1, 0]);
   }
 });
 
@@ -399,13 +396,8 @@ background(() => {
       ),
       toward,
     );
-  // Keep the halo inside the sky while preserving the apparent lunar diameter.
   const lunarPoint = (r, i) =>
-    lerp(
-      eye,
-      at(moon, r * Math.cos((i * tau) / 64), r * Math.sin((i * tau) / 64)),
-      0.77,
-    );
+    at(moon, r * Math.cos((i * tau) / 64), r * Math.sin((i * tau) / 64));
   for (let j = 0; j < 24; j++) {
     const radius = (k) =>
       60 + (62 * (Math.exp(k / 12) - 1)) / (Math.exp(2) - 1);
@@ -426,7 +418,7 @@ background(() => {
         toward,
       );
   }
-  disc(lerp(eye, moon, 0.77), 60 * 0.77, 64, 0xe9edf4);
+  disc(moon, 60, 64, 0xe9edf4);
   chance("moon");
   for (let i = 0; i < 9; i++) {
     const a = random() * tau,
@@ -444,7 +436,7 @@ background(() => {
       Array.from({ length: 11 }, (_, k) => {
         const t = (k * tau) / 11,
           rr = r * between(0.75, 1.1);
-        return lerp(eye, at(c, rr * Math.cos(t), rr * Math.sin(t) * 0.8), 0.77);
+        return at(c, rr * Math.cos(t), rr * Math.sin(t) * 0.8);
       }),
       toward,
     );
@@ -598,14 +590,23 @@ boundary(() => {
 
   // Subtle variation across the ice.
   chance("ice");
-  const iceTone = () => hex(scale([0.48, 0.59, 0.76], between(0.96, 1.03)));
+  const iceTone = (j, k, [x, , z]) =>
+    hex(
+      scale(
+        [0.4, 0.53, 0.71],
+        1 +
+          0.012 * Math.sin(0.41 * x + 0.18 * z) +
+          0.007 * Math.sin(0.64 * z - 0.23 * x) +
+          between(-0.003, 0.003),
+      ),
+    );
   cells(
     iceRings.map((r) => (k) => polar(r, k, ice)),
     iceTone,
   );
   for (let k = 0; k < segments; k++) {
     const pts = [[C[0], ice, C[2]], polar(6, k, ice), polar(6, k + 1, ice)];
-    face(iceTone(), pts, [0, 1, 0]);
+    face(iceTone(0, k, lerp(pts[0], pts[1], 0.5)), pts, [0, 1, 0]);
   }
 });
 
@@ -1050,7 +1051,8 @@ function bridge(f, length, half, count, end) {
     bottom,
     -half,
     half,
-    (i) => (i < n - 1 ? 0x8f97aa : i >= n && i < 2 * n - 1 ? white : grey),
+    (i) =>
+      i >= 0 && i < n - 1 ? 0x323a52 : i >= n && i < 2 * n - 1 ? white : grey,
     {
       skipBottom: (u0, u1) =>
         u0 >= 0.02 &&
@@ -1058,6 +1060,35 @@ function bridge(f, length, half, count, end) {
         arch((u0 + u1) / 2) === ice,
     },
   );
+
+  // Dark voussoirs follow the exact intrados, widening towards the piers.
+  for (const [a, b] of spans) {
+    const center = (a + b) / 2;
+    const curve = us.filter((u) => u >= a && u <= b);
+    for (const side of [-1, 1]) {
+      const normal = scale(f.W, side);
+      const edge = (u, outer) => {
+        const t = (2 * (u - center)) / span;
+        const offset = (outer ? 0.33 : 0.004) * t;
+
+        // The last springing meets the rising rock instead of a level pier.
+        const y =
+          end === "island" && u === last
+            ? ice + (offset * (tail[0][1] - ice)) / (tail[0][0] - last) + 0.002
+            : arch(u) + (outer ? 0.42 : 0.004) * (1 - t * t);
+        return f.at(u + offset, y, side * (half + 0.012));
+      };
+      const inner = curve.map((u) => edge(u, false));
+      const outer = curve.map((u) => edge(u, true));
+      for (let j = 1; j < curve.length; j++) {
+        face(
+          j % 2 ? 0x404b67 : 0x4d5872,
+          [inner[j - 1], inner[j], outer[j], outer[j - 1]],
+          normal,
+        );
+      }
+    }
+  }
   for (const v of [-half + 0.02, half - 0.42])
     web(
       f,
@@ -1103,11 +1134,11 @@ function knight(x, y, z, dir, name) {
   cube(fr, -0.2, 0.2, y + 1.0, y + 1.07, 0.32, 0.38, 0x8d93a2, white, []);
 }
 
-// Drifts of snow on the ice.
+// Branching cracks in the ice, clear of piers and shoreline.
 {
-  chance("drifts");
-  const drifts = [];
-  for (let i = 0; i < 300 && drifts.length < 22; i++) {
+  chance("fractures");
+  const fractures = [];
+  for (let i = 0; i < 300 && fractures.length < 22; i++) {
     const a = random() * tau,
       r = 4 + random() * 28,
       x = C[0] + r * Math.cos(a),
@@ -1121,27 +1152,57 @@ function knight(x, y, z, dir, name) {
     if (x < island[0] && Math.abs(z - island[2]) < 2.6 + rx) continue;
     if (Math.abs(x) < 3.6 + rx) continue;
     if (
-      drifts.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + rx + 0.3)
+      fractures.some(
+        ([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + rx + 0.3,
+      )
     )
       continue;
-    drifts.push([x, z, rx]);
-    const plan = Array.from({ length: 9 }, (_, k) => {
-      const t = (k * tau) / 9,
-        u = rx * Math.cos(t),
-        v = rz * Math.sin(t);
-      return [
-        x + u * Math.cos(turn) - v * Math.sin(turn),
-        z + u * Math.sin(turn) + v * Math.cos(turn),
-      ];
-    });
-    prism(
-      plan,
-      [[0, 1, 2, 3, 4, 5, 6, 7, 8]],
-      ice,
-      ice + 0.04,
-      0xb9c4d8,
-      0xd5dcea,
-    );
+    fractures.push([x, z, rx]);
+    // Tapered ribbons share their edges along each fracture.
+    const point = (u, v) => [
+      x + u * Math.cos(turn) - v * Math.sin(turn),
+      ice + 0.012,
+      z + u * Math.sin(turn) + v * Math.cos(turn),
+    ];
+    const seam = (path, width, color) => {
+      for (let j = 1; j < path.length; j++) {
+        const [a, b] = path[j - 1],
+          [c, d] = path[j];
+        const w0 = width * (1 - (j - 1) / (path.length - 1)),
+          w1 = width * (1 - j / (path.length - 1));
+        const pts = [point(a, b), point(c, d)];
+        if (w1) pts.push(point(c, d + w1));
+        pts.push(point(a, b + w0));
+        face(color, pts, [0, 1, 0]);
+      }
+    };
+    const path = Array.from({ length: 10 }, (_, j) => [
+      rx * (j / 5 - 0.9),
+      between(-0.32, 0.32) * rz,
+    ]);
+    const brightWidth = 0.12,
+      darkWidth = -0.055;
+    seam(path, brightWidth, 0xb6d2e6);
+    seam(path, darkWidth, 0x435e81);
+    for (const j of [2, 5, 7]) {
+      const [u, v] = path[j],
+        sign = j === 5 ? -1 : 1;
+      seam(
+        [
+          [
+            u,
+            v +
+              (sign > 0 ? brightWidth : darkWidth) *
+                (1 - j / (path.length - 1)),
+          ],
+          [u + 0.05 * rx, sign * 0.52 * rz],
+          [u + 0.18 * rx, sign * 0.63 * rz],
+          [u + 0.24 * rx, sign * 0.92 * rz],
+        ],
+        0.031 * sign,
+        0xc8deee,
+      );
+    }
   }
 }
 
