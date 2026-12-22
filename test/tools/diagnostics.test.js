@@ -162,6 +162,21 @@ test("Examples name the generator lines and the other triangle", (t) => {
   );
 });
 
+test("A shared edge names the other triangles on it", () => {
+  const locate = ([[x]]) => "world.js:" + x;
+  const { reportPiece, finish } = diagnostics({}, undefined, locate);
+  const t1 = [
+    [1, 0, 0],
+    [1, 1, 0],
+    [1, 0, 1],
+  ];
+  reportPiece("condivisi", [t1.slice(0, 2)], "3 triangoli sullo spigolo", [
+    t1,
+    [[5, 0, 0], ...t1],
+  ]);
+  assert.throws(() => finish({}), /spigolo · world\.js:1 · con world\.js:5\)/);
+});
+
 test("The CLI explains its options and rejects invalid input before generation", (t) => {
   const { run } = command(t, "diagnostics");
   assert.match(run("--help"), /--groups.*--bounds/);

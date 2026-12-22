@@ -929,7 +929,12 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // Reuse the original edge walks and intact hosts. An edge exposed by
   // removing an enclosed neighbour already has a known support.
-  function checkEdges(gone, attached, report, reoriented = new Set()) {
+  function checkEdges(
+    gone,
+    attached,
+    { report, reportPiece },
+    reoriented = new Set(),
+  ) {
     const extra = new Map();
     for (const f of attached) {
       for (let k = 0; k < 3; k++) {
@@ -960,7 +965,15 @@ export function solids(P, F, D = [], cover = [], world = []) {
           report("aperti", P[a], P[b]);
           unsupported.add(s);
         }
-      } else if (count > 2) report("condivisi", P[a], P[b]);
+      } else if (count > 2)
+        reportPiece(
+          "condivisi",
+          [[P[a], P[b]]],
+          count + " triangoli sullo spigolo",
+          kept
+            .map((i) => corners[i])
+            .concat(added.map((f) => f.slice(0, 3).map((i) => P[i]))),
+        );
       else {
         const [f, g] = kept.map((i) => F[i]).concat(added);
         const forward = (t) => t[(t.indexOf(a) + 1) % 3] === b;

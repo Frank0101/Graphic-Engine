@@ -217,31 +217,38 @@ export function openings(P, edges) {
     }
     if (a !== start) return "contorno non chiuso";
 
-    // A loop off its own plane cannot be capped.
+    // A loop off its own plane cannot be capped. Corners written with
+    // four decimals may stray from the plane by up to the precision.
     const points = loop.map(([i]) => P[i]),
       m = newell(points),
-      length = Math.hypot(...m);
-    if (
-      length < 1e-12 ||
-      points.some(
+      length = Math.hypot(...m),
+      flat = "apertura non piana, che save() non sa chiudere";
+    if (length < 1e-12) return flat;
+    const off = Math.max(
+      ...points.map(
         (p) =>
           Math.abs(
             dot(
               m,
               p.map((x, k) => x - points[0][k]),
             ),
-          ) /
-            length >
-          1e-8,
-      )
-    )
-      return "contorno non piano";
+          ) / length,
+      ),
+    );
+    if (off > precision)
+      return (
+        flat +
+        ": si scosta di " +
+        +off.toFixed(decimals) +
+        " m dal piano, piegando su più facce o uscendone"
+      );
     const patches = cap(P, loop);
     if (!patches) return "contorno che si interseca";
 
-    // A cap folding over itself means the loop crosses itself.
+    // A cap folding over itself means the loop crosses itself; corners
+    // within the precision of the plane tilt its triangles only slightly.
     const n = normal(patches[0]);
-    if (patches.some((t) => dot(normal(t), n) < 1 - 1e-10))
+    if (patches.some((t) => dot(normal(t), n) < 0))
       return "contorno che si interseca";
     loops.push({ patches, n });
   }
@@ -306,7 +313,7 @@ export function cap(P, edges) {
             p.map((v, k) => v - ring[0][k]),
           ),
         ) >
-        length * 1e-8,
+        length * precision,
     )
   )
     return null;

@@ -260,7 +260,7 @@ test("A piece left open with no open edge is no solid, and says so", (t) => {
 test("A rim that cannot be capped says why", (t) => {
   assert.match(
     fixture(t, "openCorner").run(),
-    /AVVISO pezzi non chiusi: 1 \(.*8 triangoli · contorno non piano/,
+    /AVVISO pezzi non chiusi: 1 \(.*8 triangoli · apertura non piana/,
   );
 });
 

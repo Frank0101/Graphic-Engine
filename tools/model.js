@@ -596,7 +596,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         reportPiece("convertiti a una faccia", [corners(f)], single.get(f));
       }
     });
-    checkEdges(gone, attached, report, reoriented);
+    checkEdges(gone, attached, { report, reportPiece }, reoriented);
     checkNear(gone, twoSided, reportPiece);
     for (const f of backgroundFaces) if (!normal(corners(f))) degenerate.add(f);
     checkFans(degenerate, reportPiece, corners);

@@ -39,7 +39,11 @@ test("Only a closed outward-facing solid can support another component", () => {
 test("Edge checks distinguish open edges, wrong winding and excess incidence", () => {
   function issues(shape) {
     const kinds = [];
-    solids(points, shape).checkEdges(new Set(), [], (kind) => kinds.push(kind));
+    const report = (kind) => kinds.push(kind);
+    solids(points, shape).checkEdges(new Set(), [], {
+      report,
+      reportPiece: report,
+    });
     return kinds;
   }
   assert.deepEqual(issues(faces), []);

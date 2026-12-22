@@ -1,1409 +1,4021 @@
+// Run with node tools/worlds/albaris.js [output.TXT]. A walled city of pale
+// stone on a frozen lake, on a winter night under an enormous moon: an
+// oratory on a rock in the ice, a basilica on its terrace across the
+// lake, rows of tall houses round the shore, and the snowy hills beyond
+// the walls. Coordinates in metres, Y up, the snow of the city at y = 0.
 import { createWorld, tau } from "../model.js";
 
-const { boundary, background, box, disk, local, panel, paving, poly, save } =
-  createWorld("albaris");
-const ivory = 0xefcd99,
-  limestone = 0xd9b37e,
-  amber = 0xbd8e62,
-  dusk = 0x776478,
-  blue = 0x525670,
-  gold = 0xf4bc69,
-  cream = 0xffe4ae,
-  violet = 0x514960;
+// ── Vectors and chance ──────────────────────────────────────────────
+const add = (a, b) => a.map((v, i) => v + b[i]);
+const sub = (a, b) => a.map((v, i) => v - b[i]);
+const scale = (a, k) => a.map((v) => v * k);
+const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const unit = (v) => scale(v, 1 / (Math.hypot(...v) || 1));
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const smooth = (a, b, x) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
 
-const block = (x, y, z, w, h, d, c = limestone, s = amber, t = ivory) =>
-  box(x, y, z, w, h, d, c, s, t);
+let seed = 0;
 
-function tiers(x, z, levels, n, colors, phase = Math.PI / 4) {
-  const at = ([y, r], i) => [
-    x + r * Math.cos(phase + (i * tau) / n),
-    y,
-    z + r * Math.sin(phase + (i * tau) / n),
+// Each element draws its details from a sequence of its own, so changing
+// one leaves the chance of the others as it was.
+function chance(name) {
+  seed = 2003;
+  for (const c of name) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+}
+
+function random() {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const between = (a, b) => a + (b - a) * random();
+const pick = (list) => list[Math.floor(random() * list.length)];
+
+// ── The plan ────────────────────────────────────────────────────────
+// The lake in the middle of the city, the eye on the square to the
+// south, the moon low in the north-east, behind the basilica.
+const C = [0, 0, 60],
+  lakeR = 36,
+  ice = -3,
+  islandTop = 0,
+  pave = 0.06,
+  wallR = 128,
+  skyR = 400,
+  eye = [8, 1.7, 4];
+const moonAz = 0.3,
+  moonEl = 0.37,
+  toMoon = [
+    Math.sin(moonAz) * Math.cos(moonEl),
+    Math.sin(moonEl),
+    Math.cos(moonAz) * Math.cos(moonEl),
   ];
-  for (let j = 0; j + 1 < levels.length; j++)
-    for (let i = 0; i < n; i++) {
-      const a = at(levels[j], i),
-        b = at(levels[j], i + 1),
-        c = at(levels[j + 1], i + 1),
-        d = at(levels[j + 1], i);
-      poly(colors[Math.floor((i * colors.length) / n)], a, b, c, d);
-    }
-  const ring = (l) => Array.from({ length: n }, (_, i) => at(l, i));
-  poly(colors[0], ...ring(levels[0]).reverse());
-  if (levels.at(-1)[1]) poly(colors.at(-1), ...ring(levels.at(-1)));
+
+// The moon stands just inside the sky, beyond the mountains.
+const flat = unit([toMoon[0], 0, toMoon[2]]),
+  moonAt = (() => {
+    const o = sub(eye, C),
+      d = [toMoon[0], 0, toMoon[2]],
+      a = dot(d, d),
+      b = 2 * dot(o, d),
+      c = o[0] ** 2 + o[2] ** 2 - 389 ** 2;
+    return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+  })(),
+  moon = add(eye, scale(toMoon, moonAt));
+
+// ── Painted light ───────────────────────────────────────────────────
+// The colours are baked: silver light from the moon, a cold glow of the
+// sky from the south-west on the fronts that face the square, and the
+// night haze that pales the hills towards the horizon.
+const fill = unit([-0.45, 0.55, -0.7]),
+  haze = [0.4, 0.46, 0.62];
+let glow = false;
+
+// The side a polygon shows, from the order of its points.
+function normalOf(points) {
+  let n = [0, 0, 0];
+  for (let i = 2; i < points.length; i++)
+    n = add(n, cross(sub(points[i], points[0]), sub(points[i - 1], points[0])));
+  return unit(n);
 }
 
-// A pointed vault profile measured from the center of its opening.
-function profile(x, y, z, r, rise, i, n) {
-  const t = (2 * i) / n - 1;
-  return [x + t * r, y + rise * (1 - Math.abs(t)) ** 0.63, z];
+function rgb(color) {
+  return [color >> 16, (color >> 8) & 255, color & 255].map((v) => v / 255);
 }
 
-function arch(x, y, z, r, rise, wide, depth, color = ivory, n = 16) {
-  const p = (i, outer, back) =>
-    profile(
-      x,
-      y,
-      z + back * depth,
-      r + outer * wide,
-      rise + outer * wide,
-      i,
-      n,
+function hex([r, g, b]) {
+  const c = (v) => Math.round(255 * clamp(v));
+  return (c(r) << 16) | (c(g) << 8) | c(b);
+}
+
+function shade(color, points) {
+  if (glow) return color;
+  const n = normalOf(points),
+    c = scale(
+      points.reduce((s, p) => add(s, p), [0, 0, 0]),
+      1 / points.length,
     );
-  for (let i = 0; i < n; i++) {
-    const a = p(i, 0, 0),
-      b = p(i + 1, 0, 0),
-      c = p(i + 1, 1, 0),
-      d = p(i, 1, 0);
-    const e = p(i, 0, 1),
-      f = p(i + 1, 0, 1),
-      g = p(i + 1, 1, 1),
-      h = p(i, 1, 1);
-    poly(color, a, b, c, d);
-    poly(amber, e, h, g, f);
-    poly(dusk, a, e, f, b);
-    poly(cream, d, c, g, h);
-  }
-  poly(amber, p(0, 0, 0), p(0, 1, 0), p(0, 1, 1), p(0, 0, 1));
-  poly(amber, p(n, 0, 1), p(n, 1, 1), p(n, 1, 0), p(n, 0, 0));
+  const m = Math.max(0, dot(n, toMoon)),
+    k =
+      0.46 +
+      0.5 * m +
+      0.2 * Math.max(0, dot(n, fill)) +
+      0.12 * Math.max(0, n[1]);
+
+  // Each stone a little lighter or darker than its neighbours.
+  const grain =
+    Math.sin(c[0] * 12.9898 + c[1] * 78.233 + c[2] * 37.719) * 43758.5453;
+  const vary = 1 + 0.07 * (grain - Math.floor(grain) - 0.5);
+  let [r, g, b] = rgb(color).map((v) => v * k * vary);
+  b += 0.05 * (1 - Math.min(1, k));
+  r += 0.03 * m;
+  g += 0.03 * m;
+  const far = smooth(120, 390, Math.hypot(c[0] - C[0], c[2] - C[2])) * 0.72;
+  return hex(lerp([r, g, b], haze, far));
 }
 
-function lancet(x, y, z, w, h, c = blue) {
-  const rise = w * 0.62,
-    r = w / 2,
-    spring = y + h - rise;
-  panel(x, y, z, w, h - rise, c);
-  const center = [x, spring, z];
-  for (let i = 0; i < 12; i++)
-    poly(
-      c,
-      center,
-      profile(x, spring, z, r, rise, i, 12),
-      profile(x, spring, z, r, rise, i + 1, 12),
-    );
-}
-
-function coloredWindow(x, y, z, w, h) {
-  lancet(x, y, z, w, h, ivory);
-  lancet(x, y + 0.27, z - 0.06, w - 0.46, h - 0.56, blue);
-  for (const s of [-1, 1]) {
-    lancet(
-      x + s * w * 0.205,
-      y + 0.45,
-      z - 0.12,
-      w * 0.275,
-      h - w * 0.46,
-      s === 1 ? 0xc48c66 : 0x716c88,
-    );
-    for (let i = 0; i < 4; i++) {
-      const a = x + s * w * 0.205,
-        b = y + 0.9 + ((h - w * 0.65) * i) / 4,
-        r = w * 0.081;
-      poly(
-        i % 2 ? 0xf1c280 : 0x91a3ae,
-        [a - r, b, z - 0.15],
-        [a, b - r * 1.8, z - 0.15],
-        [a + r, b, z - 0.15],
-        [a, b + r * 1.8, z - 0.15],
-      );
-    }
-  }
-  disk(x, y + h - w * 0.57, z - 0.16, w * 0.15, gold, 12);
-  disk(x, y + h - w * 0.57, z - 0.18, w * 0.084, cream, 10);
-}
-
-function pinnacle(x, y, z, r, h) {
-  tiers(
-    x,
-    z,
-    [
-      [y, r],
-      [y + h * 0.13, r],
-      [y + h * 0.19, r * 0.68],
-      [y + h * 0.59, r * 0.62],
-      [y + h * 0.65, r * 0.77],
-      [y + h, 0],
-    ],
-    4,
-    [ivory, amber, limestone, cream],
-  );
-}
-
-// A tall spire as on the roofs of Milan: a pinnacle crowned by a small
-// gilded statue.
-function spire(x, y, z, r, h) {
-  pinnacle(x, y, z, r, h);
-  tiers(
-    x,
-    z,
-    [
-      [y + h - 0.05, r * 0.22],
-      [y + h + r * 0.2, r * 0.22],
-      [y + h + r * 0.3, r * 0.3],
-      [y + h + r * 1.1, r * 0.2],
-      [y + h + r * 1.2, r * 0.13],
-      [y + h + r * 1.45, r * 0.13],
-      [y + h + r * 1.6, 0],
-    ],
-    6,
-    [gold, cream, gold],
-  );
-}
-
-function rail(x, z, length) {
-  block(x, 0, z, 0.38, 0.27, length);
-  block(x, 1.14, z, 0.34, 0.22, length, ivory, limestone, cream);
-  for (let at = z - length / 2 + 0.5; at < z + length / 2; at += 1.05)
-    tiers(
-      x,
-      at,
-      [
-        [0.27, 0.16],
-        [0.5, 0.12],
-        [0.81, 0.22],
-        [1.14, 0.14],
-      ],
-      4,
-      [ivory, amber],
-    );
-}
-
-// The arrival court crosses a ravine through a three-span viaduct.
-block(0, -13, -25, 65, 13, 50);
-block(0, -2.1, 24, 14.6, 2.1, 48);
-for (const z of [0, 16, 32, 48])
-  for (const x of [-6, 6]) block(x, -31, z, 2.9, 31, 3.1, limestone, dusk);
-for (const x of [-6, 6])
-  for (const z of [8, 24, 40])
-    local(x, z, Math.PI / 2, () => arch(0, -8, -0.64, 6.55, 5.6, 1.13, 1.28));
-rail(-7.05, 24, 47.6);
-rail(7.05, 24, 47.6);
-for (const s of [-1, 1])
-  for (const z of [1, 16, 32, 47]) {
-    block(s * 7, 0, z, 1.65, 0.48, 1.8, ivory);
-    pinnacle(s * 7, 0.42, z, 1.13, 4.8);
-  }
-block(0, -17, 94, 77, 17, 91);
-block(0, -17, 155.75, 61, 17, 32.5);
-for (const s of [-1, 1]) local(s * 38, 94, Math.PI / 2, () => rail(0, 0, 90));
-
-const front = 87,
-  rear = 151;
-
-// Twin side aisles flank an open choir and an octagonal lantern.
-for (const s of [-1, 1]) {
-  block(s * 15, 0, 119, 1.4, 20, 64);
-  block(s * 9.4, 16.4, 119, 1.3, 13.8, 64, limestone, dusk);
-  block(s * 12.25, 19.9, 119, 5.55, 1.3, 64, ivory, amber);
-  for (const z of [92, 102, 112, 122, 132, 142, 149]) {
-    block(s * 15.65, 0, z, 1.6, 19, 1.65, ivory);
-    block(s * 17.25, 0, z, 1.5, 12, 2.25, ivory);
-    spire(s * 17.25, 11, z, 1.25, 12.5);
-    local(s * 15.8, z, (s * Math.PI) / 2, () =>
-      coloredWindow(0, 3, -0.05, 3.6, 10.9),
-    );
-    local(s * 14.27, z, (-s * Math.PI) / 2, () =>
-      coloredWindow(0, 3, -0.04, 3.6, 10.9),
-    );
-    local(s * 10.1, z, (s * Math.PI) / 2, () =>
-      coloredWindow(0, 22, -0.03, 3, 6.1),
-    );
-    local(s * 8.72, z, (-s * Math.PI) / 2, () =>
-      coloredWindow(0, 22, -0.03, 3, 6.1),
-    );
-
-    // Flying buttresses bridge from the outer pier to the upper wall.
-    local(s * 14, z, Math.PI / 2, () => {
-      for (let i = 0; i < 9; i++) {
-        const pt = (k, h, side) => [
-          side * 0.43,
-          13.3 + 11 * (k / 9) ** 0.64 + h,
-          s * (4.1 - 0.92 * k),
-        ];
-        const p = pt(i, 0, -1),
-          q = pt(i + 1, 0, -1),
-          r = pt(i + 1, 0.82, -1),
-          t = pt(i, 0.82, -1);
-        const b = pt(i, 0, 1),
-          c = pt(i + 1, 0, 1),
-          d = pt(i + 1, 0.82, 1),
-          e = pt(i, 0.82, 1);
-        const face = (color, points) =>
-          poly(color, ...(s === 1 ? points : points.reverse()));
-        face(ivory, [p, q, r, t]);
-        face(amber, [b, e, d, c]);
-        face(cream, [t, r, d, e]);
-        face(dusk, [p, b, c, q]);
-        if (i === 0) face(amber, [p, t, e, b]);
-        if (i === 8) face(amber, [q, c, d, r]);
-      }
-    });
-  }
-}
-block(-10, 0, front, 11, 22, 1.55);
-block(10, 0, front, 11, 22, 1.55);
-block(0, 11.45, front, 9.1, 10.55, 1.55);
-for (const [z, c] of [
-  [front - 0.82, blue],
-  [front + 0.82, violet],
-]) {
-  const turn = z > front ? Math.PI : 0;
-  local(0, z, turn, () => {
-    for (const s of [-1, 1]) {
-      coloredWindow(s * 8.5, 4, -0.02, 4, 12.2);
-      coloredWindow(s * 12.95, 5.6, -0.02, 2.15, 10.5);
-    }
-    disk(0, 16.65, -0.05, 3.68, ivory, 32);
-    disk(0, 16.65, -0.1, 3.27, c, 32);
-    for (let i = 0; i < 12; i++) {
-      const t = (i * tau) / 12;
-      disk(
-        2.17 * Math.cos(t),
-        16.65 + 2.17 * Math.sin(t),
-        -0.15,
-        0.66,
-        gold,
-        12,
-      );
-      disk(
-        2.17 * Math.cos(t),
-        16.65 + 2.17 * Math.sin(t),
-        -0.19,
-        0.45,
-        blue,
-        12,
-      );
-    }
-    disk(0, 16.65, -0.2, 0.91, cream, 20);
-  });
-}
-for (const s of [-1, 1])
-  for (const off of [0, 0.49, 0.96]) {
-    const x = s * (3.8 + off);
-    block(x, 0, 85.72 - off * 0.38, 0.46, 7.4, 0.65, ivory);
-    block(x, 6.85, 85.72 - off * 0.38, 0.68, 0.4, 0.89, cream);
-  }
-arch(0, 6.9, 85.2, 3.53, 4.5, 0.58, 0.62);
-arch(0, 6.9, 84.96, 4.18, 5.09, 0.42, 0.22, cream);
-for (const s of [-1, 1])
-  for (const x of [5.4, 14.35]) spire(s * x, 19.9, 86, 1.35, 15);
-block(0, 21.8, 87, 31.7, 0.45, 1.63, ivory);
-block(0, 0, rear, 31, 30, 1.65, 0x967680, dusk);
-
-function roof(x, z, y, w, d, h) {
-  const a = [x - w / 2, y, z - d / 2],
-    b = [x + w / 2, y, z - d / 2],
-    c = [x + w / 2, y, z + d / 2],
-    e = [x - w / 2, y, z + d / 2];
-  const p = [x, y + h, z - d / 2],
-    q = [x, y + h, z + d / 2];
-  poly(amber, a, b, p);
-  poly(dusk, e, q, c);
-  poly(blue, a, p, q, e);
-  poly(0x76728a, b, c, q, p);
-  poly(violet, a, e, c, b);
-}
-roof(0, 119, 30, 21.2, 65, 9.4);
-tiers(
-  0,
-  124,
-  [
-    [36, 8],
-    [39, 8],
-    [40, 7.35],
-    [53, 7.35],
-    [54.2, 8.05],
-    [55, 7.85],
-    [58, 6.9],
-    [61, 5.45],
-    [65, 3.35],
-    [68, 2.2],
-    [71, 2.2],
-    [71.6, 2.7],
-    [72.4, 2.7],
-    [73, 1.9],
-    [98, 0.42],
-    [98.6, 0.62],
-    [99.2, 0.62],
-    [99.8, 0],
-  ],
-  8,
-  [cream, limestone, amber, dusk, blue, violet, limestone, ivory],
-  Math.PI / 8,
-);
-for (let i = 0; i < 8; i++) {
-  const a = (i * tau) / 8;
-  local(0, 124, a, () => {
-    coloredWindow(0, 41.2, -6.86, 3.45, 10.9);
-    spire(-2.56, 54.1, -6.38, 0.74, 9);
-    spire(2.56, 54.1, -6.38, 0.6, 7);
-    pinnacle(0, 71.5, -2.25, 0.32, 3.2);
-  });
-}
-
-// The gilded statue on top of the crossing spire.
-tiers(
-  0,
-  124,
-  [
-    [99.7, 0.3],
-    [100.2, 0.3],
-    [100.4, 0.55],
-    [102.6, 0.32],
-    [102.9, 0.22],
-    [103.5, 0.24],
-    [103.9, 0],
-  ],
-  8,
-  [gold, cream, gold, amber],
-);
-
-// Ribbed nave, with a warm aisle of columns and an open approach to the choir.
-for (const z of [94, 104, 114, 124, 134, 144]) {
-  for (const s of [-1, 1]) {
-    tiers(
-      s * 7.8,
-      z,
-      [
-        [0, 0.9],
-        [0.53, 0.9],
-        [0.67, 0.66],
-        [11.3, 0.62],
-        [11.75, 0.94],
-        [12.15, 0.94],
-      ],
-      8,
-      [ivory, cream, amber, dusk],
-    );
-    local(s * 7.8, z + 5, Math.PI / 2, () =>
-      arch(0, 11.7, -0.22, 4.1, 4.97, 0.37, 0.44, limestone, 12),
-    );
-  }
-  arch(0, 17, z - 0.16, 8.7, 10.8, 0.32, 0.32, limestone);
-}
-for (let i = 0; i < 16; i++) {
-  const v = (k, z) => profile(0, 17, z, 8.71, 11.13, k, 16);
-  const up = ([x, y, z]) => [x, y + 0.31, z];
-  const a = v(i, 87.9),
-    b = v(i + 1, 87.9),
-    c = v(i + 1, 150.15),
-    d = v(i, 150.15);
-  poly(i % 2 ? 0x9e8380 : 0x8d7580, a, d, c, b);
-  poly(amber, up(a), up(b), up(c), up(d));
-  poly(amber, a, b, up(b), up(a));
-  poly(amber, d, up(d), up(c), c);
-  if (i === 0) poly(amber, a, up(a), up(d), d);
-  if (i === 15) poly(amber, b, c, up(c), up(b));
-}
-local(0, 150.11, 0, () => {
-  for (const x of [-8, -4, 0, 4, 8]) coloredWindow(x, 12.2, -0.05, 3.25, 13.2);
+const { boundary, background, poly, save } = createWorld("albaris", {
+  shadePolygon: shade,
 });
-for (const [y, w, d] of [
-  [0.08, 13, 7.2],
-  [0.34, 10.2, 5.9],
-  [0.62, 7.6, 4.55],
-])
-  block(0, y, 142, w, 0.23, d, ivory, dusk, cream);
-block(0, 0.9, 143, 5.2, 1.3, 1.85, ivory, amber);
-block(0, 2.18, 143, 5.6, 0.27, 2.21, cream, amber, cream);
 
-function stringcourse(x, y, z, w, depth = 0.42) {
-  block(x, y, z, w, 0.25, depth, ivory, amber, cream);
-  block(x, y + 0.26, z, w + 0.21, 0.15, depth + 0.14, cream, limestone, cream);
+// Faces drawn inside keep their colour: the sky, the moon, lit windows.
+function glowing(draw) {
+  const prev = glow;
+  glow = true;
+  draw();
+  glow = prev;
 }
 
-function gable(x, y, z, w, h) {
-  const p = (t, v, d) => [x + (t * w) / 2, y + v, z + d];
-  const a = p(-1, 0, 0),
-    b = p(1, 0, 0),
-    c = p(0, h, 0);
-  const back = ([x, y, z]) => [x, y, z + 0.62];
-  poly(limestone, a, b, c);
-  poly(dusk, back(a), back(c), back(b));
-  poly(cream, a, c, back(c), back(a));
-  poly(ivory, c, b, back(b), back(c));
-  poly(amber, a, back(a), back(b), b);
-  spire(x, y + h, z, 0.77, 6.2);
-
-  // Little spires climb both slopes.
-  for (const t of [0.25, 0.5, 0.75])
-    for (const side of [-1, 1])
-      pinnacle(
-        x + (side * t * w) / 2,
-        y + h * (1 - t),
-        z + 0.31,
-        0.28,
-        1.9 + (1 - t) * 1.2,
-      );
+// A polygon turned to show the side that faces along hint. The fan keeps
+// its first point when the polygon is turned.
+function face(color, points, hint) {
+  const shown =
+    dot(normalOf(points), hint) < 0
+      ? [points[0], ...points.slice(1).reverse()]
+      : points;
+  poly(color, ...shown);
 }
 
-// A broad marble facade, with layered archivolts and a screen of pinnacles.
-for (const s of [-1, 1]) {
-  block(s * 21, 0, 118, 10.7, 18, 63, limestone, dusk, ivory);
-  roof(s * 21, 119, 18, 10.9, 64, 4.4);
-  block(s * 21, 0, 86.4, 11, 20.1, 1.4, ivory, amber);
-  gable(s * 21, 19.9, 85.65, 11.4, 7.6);
-  gable(s * 9.66, 21.6, 85.37, 9.7, 8.6);
-  for (const level of [1.1, 11.45, 19.55])
-    stringcourse(s * 20.95, level, 85.54, 11.5, 0.52);
-  for (const x of [17.1, 21, 24.9]) {
-    coloredWindow(s * x, 10.6, 85.55, 2.75, 8);
-    lancet(s * x, 1.39, 85.51, 3.3, 7.5, amber);
-    lancet(s * x, 1.53, 85.44, 2.8, 6.93, 0x6f5666);
-    for (const u of [-0.62, 0, 0.62])
-      tiers(
-        s * x + u,
-        85.25,
-        [
-          [2, 0.18],
-          [2.6, 0.28],
-          [4.5, 0.24],
-          [4.8, 0.09],
-          [5.35, 0.15],
-          [5.62, 0],
-        ],
-        6,
-        [ivory, cream, amber],
-      );
-  }
-  for (const x of [15.5, 19.2, 23, 26.65]) {
-    block(s * x, 0, 85.71, 0.56, 21.2, 1.32, ivory, amber);
-    for (const h of [3.1, 9.1, 15.3]) stringcourse(s * x, h, 84.98, 0.61, 0.18);
-    spire(s * x, 19.8, 85.48, 0.89, 14 + (x % 3) * 1.4);
-  }
-  for (let k = 0; k < 13; k++) {
-    const z = 87.3 + k * 5.1;
-    spire(s * 25.8, 17.9, z, 1.1, 10.5 + (k % 3) * 1.6);
-    spire(s * 14.75, 20.9, z, 0.86, 9.5 + (k % 2) * 2.2);
-    spire(s * 9.35, 29.75, z, 0.61, 6.5 + (k % 3) * 0.9);
-
-    // Small spires stand also between the great ones.
-    pinnacle(s * 20.2, 18.6, z + 2.55, 0.5, 5.2);
-    pinnacle(s * 12.1, 21.2, z + 2.55, 0.42, 4.4);
-    local(s * 26.42, z, (s * Math.PI) / 2, () => {
-      // The last bay ends at the corner: no window would fit the wall.
-      if (k < 12) coloredWindow(0, 3, -0.03, 3.25, 11.8);
-      for (const y of [2.65, 15.3]) stringcourse(0, y, -0.15, 4.98, 0.32);
-    });
-  }
-}
-gable(0, 21.8, 85.25, 11.4, 11.1);
-
-// Lancets under the gable, each one kept within its slopes.
-for (let i = -4; i <= 4; i++) {
-  const x = i * 1.1,
-    room = 11.1 * (1 - (Math.abs(x) + 0.39) / 5.7) - 1.33 - 0.25,
-    h = Math.min(5.2 - 0.8 * Math.abs(i), room);
-  if (h > 1) lancet(x, 23.13, 85.19, 0.78, h, dusk);
-}
-for (const s of [-1, 1])
-  for (const x of [5.18, 7.2, 11, 13.65]) {
-    block(s * x, 0, 85.46, 0.44, 21.4, 0.82, ivory, amber);
-    for (const y of [2.2, 7, 12.36, 20.8])
-      stringcourse(s * x, y, 85, 0.5, 0.25);
-    for (const y of [8.25, 14.9])
-      tiers(
-        s * x,
-        84.92,
-        [
-          [y, 0.25],
-          [y + 0.14, 0.27],
-          [y + 1.2, 0.24],
-          [y + 1.39, 0.12],
-          [y + 1.64, 0.15],
-          [y + 1.84, 0],
-        ],
-        6,
-        [limestone, cream, ivory, amber],
-      );
-  }
-
-function pavingJoints(x0, x1, z0, z1, y, tile) {
-  background(() => {
-    for (let z = z0 + tile; z < z1; z += tile)
-      paving((x0 + x1) / 2, z, x1 - x0, 0.064, y, 0xb08e77);
-    for (let z = z0; z < z1; z += tile)
-      for (
-        let x = x0 + tile * (0.55 + (Math.round((z - z0) / tile) % 2) * 0.49);
-        x < x1;
-        x += tile
-      ) {
-        const length = Math.min(tile - 0.1, z1 - z - 0.05);
-        if (length > 0)
-          paving(x, z + length / 2 + 0.035, 0.061, length, y, 0xc0a087);
-      }
-  });
-}
-pavingJoints(-32.3, 32.3, -49.5, -0.12, 0.012, 3.48);
-pavingJoints(-6.65, 6.65, 0.12, 47.85, 0.014, 2.72);
-pavingJoints(-37.9, 37.9, 49.1, 84.45, 0.014, 3.39);
-background(() => paving(0, 119.1, 17.03, 62.06, 0.009, 0x9d8382));
-pavingJoints(-7.28, 7.28, 88.1, 138.1, 0.016, 2.63);
-for (const s of [-1, 1])
-  background(() => {
-    paving(s * 4.6, 23.8, 0.27, 46.7, 0.024, 0x8c7180);
-    paving(s * 1.31, 113, 0.16, 48, 0.027, gold);
+// ── Solids ──────────────────────────────────────────────────────────
+// A ring around (x, z) with the angle growing, the order of box().
+const ring = (x, y, z, r, n, phase = 0) =>
+  Array.from({ length: n }, (_, k) => {
+    const a = phase + (k * tau) / n;
+    return [x + r * Math.cos(a), y, z + r * Math.sin(a)];
   });
 
-// The two lower districts have different silhouettes and connected streets.
-const roofs = [0x76667c, 0x67627b, 0x99715b, 0x847286];
-const houses = [0xd5ac79, 0xc59e79, 0xe5b988, 0xc8a29a];
+// Walls between rings of the same length, each ring round its own
+// centre, then the lids. A ring of one point closes in an apex. color is
+// a colour or (ring, side) → colour.
+function loft(rings, color, { bottom = false, top = true } = {}) {
+  const tone = typeof color === "function" ? color : () => color,
+    n = Math.max(...rings.map((r) => r.length));
+  rings = rings.map((r) => (r.length === 1 ? Array(n).fill(r[0]) : r));
+  const centers = rings.map((r) =>
+    scale(
+      r.reduce((s, p) => add(s, p), [0, 0, 0]),
+      1 / r.length,
+    ),
+  );
 
-function manor(x, y, z, w, d, h, style, angle = 0) {
-  local(x, z, angle, () => {
-    const c = houses[style],
-      facing = -d / 2;
-    block(0, y, 0, w, h, d, c, 0x94747a, ivory);
-    roof(0, 0, y + h, w + 0.58, d + 0.43, 3.5 + style * 0.9);
-    block(-w * 0.28, y + h + 0.12, d * 0.09, 0.65, 3.65, 0.69, c, dusk);
-    block(-w * 0.28, y + h + 3.76, d * 0.09, 0.84, 0.32, 0.88, cream, amber);
-    stringcourse(0, y + 0.61, facing, w + 0.24, 0.4);
-    stringcourse(0, y + h - 0.35, facing, w + 0.24, 0.5);
-    for (let j = 1; j <= 2; j++) {
-      const wy = y + (j === 1 ? h * 0.28 : h * 0.6);
-      for (let i = -2; i <= 2; i++) {
-        const u = i * w * 0.177,
-          width = w * 0.12,
-          height = h * 0.23;
-        lancet(u, wy, facing - 0.035, width + 0.22, height + 0.28, ivory);
-        lancet(
-          u,
-          wy + 0.12,
-          facing - 0.074,
-          width,
-          height - 0.14,
-          roofs[style],
-        );
-        panel(u, wy + 0.31, facing - 0.11, 0.1, height * 0.54, cream);
-        stringcourse(u, wy - 0.25, facing - 0.145, width + 0.25, 0.25);
-      }
+  // The profile climbs from ring to ring: a wall faces out, a ledge that
+  // narrows faces up, one that widens faces down.
+  const out = (p, q, c) => {
+    const m = lerp(p, q, 0.5);
+    return [m[0] - c[0], 0, m[2] - c[2]];
+  };
+  for (let j = 0; j + 1 < rings.length; j++) {
+    const a = rings[j],
+      b = rings[j + 1];
+    for (let i = 0; i < n; i++) {
+      const k = (i + 1) % n;
+      let pts;
+      if (b[i] === b[k]) pts = [a[i], a[k], b[i]];
+      else if (a[i] === a[k]) pts = [a[i], b[k], b[i]];
+      else pts = [a[i], a[k], b[k], b[i]];
+      const from = out(a[i], a[k], centers[j]),
+        to = out(b[i], b[k], centers[j + 1]),
+        dr = Math.hypot(...to) - Math.hypot(...from),
+        dy = (b[i][1] + b[k][1] - a[i][1] - a[k][1]) / 2;
+      face(tone(j, i), pts, add(scale(unit(add(from, to)), dy), [0, -dr, 0]));
     }
-    for (let i = -2; i <= 2; i++)
-      lancet(
-        i * w * 0.175,
-        y + 0.86,
-        facing - 0.12,
-        w * 0.124,
-        h * 0.19,
-        i === 0 ? violet : amber,
-      );
-    for (const s of [-1, 1])
-      for (const u of [-1, 0, 1]) {
-        local((s * w) / 2, u * d * 0.29, (s * Math.PI) / 2, () => {
-          // The upper window stays below the eave, on the wall.
-          for (let j = 1; j <= 2; j++)
-            lancet(
-              0,
-              y + h * (0.2 + 0.29 * j),
-              -0.045,
-              1.85,
-              Math.min(2.65, h * 0.2),
-              j % 2 ? dusk : blue,
-            );
-        });
-      }
-
-    // Corner pilasters, each crowned by a pinnacle.
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1]) {
-        block((sx * w) / 2, y, (sz * d) / 2, 0.7, h + 0.4, 0.7, ivory, amber);
-        pinnacle((sx * w) / 2, y + h + 0.38, (sz * d) / 2, 0.42, 2.4);
-      }
-
-    // Dormers on both slopes of the roof, finials at both ends of the ridge.
-    const rise = 3.5 + style * 0.9,
-      eave = (w + 0.58) / 2;
-    for (const v of [-1, 1])
-      pinnacle(0, y + h + rise - 0.2, (v * (d + 0.43)) / 2, 0.3, 1.9);
-    for (const side of [-1, 1])
-      for (const v of [-d * 0.22, d * 0.22]) {
-        const u = side * w * 0.2,
-          top = y + h + rise * (1 - Math.abs(u) / eave);
-        block(u, top - 0.9, v, 1.5, 2.2, 1.6, c, dusk, ivory);
-        local(u, v, Math.PI / 2, () => roof(0, 0, top + 1.3, 1.85, 1.7, 0.9));
-        local(u + side * 0.75, v, (side * Math.PI) / 2, () =>
-          lancet(0, top - 0.25, -0.03, 0.8, 1.3, blue),
-        );
-      }
-
-    // A balcony on the front, under the upper windows.
-    const by = y + h * 0.5 - 0.35,
-      bw = w * 0.62;
-    block(0, by, facing - 0.55, bw, 0.2, 1.1, cream, amber, ivory);
-    block(0, by + 1, facing - 1.02, bw, 0.12, 0.16, cream, amber, ivory);
-    for (let u = -bw / 2 + 0.25; u <= bw / 2 - 0.25; u += 0.42)
-      tiers(
-        u,
-        facing - 1.02,
-        [
-          [by + 0.2, 0.07],
-          [by + 0.45, 0.1],
-          [by + 0.8, 0.06],
-          [by + 1, 0.08],
-        ],
-        4,
-        [ivory, amber],
-      );
-  });
+  }
+  const last = rings.at(-1);
+  if (top && last[0] !== last[1])
+    face(tone(rings.length - 1, 0), last, [0, 1, 0]);
+  if (bottom && rings[0][0] !== rings[0][1])
+    face(tone(0, 0), rings[0], [0, -1, 0]);
 }
 
-function belfry(x, y, z, r, height) {
-  const shoulder = y + height;
-  tiers(
-    x,
-    z,
-    [
-      [y, r],
-      [y + 1.1, r * 1.1],
-      [y + 1.55, r],
-      [shoulder - 8, r * 0.85],
-      [shoulder - 7.4, r * 0.94],
-      [shoulder - 6.8, r * 0.84],
-      [shoulder, r * 0.84],
-      [shoulder + 0.7, r * 0.95],
-      [shoulder + 1.3, r * 0.92],
-      [shoulder + 5.7, r * 0.53],
-      [shoulder + 11, 0],
+// A box between x0..x1, y0..y1, z0..z1, open below unless bottom; lid
+// false leaves the top open too, under a solid that closes it.
+function block(
+  x0,
+  x1,
+  y0,
+  y1,
+  z0,
+  z1,
+  side,
+  top = side,
+  bottom = false,
+  lid = true,
+) {
+  const rect = (y) => [
+    [x0, y, z0],
+    [x1, y, z0],
+    [x1, y, z1],
+    [x0, y, z1],
+  ];
+  loft([rect(y0), rect(y1)], (j) => (j ? top : side), { bottom, top: lid });
+}
+
+// A frame on the ground: origin o, u along angle a, v across it.
+function frame(o, a) {
+  const U = [Math.cos(a), 0, Math.sin(a)],
+    W = [-Math.sin(a), 0, Math.cos(a)];
+  return {
+    U,
+    W,
+    at: (u, y, v) => add(o, [U[0] * u + W[0] * v, y, U[2] * u + W[2] * v]),
+  };
+}
+
+// A shape drawn in the vertical (u, y) plane of a frame and pushed across
+// it from v0 to v1. pieces are convex parts of the outline, as lists of
+// indices; skip names the outline edges left open, as on the ground.
+function extrude(f, outline, pieces, v0, v1, color, options = {}) {
+  const { skip = [], front = true, back = true, capColor, glow: lit } = options;
+  if (lit)
+    return glowing(() =>
+      extrude(f, outline, pieces, v0, v1, color, { ...options, glow: false }),
+    );
+  const tone = typeof color === "function" ? color : () => color;
+  let area = 0;
+  outline.forEach(([u, y], i) => {
+    const [p, q] = [u, outline[(i + 1) % outline.length][0]];
+    area += p * outline[(i + 1) % outline.length][1] - q * y;
+  });
+  const s = Math.sign(area);
+  outline.forEach((p, i) => {
+    if (skip.includes(i)) return;
+    const q = outline[(i + 1) % outline.length],
+      du = q[0] - p[0],
+      dy = q[1] - p[1],
+      hint = add(scale(f.U, s * dy), [0, -s * du, 0]);
+    face(
+      tone(i),
+      [
+        f.at(p[0], p[1], v0),
+        f.at(q[0], q[1], v0),
+        f.at(q[0], q[1], v1),
+        f.at(p[0], p[1], v1),
+      ],
+      hint,
+    );
+  });
+  const cap = capColor ?? tone(-1);
+  for (const piece of pieces) {
+    const pts = piece.map((i) => outline[i]);
+    if (front)
+      face(
+        cap,
+        pts.map(([u, y]) => f.at(u, y, v0)),
+        scale(f.W, -1),
+      );
+    if (back)
+      face(
+        cap,
+        pts.map(([u, y]) => f.at(u, y, v1)),
+        f.W,
+      );
+  }
+}
+
+// Strips between a top and a bottom profile sampled at the same u: the
+// shape of arches, bridges and flying buttresses. open lists the ends, 0
+// and 1, left open on the solid they lean on.
+function web(
+  f,
+  us,
+  top,
+  bottom,
+  v0,
+  v1,
+  color,
+  { open = [], skipBottom } = {},
+) {
+  const n = us.length,
+    outline = [
+      ...us.map((u) => [u, bottom(u)]),
+      ...us.toReversed().map((u) => [u, top(u)]),
     ],
-    8,
-    [ivory, amber, dusk, blue, amber, limestone, ivory, cream],
-    Math.PI / 8,
-  );
-  for (let i = 0; i < 8; i++) {
-    local(x, z, (i * tau) / 8, () => {
-      coloredWindow(0, shoulder - 6.33, -r * 0.782 - 0.072, r * 0.4, 5.5);
-      pinnacle(r * 0.26, shoulder - 0.02, -r * 0.79, 0.48, 3.4);
-    });
-  }
+    pieces = [];
+  for (let i = 0; i + 1 < n; i++)
+    pieces.push([2 * n - 1 - i, 2 * n - 2 - i, i + 1, i]);
+  const skip = [];
+  if (open.includes(1)) skip.push(n - 1);
+  if (open.includes(0)) skip.push(2 * n - 1);
+  if (skipBottom)
+    for (let i = 0; i + 1 < n; i++)
+      if (skipBottom(us[i], us[i + 1])) skip.push(i);
+  extrude(f, outline, pieces, v0, v1, color, { skip });
 }
 
-for (const s of [-1, 1]) {
-  const x = s * 69,
-    y = s === 1 ? -5 : -8;
-  block(x, -34, 68.75, 43, 34 + y, 80.5, limestone, dusk, ivory);
-  block(x, -36, 133, 46, 36 + y, 48, limestone, dusk, ivory);
-  block(s * 41.5, y - 0.98, 58, 13, 1, 10, limestone, dusk, ivory);
-  for (let j = 0; j < 12; j++) {
-    const b = (j + 0.5) / 12;
-    block(
-      s * (36 + b * 12),
-      (y * (j + 1)) / 12 - 0.68,
-      58,
-      1.04,
-      0.78,
-      9.38,
-      limestone,
-      amber,
-      ivory,
-    );
+// A pointed arch outline from its springing: width w, sides up to spring
+// and two arcs meeting at the point, convex and in counter-clockwise order.
+function lancet(w, spring, k = 4, sharp = 1) {
+  const r = w * sharp,
+    t = Math.acos(1 - 0.5 / sharp),
+    pts = [
+      [-w / 2, 0],
+      [w / 2, 0],
+    ];
+  if (spring > 0) pts.push([w / 2, spring]);
+  for (let i = 1; i < k; i++) {
+    const a = (t * i) / k;
+    pts.push([w / 2 - r + r * Math.cos(a), spring + r * Math.sin(a)]);
   }
-  for (let j = 0; j < 4; j++) {
-    const z = 38 + j * 14.6;
-    for (const side of [-1, 1]) {
-      const u = x + side * (11 + (j % 2) * 0.64);
-      const style = (j + (side + 1) / 2 + (s + 1) / 2) % 4;
-      manor(
-        u,
-        y,
-        z,
-        10.1 + style * 0.24,
-        10.7,
-        11 + style * 1.7,
-        style,
-        (-side * Math.PI) / 2,
-      );
-    }
+  pts.push([0, spring + r * Math.sin(t)]);
+  for (let i = k - 1; i > 0; i--) {
+    const a = (t * i) / k;
+    pts.push([-w / 2 + r - r * Math.cos(a), spring + r * Math.sin(a)]);
   }
-  for (let j = 0; j < 3; j++) {
-    manor(
-      x + s * 12,
-      y,
-      109 + j * 15,
-      10.3,
-      12.1,
-      14.2 + (j % 2) * 4,
-      (j + 1) % 4,
-      (-s * Math.PI) / 2,
-    );
-    manor(
-      x - s * 10,
-      y,
-      110 + j * 15,
-      10.6,
-      11.2,
-      13.1 + (j % 2) * 3,
-      (j + 3) % 4,
-      (s * Math.PI) / 2,
-    );
-  }
-  belfry(x - s * 11, y, 78, 4.5, s === 1 ? 30 : 35);
-  belfry(x + s * 12, y, 144, 3.7, 23);
-  belfry(x + s * 12, y, 35, 3.25, 22);
-  pavingJoints(x - 4.9, x + 4.9, 29, 155, y + 0.02, 2.65);
-  local(x, 149, 0, () => {
-    for (const u of [-4.45, 4.45]) {
-      block(u, y, 0, 1.75, 10, 2.25);
-      pinnacle(u, y + 9.7, 0, 1.46, 6.1);
-    }
-    arch(0, y + 6, -1.15, 3.48, 4.7, 0.64, 2.3, cream);
-  });
+  if (spring > 0) pts.push([-w / 2, spring]);
+  return pts;
 }
 
-// Pilgrims can also follow the axis past the sanctuary to a third city gate.
-for (const s of [-1, 1]) {
-  manor(s * 25.0, 0, 159, 10.1, 11.2, 12.5, 2, (s * Math.PI) / 2);
-  block(s * 7.8, 0, 170, 2.8, 14, 2.9);
-  pinnacle(s * 7.8, 13.6, 170, 1.95, 9);
-}
-arch(0, 8.9, 168.7, 6.39, 6.1, 1.1, 2.6, ivory);
-for (let i = -8; i <= 8; i++) {
-  // The second viaduct passes between them.
-  if (Math.abs(i) <= 1) continue;
-  const x = i * 12.3;
-  manor(
-    x,
-    -24,
-    179 + (i % 2) * 4,
-    10.15,
-    9.1,
-    12.3 + (Math.abs(i) % 4) * 2.4,
-    Math.abs(i) % 4,
+// A flat shape laid on a wall: (u, y) in the wall's frame, off metres in
+// front of it, along the outward normal.
+function onWall(wall, color, shape, du, dy, off) {
+  face(
+    color,
+    shape.map(([u, y]) => add(wall.at(du + u, dy + y), scale(wall.n, off))),
+    wall.n,
   );
 }
 
-// Houses and chapel roofs fill the descending ridges beyond both terraces.
-for (const s of [-1, 1]) {
-  for (let row = 0; row < 2; row++) {
-    const x = s * (99 + row * 26),
-      y = -17 - row * 13;
-    block(x, -45, 93 + row * 9, 28, 45 + y, 111, 0xb9907f, 0xa18386, 0xc6a18a);
-    for (let k = 0; k < 8; k++) {
-      const z = 44 + k * 13.6 + row * 6;
-      const style = (k + row + (s + 1) / 2) % 4;
-      manor(
-        x + ((k % 3) - 1) * 3.2,
-        y,
-        z,
-        8.8 + style * 0.42,
-        9.15,
-        8.5 + style * 2.1,
-        style,
-        (0.24 + (k % 3) * 0.19) * s,
-      );
-    }
-    belfry(x + s * 6, y, 64 + row * 29, 3.2, 19 + row * 3);
-  }
-  for (let z = 15; z <= 44; z += 14) {
-    belfry(s * (34 + (z % 3) * 1.4), -28, z, 3.7, 17 + (z % 5) * 2);
-  }
+// A wall seen from outside: p0 → p1 along its base, n outward, by
+// default (U.z, 0, -U.x).
+function wallFrame(p0, p1, n) {
+  const U = unit(sub(p1, p0));
+  n ??= [U[2], 0, -U[0]];
+  return {
+    U,
+    n,
+    length: Math.hypot(...sub(p1, p0)),
+    at: (u, y) => add(p0, [U[0] * u, y, U[2] * u]),
+  };
 }
 
-// Bronze standards and slanted, baked shadows frame the cathedral square.
-for (const s of [-1, 1])
-  for (const z of [54, 67, 79]) {
-    const x = s * (19 + (z % 4) * 0.86);
-    tiers(
-      x,
-      z,
-      [
-        [0, 1.1],
-        [0.43, 1.1],
-        [0.62, 0.67],
-        [1.23, 0.58],
-        [1.45, 0.78],
-      ],
-      8,
-      [amber, ivory, cream, dusk],
-    );
-    tiers(
-      x,
-      z,
-      [
-        [1.4, 0.16],
-        [7.2, 0.105],
-        [7.44, 0.21],
-        [7.9, 0],
-      ],
-      6,
-      [amber, ivory, gold],
-    );
-    local(x, z, 0.16 * s, () => {
-      block(0, 6.98, 0, 3.02, 0.12, 0.16, gold, amber);
-      block(0, 4.57, 0, 2.55, 2.53, 0.04, 0x6b4257, 0xab775c);
-      for (const u of [-1.02, 1.02])
-        panel(u, 4.62, -0.04, 0.089, 2.37, 0xe5b56e);
-      disk(0, 5.89, -0.045, 0.62, gold, 18);
-      disk(0, 5.89, -0.06, 0.45, 0x9a5356, 18);
-      disk(0, 5.89, -0.075, 0.18, cream, 14);
-    });
-    background(() => {
-      poly(
-        0xb59580,
-        [x - 1, 0.023, z - 0.75],
-        [x + 8.7, 0.023, z + 1.52],
-        [x + 9.4, 0.023, z + 2.14],
-        [x - 0.6, 0.023, z + 0.54],
-      );
-    });
-  }
-
-// ── Beyond the rear gate: a second viaduct and the palace plateau ────
-// The axis crosses a deeper ravine to a plateau of gardens, where four
-// wings close an arcaded court round a domed rotunda.
-block(0, -2.1, 203, 14.6, 2.1, 62);
-for (const z of [178, 194, 210, 226])
-  for (const x of [-6, 6]) block(x, -70, z, 2.9, 70, 3.1, limestone, dusk);
-for (const x of [-6, 6])
-  for (const z of [186, 202, 218])
-    local(x, z, Math.PI / 2, () => arch(0, -8, -0.64, 6.55, 5.6, 1.13, 1.28));
-rail(-7.05, 203, 61.6);
-rail(7.05, 203, 61.6);
-pavingJoints(-6.65, 6.65, 172.3, 233.9, 0.014, 2.72);
-block(0, -70, 300, 150, 70, 132);
-for (const s of [-1, 1]) local(s * 75, 300, Math.PI / 2, () => rail(0, 0, 131));
-local(0, 365.6, Math.PI / 2, () => rail(0, 0, 149));
-
-// The rotunda: a drum of sixteen windows under a ribbed dome and lantern.
-const dome = { x: 0, z: 300 };
-const drumFace = (i) => Math.PI / 4 + ((i + 0.5) * tau) / 16;
-tiers(
-  dome.x,
-  dome.z,
-  [
-    [0, 15],
-    [1.2, 15.6],
-    [1.8, 15],
-    [22, 15],
-    [23, 16.2],
-    [24.5, 16.2],
-    [25.5, 15.2],
-    [30, 14.4],
-    [35, 12.6],
-    [40, 9.6],
-    [44.5, 6],
-    [47.5, 2.6],
-    [48.5, 0],
-  ],
-  16,
-  [ivory, limestone, amber, dusk, blue, violet, limestone, cream],
-);
-tiers(
-  dome.x,
-  dome.z,
-  [
-    [47.2, 2.4],
-    [52, 2.4],
-    [52.6, 2.9],
-    [53.3, 2.9],
-    [58, 0],
-  ],
-  8,
-  [cream, ivory, amber, gold],
-  Math.PI / 8,
-);
-for (let i = 0; i < 16; i++)
-  local(dome.x, dome.z, drumFace(i) + Math.PI / 2, () => {
-    const apothem = 15 * Math.cos(Math.PI / 16);
-    coloredWindow(0, 6, -apothem - 0.05, 3.4, 12);
-    lancet(0, 2.2, -apothem - 0.04, 2.2, 2.6, amber);
-    pinnacle(0, 24.4, -apothem - 0.6, 0.7, 4.6);
-  });
-
-// Four wings close the court; towers mark the corners.
-const court = { z0: 267, z1: 333, x: 40 };
-
-function wing(x, z, length, angle) {
-  local(x, z, angle, () => {
-    block(0, 0, 0, 12, 19, length, limestone, dusk, ivory);
-    roof(0, 0, 19, 12.6, length + 0.4, 5.2);
-    for (const side of [-1, 1])
-      for (let u = -length / 2 + 4.5; u < length / 2 - 3; u += 6.6)
-        local((side * 12.04) / 2, u, (side * Math.PI) / 2, () => {
-          coloredWindow(0, 2.4, -0.04, 2.6, 7.4);
-          coloredWindow(0, 11.2, -0.04, 2.3, 5.8);
-          stringcourse(0, 10.2, -0.1, 4.6, 0.3);
-        });
-  });
+// A window: a pale frame and the dark glass a little in front of it.
+function window(wall, u, y, w, h, glass = 0x26304a, frameColor = 0xc9cfda) {
+  const spring = Math.max(0, h - w * 0.87);
+  onWall(wall, frameColor, lancet(w + 0.3, spring + 0.08), u, y - 0.15, 0.04);
+  onWall(wall, glass, lancet(w, spring), u, y, 0.08);
 }
-for (const s of [-1, 1]) {
-  wing(s * court.x, 300, 78, 0);
-
-  // A little longer than the court, so as to go into the side wings.
-  wing(0, s === 1 ? court.z1 : court.z0, 68.2, Math.PI / 2);
-  for (const z of [court.z0, court.z1]) belfry(s * court.x, 0, z, 5, 26);
-}
-
-// The south wing opens on the gardens through a tall gate.
-for (const u of [-4.4, 4.4]) {
-  block(u, 0, court.z0 - 6.4, 1.8, 16, 1.6, ivory, amber);
-  pinnacle(u, 15.7, court.z0 - 6.4, 1.3, 6.4);
-}
-arch(0, 10.2, court.z0 - 7.15, 3.5, 4.6, 0.7, 1.4, cream);
-
-// Arcades round the court, a column and an arch every 5 m.
-for (const s of [-1, 1]) {
-  for (let z = court.z0 + 9; z <= court.z1 - 9; z += 5)
-    tiers(
-      s * 29.5,
-      z,
-      [
-        [0, 0.62],
-        [0.4, 0.62],
-        [0.55, 0.45],
-        [6.6, 0.42],
-        [6.9, 0.66],
-        [7.2, 0.66],
-      ],
-      8,
-      [ivory, cream, amber, dusk],
-    );
-  for (let z = court.z0 + 11.5; z < court.z1 - 9; z += 5)
-    local(s * 29.5, z, Math.PI / 2, () =>
-      arch(0, 7.2, -0.3, 2.1, 2.6, 0.34, 0.6, limestone, 10),
-    );
-  block(s * 31.75, 10.3, 300, 4.6, 0.5, 60, ivory, amber, cream);
-}
-pavingJoints(-28.5, 28.5, court.z0 + 6.2, court.z1 - 6.2, 0.016, 3.1);
-
-// Gardens: pools, clipped hedges and rows of stone cypresses.
-const water = 0x6f8fa8;
-
-function pool(x, z, w, d) {
-  block(x, 0, z, w + 1.2, 0.55, d + 1.2, ivory, amber, cream);
-  block(x, 0, z, w, 0.58, d, water, 0x58748c, water);
-}
-pool(0, 248, 26, 9);
-for (const s of [-1, 1]) {
-  pool(s * 58, 270, 12, 22);
-  pool(s * 58, 330, 12, 22);
-  for (let z = 242; z <= 358; z += 8) {
-    tiers(
-      s * 49,
-      z,
-      [
-        [0, 0.55],
-        [0.6, 0.55],
-        [1.2, 1.15],
-        [5.5, 0.85],
-        [8.6, 0],
-      ],
-      6,
-      [0x6f7a62, 0x5b6658, 0x86906c],
-    );
-    tiers(
-      s * 68,
-      z + 4,
-      [
-        [0, 0.55],
-        [0.6, 0.55],
-        [1.1, 1],
-        [4.6, 0.75],
-        [7.4, 0],
-      ],
-      6,
-      [0x6f7a62, 0x5b6658, 0x86906c],
-    );
-  }
-  block(s * 18, 0, 248, 16, 1.1, 2.2, 0x6f7a62, 0x5b6658, 0x86906c);
-  for (const z of [240, 256]) pinnacle(s * 13.5, 0, z, 1.05, 6.5);
-}
-pavingJoints(-7, 7, 236, court.z0 - 7.5, 0.014, 2.6);
-
-// ── The outer ridges: two more terraces and a crest of towers ────────
-for (const s of [-1, 1]) {
-  for (let row = 2; row < 4; row++) {
-    const x = s * (99 + row * 26),
-      y = -17 - row * 13;
-    block(x, -95, 96 + row * 6, 28, 95 + y, 124, 0xb9907f, 0xa18386, 0xc6a18a);
-    for (let k = 0; k < 9; k++) {
-      const z = 42 + k * 13.4 + row * 4;
-      const style = (k + row + (s + 1) / 2) % 4;
-      manor(
-        x + ((k % 3) - 1) * 3.4,
-        y,
-        z,
-        8.6 + style * 0.45,
-        9.2,
-        9 + style * 2.2,
-        style,
-        (0.2 + (k % 3) * 0.17) * s,
-      );
-    }
-    belfry(x - s * 7, y, 58 + row * 31, 3.3, 20 + row * 2);
-  }
-
-  // A crest of towers and walls along the outer edge.
-  const crest = s * 186,
-    y = -56;
-  block(crest, -95, 102, 12, 95 + y, 130, 0xb9907f, 0xa18386, 0xc6a18a);
-  block(crest, y, 102, 2.6, 8, 128, limestone, dusk, ivory);
-  for (let z = 40; z <= 164; z += 31)
-    belfry(crest, y, z, 4.2, 18 + (z % 3) * 3);
-}
-
-// ── The lower town under the arrival court ───────────────────────────
-block(0, -95, -87.5, 152, 55, 65, 0xb9907f, 0xa18386, 0xc6a18a);
-for (const s of [-1, 1])
-  local(s * 76, -87.5, Math.PI / 2, () => rail(0, -40, 64));
-for (let r = 0; r < 3; r++)
-  for (let i = -3; i <= 3; i++) {
-    const style = (r + i + 4) % 4;
-    manor(
-      i * 20 + (r % 2) * 4,
-      -40,
-      -108 + r * 19,
-      10.4 + style * 0.3,
-      10.2,
-      10 + style * 2 + (Math.abs(i) % 2) * 3,
-      style,
-      (r % 2 ? 0.08 : -0.08) * i,
-    );
-  }
-for (const x of [-56, 0, 56]) belfry(x, -40, -64, 4, 24 + (x === 0 ? 8 : 0));
-for (const s of [-1, 1])
-  pavingJoints(s * 10 - 3, s * 10 + 3, -119, -56, -39.98, 2.5);
-
-// ── The upper town beside the palace plateau ─────────────────────────
-// Two rows of houses face a street on each side, reached by a stair.
-for (const s of [-1, 1]) {
-  const y = -12;
-  block(s * 112, -95, 271, 44, 95 + y, 104, 0xb9907f, 0xa18386, 0xc6a18a);
-  for (let k = 0; k < 8; k++) {
-    const z = 226 + k * 13,
-      style = (k + (s + 1) / 2) % 4;
-    manor(s * 100, y, z, 9.6, 10.2, 11 + style * 2, style, (s * Math.PI) / 2);
-    manor(
-      s * 124,
-      y,
-      z + 5,
-      9.8,
-      10.4,
-      12 + ((style + 1) % 4) * 2,
-      (style + 2) % 4,
-      (-s * Math.PI) / 2,
-    );
-  }
-  pavingJoints(s * 112 - 4, s * 112 + 4, 220, 322, y + 0.02, 2.5);
-
-  // Each step goes down to the terrace and into the next one.
-  for (let j = 0; j < 12; j++)
-    block(
-      s * (75.6 + j * 1.05),
-      -12.5,
-      300,
-      1.1,
-      11.5 - j,
-      8,
-      limestone,
-      amber,
-    );
-  belfry(s * 112, y, 216, 4, 26);
-  belfry(s * 112, y, 326, 3.6, 22);
-}
-
-// ── Two boroughs flank the lower town ────────────────────────────────
-for (const s of [-1, 1]) {
-  const y = -48;
-  block(s * 104, -100, -70, 40, 100 + y, 52, 0xb9907f, 0xa18386, 0xc6a18a);
-  for (let k = 0; k < 4; k++) {
-    const z = -88 + k * 12.5,
-      style = (k + 1 + (s + 1) / 2) % 4;
-    manor(s * 93, y, z, 9.4, 10, 10 + style * 2, style, (s * Math.PI) / 2);
-    manor(
-      s * 115,
-      y,
-      z + 4,
-      9.4,
-      10,
-      11 + style * 1.5,
-      (style + 3) % 4,
-      (-s * Math.PI) / 2,
-    );
-  }
-  belfry(s * 104, y, -40, 3.6, 21);
-}
-
-// ── Statues ─────────────────────────────────────────────────────────
-// A robed figure with a gilded staff on a plinth, k times the size of a
-// man, turned by a: it looks along -Z in its own frame.
-function statue(x, y, z, a, k = 1, stone = limestone) {
-  local(x, z, a, () => {
-    block(0, y, 0, 1.6 * k, 1.3 * k, 1.6 * k, ivory, amber, cream);
-    block(0, y + 1.3 * k, 0, 1.85 * k, 0.22 * k, 1.85 * k, cream, amber, cream);
-    const f = y + 1.52 * k,
-      at = (v) => f + v * k;
-
-    // Robe, falling in folds, then chest, shoulders and head.
-    tiers(
-      0,
-      0,
-      [
-        [at(0), 0.6 * k],
-        [at(0.35), 0.64 * k],
-        [at(1.1), 0.5 * k],
-        [at(1.9), 0.4 * k],
-        [at(2.45), 0.34 * k],
-        [at(2.7), 0.43 * k],
-        [at(2.95), 0.4 * k],
-        [at(3.05), 0.13 * k],
-      ],
-      12,
-      [stone, cream, ivory, amber],
-      Math.PI / 12,
-    );
-    tiers(
-      0,
-      0,
-      [
-        [at(3), 0.11 * k],
-        [at(3.12), 0.17 * k],
-        [at(3.3), 0.19 * k],
-        [at(3.5), 0.17 * k],
-        [at(3.62), 0.1 * k],
-        [at(3.68), 0],
-      ],
-      8,
-      [cream, ivory, stone],
-    );
-
-    // An arm holds the staff, the other is folded on the chest.
-    block(
-      0.44 * k,
-      at(1.9),
-      -0.05 * k,
-      0.16 * k,
-      0.85 * k,
-      0.18 * k,
-      stone,
-      amber,
-    );
-    block(
-      -0.12 * k,
-      at(2.1),
-      -0.3 * k,
-      0.5 * k,
-      0.16 * k,
-      0.16 * k,
-      stone,
-      amber,
-    );
-    block(
-      0.56 * k,
-      at(0.05),
-      -0.12 * k,
-      0.07 * k,
-      3.95 * k,
-      0.07 * k,
-      gold,
-      amber,
-      cream,
-    );
-    tiers(
-      0.56 * k,
-      -0.12 * k,
-      [
-        [at(4), 0.12 * k],
-        [at(4.2), 0.16 * k],
-        [at(4.45), 0],
-      ],
-      6,
-      [gold, cream],
-    );
-  });
-}
-const toAxis = (x) => (x > 0 ? -Math.PI / 2 : Math.PI / 2);
-
-// On the parapets of both viaducts.
-for (const x of [-7.05, 7.05]) {
-  for (const z of [8, 24, 40]) statue(x, 1.36, z, toAxis(x), 0.9);
-  for (const z of [186, 202, 218]) statue(x, 1.36, z, toAxis(x), 0.9);
-}
-
-// Round the cathedral square, and along its parapets.
-for (const x of [-30, 30])
-  for (const z of [55, 67, 79]) statue(x, 0, z, toAxis(x), 1.25);
-for (const x of [-38, 38])
-  for (let z = 54; z <= 136; z += 9) statue(x, 1.36, z, toAxis(x), 0.85);
-
-// In the niches of the facade piers.
-for (const s of [-1, 1])
-  for (const x of [5.18, 7.2, 11, 13.65, 15.5, 19.2, 23, 26.65])
-    for (const y of [4, 10, 16]) statue(s * x, y, 84.4, 0, 0.42, ivory);
-
-// Round the rotunda and by the pools of the palace gardens.
-for (let i = 0; i < 12; i++) {
-  if (i % 3 === 0) continue;
-  const t = (i * tau) / 12;
-  statue(22 * Math.sin(t), 0, 300 - 22 * Math.cos(t), t + Math.PI, 1.1);
-}
-for (const x of [-58, 58])
-  for (const z of [256, 284, 316, 344]) statue(x, 0.55, z, toAxis(x), 1.05);
-
-// Along the parapets of the plateau.
-for (const x of [-75, 75])
-  for (let z = 240; z <= 360; z += 12) statue(x, 1.36, z, -toAxis(x), 0.9);
-for (let x = -70; x <= 70; x += 14) statue(x, 1.36, 365.6, Math.PI, 0.9);
-
-// Along the parapets of the lower town.
-for (const x of [-76, 76])
-  for (let z = -114; z <= -60; z += 9) statue(x, -38.64, z, -toAxis(x), 0.9);
-
-// In the squares of the lower town.
-for (const x of [-46, -26, 26, 46]) statue(x, -40, -64, 0, 1.15);
-for (const x of [-10, 10]) statue(x, -40, -58, 0, 1.6);
 
 // ── Sky ─────────────────────────────────────────────────────────────
-// A dome of sixteen sides, warm at the horizon and blue at the zenith,
-// wide enough to hold the whole map within sight of every street.
-const sky = { z: 120, r: 390 };
-const skyBands = [
-  [-82, 0xc98a7c, 390],
-  [-30, 0xf1b48c, 390],
-  [10, 0xf4be8d, 390],
-  [44, 0xffd39c, 390],
-  [82, 0xf3ca9e, 388],
-  [130, 0xdcbaae, 372],
-  [184, 0xb0a6b7, 336],
-  [254, 0x8594b2, 250],
-  [328, 0x7089ac, 104],
+// A cylinder and a low dome seen from inside, in bands from the pale
+// horizon to the deep blue overhead, brighter round the moon.
+const segments = 120,
+  angle = (k) =>
+    -Math.PI / 2 + (((k % segments) + segments) % segments) * (tau / segments),
+  polar = (r, k, y) => [
+    C[0] + r * Math.cos(angle(k)),
+    y,
+    C[2] + r * Math.sin(angle(k)),
+  ];
+
+function height(r, k) {
+  if (r <= 134) return 0;
+  const a = angle(k),
+    ridge =
+      30 +
+      12 * Math.sin(3 * a + 1.1) +
+      7 * Math.sin(7 * a + 0.3) +
+      4 * Math.sin(13 * a);
+  const road = Math.exp(-(((a + Math.PI / 2) / 0.07) ** 2));
+  return (
+    smooth(134, 300, r) * ridge * (1 - 0.6 * road) + smooth(300, skyR, r) * 12
+  );
+}
+
+function skyColor(p) {
+  const d = unit(sub(p, eye)),
+    el = Math.asin(d[1]),
+    t = smooth(0, 1.2, el);
+  const base = lerp([0.36, 0.43, 0.6], [0.035, 0.055, 0.14], t ** 0.7),
+    near = Math.acos(Math.min(1, dot(d, toMoon)));
+  return hex(
+    lerp(base, [0.6, 0.66, 0.8], 0.7 * Math.exp(-((near / 0.5) ** 2))),
+  );
+}
+
+const dome = [
+  [skyR, 70],
+  [skyR, 110],
+  [skyR, 160],
+  [skyR, 200],
+  [skyR, 230],
+  [340, 265],
+  [240, 290],
+  [120, 302],
 ];
-const skyRing = (y, r) =>
-  Array.from({ length: 16 }, (_, k) => {
-    const a = ((-135 + 22.5 * k) * Math.PI) / 180;
-    return [r * Math.cos(a), y, sky.z + r * Math.sin(a)];
-  });
+
+// How far the sky is from the middle of the lake, along an elevation.
+function skyDistance(el) {
+  const d = [Math.cos(el), Math.sin(el)],
+    profile = [[skyR, 0], ...dome, [0, 306]];
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [p, q] = [profile[i], profile[i + 1]],
+      e = sub(q, p),
+      den = d[0] * e[1] - d[1] * e[0],
+      t = (p[0] * e[1] - p[1] * e[0]) / den,
+      u = (p[0] * d[1] - p[1] * d[0]) / den;
+    if (t > 0 && u >= 0 && u <= 1) return t;
+  }
+  return 300;
+}
+
 boundary(() => {
-  for (let j = 0; j + 1 < skyBands.length; j++) {
-    const a = skyRing(skyBands[j][0], skyBands[j][2]),
-      b = skyRing(skyBands[j + 1][0], skyBands[j + 1][2]);
-    for (let i = 0; i < 16; i++) {
-      const k = (i + 1) % 16;
-      poly(skyBands[j][1], a[i], b[i], b[k], a[k]);
+  glowing(() => {
+    const rows = (k) => [
+      polar(skyR, k, height(skyR, k)),
+      ...dome.map(([r, y]) => polar(r, k, y)),
+    ];
+    for (let k = 0; k < segments; k++) {
+      const a = rows(k),
+        b = rows(k + 1);
+      for (let j = 0; j + 1 < a.length; j++) {
+        const pts = [a[j], b[j], b[j + 1], a[j + 1]];
+        face(
+          skyColor(lerp(a[j], b[j + 1], 0.5)),
+          pts,
+          sub([C[0], pts[0][1], C[2]], pts[0]),
+        );
+      }
+      face(
+        skyColor([C[0], 306, C[2]]),
+        [[C[0], 306, C[2]], b.at(-1), a.at(-1)],
+        [0, -1, 0],
+      );
+    }
+  });
+});
+
+background(() =>
+  glowing(() => {
+    // The moon, its halo and its seas, upright and facing the eye: the
+    // height is stretched so that the disc looks round from the square.
+    const toward = scale(flat, -1),
+      side = [flat[2], 0, -flat[0]],
+      tall = 1 / Math.cos(moonEl),
+      at = (c, x, y) => add(c, [side[0] * x, y * tall, side[2] * x]);
+    const disc = (c, r, n, color) =>
+      face(
+        color,
+        Array.from({ length: n }, (_, i) =>
+          at(c, r * Math.cos((i * tau) / n), r * Math.sin((i * tau) / n)),
+        ),
+        toward,
+      );
+    disc(moon, 60, 64, 0xe9edf4);
+    chance("moon");
+    for (let i = 0; i < 9; i++) {
+      const a = random() * tau,
+        d = 38 * Math.sqrt(random()),
+        r = between(6, 16),
+        c = at(
+          add(moon, scale(flat, -0.4 - 0.02 * i)),
+          d * Math.cos(a),
+          d * Math.sin(a),
+        ),
+        color = pick([0xd3d9e5, 0xccd3e0, 0xdadfe9]);
+      if (d + r > 56) continue;
+      face(
+        color,
+        Array.from({ length: 11 }, (_, k) => {
+          const t = (k * tau) / 11,
+            rr = r * between(0.75, 1.1);
+          return at(c, rr * Math.cos(t), rr * Math.sin(t) * 0.8);
+        }),
+        toward,
+      );
+    }
+
+    // Stars, away from the glow of the moon.
+    chance("stars");
+    for (let i = 0; i < 420; i++) {
+      const a = random() * tau,
+        el = 0.12 + 1.25 * random() ** 0.8,
+        dir = [
+          Math.sin(a) * Math.cos(el),
+          Math.sin(el),
+          Math.cos(a) * Math.cos(el),
+        ];
+      if (dot(dir, toMoon) > 0.86) continue;
+      const c = add([C[0], 0, C[2]], scale(dir, 0.97 * skyDistance(el))),
+        s = 0.5 + 1.3 * random() ** 3,
+        right = unit(cross([0, 1, 0], dir)),
+        upward = cross(dir, right);
+      face(
+        pick([0xf2f4ff, 0xd6e0ff, 0xfff4e0, 0xc8d4f0]),
+        [
+          add(c, scale(right, -s)),
+          add(c, scale(upward, -s)),
+          add(c, scale(right, s)),
+          add(c, scale(upward, s)),
+        ],
+        scale(dir, -1),
+      );
+    }
+  }),
+);
+
+// Far mountains white with snow, all round beyond the hills: the side
+// that faces the moon is lit, the other is in shadow.
+background(() =>
+  glowing(() => {
+    chance("mountains");
+    for (let i = 0; i < 64; i++) {
+      const a = (i * tau) / 64 + between(-0.03, 0.03),
+        w = between(0.1, 0.2),
+        peak = between(80, 185),
+        d = 375 + between(0, 12),
+        at = (b, y, k) => [C[0] + k * Math.cos(b), y, C[2] + k * Math.sin(b)],
+        b = a + between(-0.03, 0.03),
+        toward = [-Math.cos(a), 0, -Math.sin(a)],
+        lit = Math.sin(moonAz - Math.atan2(Math.cos(a), Math.sin(a))) > 0,
+        tone = (sun) => (sun ? [0x6a7aa0, 0xb9c5df] : [0x404d72, 0x8794b6]);
+      const shape = (k) => ({
+        l: at(a - w, 25, k),
+        r: at(a + w, 25, k),
+        p: at(b, peak, k),
+        m: at(b, 25, k),
+      });
+      const { l, r, p, m } = shape(d);
+      face(tone(!lit)[0], [p, l, m], toward);
+      face(tone(lit)[0], [p, m, r], toward);
+      const s = shape(d - 1),
+        snowline = between(0.3, 0.45);
+      face(
+        tone(!lit)[1],
+        [s.p, lerp(s.p, s.l, snowline), lerp(s.p, s.m, snowline * 0.8)],
+        toward,
+      );
+      face(
+        tone(lit)[1],
+        [s.p, lerp(s.p, s.m, snowline * 0.8), lerp(s.p, s.r, snowline)],
+        toward,
+      );
+    }
+  }),
+);
+
+// ── Ground, lake and island ─────────────────────────────────────────
+// One polar grid round the lake, shared by the snow, the stone bank and
+// the ice, so that every corner meets its neighbours. The city is flat inside the walls; the hills rise beyond.
+const groundRings = [
+    lakeR,
+    39,
+    42,
+    46,
+    50,
+    55,
+    60,
+    66,
+    72,
+    79,
+    86,
+    94,
+    102,
+    110,
+    118,
+    124,
+    132,
+    140,
+    152,
+    166,
+    182,
+    200,
+    222,
+    248,
+    278,
+    312,
+    354,
+    skyR,
+  ],
+  iceRings = [lakeR, 31, 26, 21, 16, 11, 6],
+  snow = [0.88, 0.91, 0.97];
+
+// The island stands west of the middle of the lake, at the end of a
+// bridge from the west shore, so that from the square the oratory and
+// the basilica do not hide each other.
+const bridgeK = 90,
+  islandR = 16,
+  island = polar(islandR, bridgeK, 0),
+  outward = unit(sub(polar(1, bridgeK, 0), [C[0], 0, C[2]]));
+
+function cells(rows, color, hint = [0, 1, 0]) {
+  for (let j = 0; j + 1 < rows.length; j++)
+    for (let k = 0; k < segments; k++) {
+      const a = rows[j](k),
+        b = rows[j](k + 1),
+        c = rows[j + 1](k + 1),
+        d = rows[j + 1](k),
+        tone = color(j, k, lerp(a, c, 0.5));
+      if (a[1] === b[1] && b[1] === c[1] && c[1] === d[1])
+        face(tone, [a, b, c, d], hint);
+      else {
+        face(tone, [a, b, c], hint);
+        face(tone, [a, c, d], hint);
+      }
+    }
+}
+
+boundary(() => {
+  cells(
+    groundRings.map((r) => (k) => polar(r, k, height(r, k))),
+    (j, k, p) => {
+      const v = 0.97 + 0.03 * Math.sin(p[0] * 0.21 + p[2] * 0.17);
+      return hex(scale(snow, v));
+    },
+  );
+
+  // The stone bank of the lake, down to the ice.
+  for (let k = 0; k < segments; k++) {
+    const pts = [
+      polar(lakeR, k, 0),
+      polar(lakeR, k + 1, 0),
+      polar(lakeR, k + 1, ice),
+      polar(lakeR, k, ice),
+    ];
+    face(k % 2 ? 0x6f7890 : 0x68718a, pts, sub([C[0], 0, C[2]], pts[0]));
+  }
+
+  // The ice, with a pale path of moonlight towards the eye.
+  chance("ice");
+  const iceTone = (j, k, p) => {
+    const az = Math.atan2(p[0] - eye[0], p[2] - eye[2]),
+      sheen = Math.exp(-(((az - moonAz) / 0.06) ** 2)),
+      v = between(0.96, 1.03);
+    return hex(
+      lerp(scale([0.6, 0.7, 0.84], v), [0.86, 0.9, 0.98], 0.4 * sheen),
+    );
+  };
+  cells(
+    iceRings.map((r) => (k) => polar(r, k, ice)),
+    iceTone,
+  );
+  for (let k = 0; k < segments; k++) {
+    const pts = [[C[0], ice, C[2]], polar(6, k, ice), polar(6, k + 1, ice)];
+    face(iceTone(0, k, lerp(pts[1], pts[2], 0.5)), pts, [0, 1, 0]);
+  }
+});
+
+// ── Stone, snow and glass ───────────────────────────────────────────
+const stone = 0xd2d7e1,
+  pale = 0xe2e6ee,
+  grey = 0xa9b0c0,
+  slate = 0x4b546b,
+  white = 0xedf1f8,
+  glass = 0x26304a,
+  iron = 0x2a2f3c,
+  lamp = 0xffd68e,
+  wallStone = 0xbdb8b1,
+  moss = 0x56625a,
+  warmStone = 0xd5cfc5,
+  spireStone = 0xa3aab8,
+  lead = 0x4d576e,
+  course = 0x989eab;
+
+// A rectangle from two corners, in the order of box().
+const rect = (x0, x1, z0, z1) => [
+  [x0, z0],
+  [x1, z0],
+  [x1, z1],
+  [x0, z1],
+];
+
+// A colour between two others.
+const mix = (c1, c2, t) => hex(lerp(rgb(c1), rgb(c2), t));
+
+// A box in a frame: u0..u1 along it, v0..v1 across, open below.
+function cube(f, u0, u1, y0, y1, v0, v1, color, top = color, open = [0]) {
+  extrude(
+    f,
+    [
+      [u0, y0],
+      [u1, y0],
+      [u1, y1],
+      [u0, y1],
+    ],
+    [[0, 1, 2, 3]],
+    v0,
+    v1,
+    (i) => (i === 2 ? top : color),
+    { skip: open, capColor: color },
+  );
+}
+
+// A square pinnacle: shaft, a small gabled crown and a needle.
+function pinnacle(x, y, z, r, h, a = 0, color = stone, bottom = false) {
+  const sq = (yy, rr) => ring(x, yy, z, rr * Math.SQRT2, 4, a + Math.PI / 4);
+  loft(
+    [
+      sq(y, r),
+      sq(y + h * 0.42, r),
+      sq(y + h * 0.42, r * 1.18),
+      sq(y + h * 0.5, r * 1.18),
+      sq(y + h * 0.5, r * 0.8),
+      [[x, y + h, z]],
+    ],
+    (j) => (j === 3 ? white : j === 4 ? pale : color),
+    { bottom },
+  );
+}
+
+// A window with its tracery: two lights and an oculus on a pale frame.
+function tracery(wall, u, y, w, h, light = glass, frameColor = pale) {
+  const spring = Math.max(0, h - w * 0.87);
+  onWall(wall, frameColor, lancet(w, spring), u, y, 0.05);
+  const lw = w * 0.36,
+    ls = Math.max(0, spring - lw * 0.2);
+  for (const s of [-1, 1])
+    onWall(wall, light, lancet(lw, ls, 3), u + s * w * 0.22, y + 0.12 * w, 0.1);
+  const r = w * 0.17,
+    oy = y + spring + w * 0.42;
+  onWall(
+    wall,
+    light,
+    Array.from({ length: 8 }, (_, i) => [
+      r * Math.cos((i * tau) / 8),
+      r * Math.sin((i * tau) / 8),
+    ]),
+    u,
+    oy,
+    0.1,
+  );
+}
+
+// A veiled stone figure on a plinth, its head bowed towards dir.
+function mourner(x, z, dir, base = 0, name = "mourner") {
+  chance(name);
+  const f = frame([x, base, z], Math.atan2(-dir[0], dir[1])),
+    bow = between(0.9, 1.15);
+  extrude(
+    f,
+    [
+      [-0.5, 0],
+      [0.5, 0],
+      [0.5, 0.95],
+      [-0.5, 0.95],
+    ],
+    [[0, 1, 2, 3]],
+    -0.5,
+    0.5,
+    grey,
+    { skip: [0, 2] },
+  );
+  extrude(
+    f,
+    [
+      [-0.6, 0.95],
+      [0.6, 0.95],
+      [0.6, 1.1],
+      [-0.6, 1.1],
+    ],
+    [[0, 1, 2, 3]],
+    -0.6,
+    0.6,
+    (i) => (i === 2 ? white : grey),
+  );
+  figure(f, 1.1, 1, bow);
+}
+
+// The veiled figure alone, standing at height y in the frame f, scaled
+// by k and bowed forward along v.
+function figure(f, y, k, bow, color = pale) {
+  const rows = [
+    [0, 0.44, 0.38, 0],
+    [0.18, 0.4, 0.34, 0],
+    [0.95, 0.29, 0.24, 0.02],
+    [1.32, 0.27, 0.21, 0.04],
+    [1.5, 0.33, 0.22, 0.05],
+    [1.6, 0.2, 0.19, 0.09 * bow],
+    [1.78, 0.18, 0.2, 0.17 * bow],
+    [1.93, 0.13, 0.16, 0.2 * bow],
+  ];
+  loft(
+    [
+      ...rows.map(([h, rx, rz, d]) =>
+        Array.from({ length: 10 }, (_, i) => {
+          const t = (i * tau) / 10;
+          return f.at(
+            k * rx * Math.cos(t),
+            y + k * h,
+            k * (d + rz * Math.sin(t)),
+          );
+        }),
+      ),
+      [f.at(0, y + k * 2.02, k * 0.16 * bow)],
+    ],
+    (j) => (j >= 5 ? mix(color, 0x9aa2b4, 0.3) : color),
+  );
+}
+
+// A statue in a niche on a wall: the dark niche, a ledge and the figure.
+function niche(wall, u, y, k = 1) {
+  onWall(wall, 0x3a4256, lancet(1.5 * k, 2.3 * k), u, y - 0.2 * k, 0.03);
+  ledge(
+    wall,
+    u - 0.55 * k,
+    u + 0.55 * k,
+    y - 0.3 * k,
+    0.8 * k,
+    0.3 * k,
+    course,
+  );
+  const c = add(wall.at(u, 0), scale(wall.n, 0.42 * k));
+  figure(
+    {
+      at: (a, yy, v) =>
+        add(c, add(scale(wall.U, -a), add([0, yy, 0], scale(wall.n, v)))),
+    },
+    y,
+    0.85 * k,
+    1,
+    0xd8d4cc,
+  );
+}
+
+// ── The lake shore ──────────────────────────────────────────────────
+// A low parapet round the lake, open where the bridge starts, with
+// pedestals and lanterns.
+function lantern(p, h = 3.4) {
+  const [x, y, z] = p;
+  block(
+    x - 0.07,
+    x + 0.07,
+    y,
+    y + h,
+    z - 0.07,
+    z + 0.07,
+    iron,
+    iron,
+    false,
+    false,
+  );
+  block(
+    x - 0.22,
+    x + 0.22,
+    y + h,
+    y + h + 0.08,
+    z - 0.22,
+    z + 0.22,
+    iron,
+    iron,
+    true,
+  );
+  glowing(() =>
+    block(
+      x - 0.17,
+      x + 0.17,
+      y + h + 0.08,
+      y + h + 0.55,
+      z - 0.17,
+      z + 0.17,
+      lamp,
+      lamp,
+      false,
+      false,
+    ),
+  );
+  loft(
+    [ring(x, y + h + 0.55, z, 0.3, 4, Math.PI / 4), [[x, y + h + 0.85, z]]],
+    iron,
+    { bottom: true },
+  );
+}
+
+{
+  const inner = lakeR,
+    outer = lakeR + 0.6,
+    top = 1,
+    // The bridges: the segment of the lake where each lands, and how many
+    // segments its gap opens on either side.
+    gaps = [
+      [bridgeK, 1],
+      [0, 2],
+      [segments / 2, 2],
+    ],
+    open = (k) =>
+      gaps.some(([g, n]) => {
+        const d = (((k - g) % segments) + segments) % segments;
+        return d < n || d >= segments - n;
+      });
+  for (let k = 0; k < segments; k++) {
+    if (open(k)) continue;
+    const a = [polar(inner, k, 0), polar(inner, k + 1, 0)],
+      b = [polar(outer, k, 0), polar(outer, k + 1, 0)],
+      up = (p) => [p[0], top, p[2]],
+      o = sub(polar(lakeR + 0.3, k + 0.5, 0), [C[0], 0, C[2]]);
+    face(stone, [b[0], b[1], up(b[1]), up(b[0])], o);
+    face(stone, [a[0], a[1], up(a[1]), up(a[0])], scale(o, -1));
+    face(white, [up(a[0]), up(a[1]), up(b[1]), up(b[0])], [0, 1, 0]);
+  }
+  const ends = [];
+  for (let k = 0; k < segments; k++) {
+    if (open(k) && !open(k + 1)) ends.push([k + 1, -1]);
+    if (!open(k) && open(k + 1)) ends.push([k + 1, 1]);
+  }
+  for (const [k, dir] of ends) {
+    const a = angle(k),
+      pts = [
+        polar(inner, k, 0),
+        polar(outer, k, 0),
+        polar(outer, k, top),
+        polar(inner, k, top),
+      ];
+    face(stone, pts, scale([-Math.sin(a), 0, Math.cos(a)], dir));
+  }
+
+  // Capstones on the parapet, with a lantern or a pinnacle on each.
+  for (let j = 1; j < segments / 6; j++) {
+    const k = bridgeK + 6 * j;
+    if (open(k - 1) || open(k)) continue;
+    const p = polar(lakeR + 0.3, k, 0),
+      f = frame(p, angle(k));
+    extrude(
+      f,
+      [
+        [-0.42, top],
+        [0.42, top],
+        [0.42, top + 0.45],
+        [-0.42, top + 0.45],
+      ],
+      [[0, 1, 2, 3]],
+      -0.42,
+      0.42,
+      (i) => (i === 2 ? white : grey),
+    );
+    if (j % 2 === 0) lantern([p[0], top + 0.45, p[2]]);
+    else pinnacle(p[0], top + 0.45, p[2], 0.2, 1.3, angle(k), grey);
+  }
+}
+
+// ── The island and the bridge ───────────────────────────────────────
+// A rock in the ice, white on top; two pointed spans reach it from the
+// west shore.
+const islandRings = [
+  [11.3, ice, 0.3],
+  [10.2, ice + 1.3, 1],
+  [9.3, islandTop - 0.25, 0.6],
+  [8.6, islandTop, 0.2],
+];
+{
+  chance("island");
+  const n = 28,
+    wobble = Array.from({ length: n }, () => between(-0.35, 0.35));
+  loft(
+    [
+      ...islandRings.map(([r, y, k]) =>
+        Array.from({ length: n }, (_, i) => {
+          const a = ((i + 0.5) * tau) / n,
+            rr = r + k * wobble[i];
+          return [
+            island[0] + rr * Math.cos(a),
+            y,
+            island[2] + rr * Math.sin(a),
+          ];
+        }),
+      ),
+      [[island[0], islandTop, island[2]]],
+    ],
+    (j) =>
+      j === 0 ? 0x59617a : j === 1 ? 0x6a738c : j === 2 ? 0x7c849b : hex(snow),
+  );
+
+  const landing = polar(lakeR, bridgeK, 0),
+    U = scale(outward, -1),
+    W = [-U[2], 0, U[0]],
+    f = {
+      U,
+      W,
+      at: (u, y, v) =>
+        add(landing, [U[0] * u + W[0] * v, y, U[2] * u + W[2] * v]),
+    },
+    gap = lakeR - islandR;
+  bridge(f, gap - islandRings[0][0], 1.8, 2, "island");
+  for (const s of [-1, 1]) {
+    const p = f.at(-2.6, 0, s * 3.4);
+    mourner(
+      p[0],
+      p[2],
+      [U[0] - W[0] * s * 0.4, U[2] - W[2] * s * 0.4],
+      0,
+      `bridge ${s}`,
+    );
+  }
+}
+
+// The long causeway from the square to the basilica, along the axis of
+// the lake, with knights on the parapets over every pier.
+bridge(
+  { U: [0, 0, 1], W: [1, 0, 0], at: (u, y, v) => [v, y, C[2] - lakeR + u] },
+  2 * lakeR,
+  3.2,
+  9,
+  "quay",
+);
+
+// A walkway at street level over the ice, from the shore at u = 0 along
+// the frame f, `half` wide on either side: pointed arches below between
+// piers, parapets with snow on top. It ends on the far shore at length,
+// or climbs into the rock of the island, whose foot is at length.
+function bridge(f, length, half, count, end) {
+  const deck = () => pave,
+    span = (length - 1 - (count - 1)) / count,
+    spans = Array.from({ length: count }, (_, i) => [
+      0.5 + i * (span + 1),
+      0.5 + i * (span + 1) + span,
+    ]),
+    rise = Math.min(2.4, 1.4 + span * 0.15),
+    us = [-0.02, 0.02];
+  const arch = (u) => {
+    for (const [a, b] of spans)
+      if (u > a && u < b) {
+        const t = (2 * (u - a)) / (b - a) - 1;
+        return ice + rise * (1 - Math.abs(t)) ** 0.55;
+      }
+    return ice;
+  };
+  for (const [a, b] of spans) {
+    us.push(a);
+    for (let i = 1; i < 10; i++) us.push(a + ((b - a) * i) / 10);
+    us.push(b);
+  }
+  const last = spans.at(-1)[1],
+    tail =
+      end === "quay"
+        ? [
+            [length - 0.02, ice],
+            [length + 0.02, 0],
+          ]
+        : [
+            [last + 1.4, -1.95],
+            [lakeR - islandR - islandRings[3][0] + 0.7, islandTop],
+          ];
+  us.push(...tail.map(([u]) => u));
+  const bottom = (u) => {
+      if (u === -0.02) return 0;
+      const t = tail.find(([v]) => v === u);
+      return t ? t[1] : arch(u);
+    },
+    n = us.length;
+  web(
+    f,
+    us,
+    deck,
+    bottom,
+    -half,
+    half,
+    (i) => (i < n - 1 ? 0x8f97aa : i >= n && i < 2 * n - 1 ? white : grey),
+    {
+      skipBottom: (u0, u1) =>
+        u0 >= 0.02 &&
+        u1 <= (end === "quay" ? length - 0.02 : last) &&
+        arch((u0 + u1) / 2) === ice,
+    },
+  );
+  for (const v of [-half + 0.02, half - 0.42])
+    web(
+      f,
+      us,
+      () => deck() + 1,
+      deck,
+      v,
+      v + 0.4,
+      (i) => (i >= n && i < 2 * n - 1 ? white : stone),
+      { skipBottom: () => true },
+    );
+  if (end !== "quay") return;
+
+  // Knights on pedestals over the piers, facing the walkway.
+  for (let i = 0; i + 1 < count; i++) {
+    const u = spans[i][1] + 0.5;
+    for (const s of [-1, 1]) {
+      const c = f.at(u, 0, s * (half - 0.22)),
+        y = deck() + 1;
+      block(
+        c[0] - 0.38,
+        c[0] + 0.38,
+        y,
+        y + 0.55,
+        c[2] - 0.38,
+        c[2] + 0.38,
+        grey,
+        white,
+        true,
+      );
+      knight(c[0], y + 0.55, c[2], scale(f.W, -s), `knight ${i} ${s}`);
     }
   }
-  poly(0x7089ac, ...skyRing(328, 104).reverse());
-
-  // The valley floor meets the foot of the citadel and the surrounding slopes.
-  const foot = skyRing(-100, 310),
-    outer = skyRing(-82, 390);
-  poly(0xc98a7c, ...foot);
-  for (let i = 0; i < 16; i++) {
-    const j = (i + 1) % 16;
-    poly(0xc98a7c, foot[i], outer[i], outer[j], foot[j]);
-  }
-});
-
-// The sun, the clouds and the far hills lie against the sky. Seen from the
-// arrival terrace, each keeps its look: its middle goes along the line of
-// sight onto a cylinder just inside the dome, and the rest onto the plane
-// there that faces the eye, so that every piece stays flat. Their order in
-// depth is kept: what was nearer stays a little nearer.
-const eye = [0, 1.68, -6];
-const sub = (p, q) => p.map((v, k) => v - q[k]),
-  dot = (p, q) => p.reduce((s, v, k) => s + v * q[k], 0);
-
-function sight([x, y, z]) {
-  const r = 368 - (200 - z) * 0.6,
-    d = sub([x, y, z], eye),
-    e = [eye[0], eye[2] - sky.z],
-    a = d[0] ** 2 + d[2] ** 2,
-    b = 2 * (e[0] * d[0] + e[1] * d[2]),
-    c = e[0] ** 2 + e[1] ** 2 - r * r,
-    t = (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
-  return d.map((v, k) => eye[k] + t * v);
 }
 
-// A wide piece comes nearer, along the same lines of sight, until all of
-// it is inside the dome.
-function far(points, middle = points[0]) {
-  const m = sight(middle),
-    n = sub(m, eye),
-    depth = dot(n, n),
-    flat = points.map((p) => {
-      const d = sub(p, eye);
-      return d.map((v) => (v * depth) / dot(d, n));
-    }),
-    reach = (k) =>
+// A knight in stone: a figure standing upright, a sword held point down
+// in front of it.
+function knight(x, y, z, dir, name) {
+  chance(name);
+  const fr = frame([x, 0, z], Math.atan2(-dir[0], dir[2]));
+  figure(fr, y, 0.72, between(0.1, 0.3), 0xc9ccd4);
+  cube(fr, -0.04, 0.04, y + 0.05, y + 1.35, 0.33, 0.37, 0x8d93a2, white, []);
+  cube(fr, -0.2, 0.2, y + 1.0, y + 1.07, 0.32, 0.38, 0x8d93a2, white, []);
+}
+
+// Drifts of snow on the ice.
+{
+  chance("drifts");
+  const drifts = [];
+  for (let i = 0; i < 300 && drifts.length < 22; i++) {
+    const a = random() * tau,
+      r = 4 + random() * 28,
+      x = C[0] + r * Math.cos(a),
+      z = C[2] + r * Math.sin(a),
+      rx = between(1.5, 4.5),
+      rz = between(0.5, 1.3),
+      turn = random() * Math.PI;
+    if (r + rx > lakeR - 1.5) continue;
+    if (Math.hypot(x - island[0], z - island[2]) < islandRings[0][0] + rx + 0.5)
+      continue;
+    if (x < island[0] && Math.abs(z - island[2]) < 2.6 + rx) continue;
+    if (Math.abs(x) < 3.6 + rx) continue;
+    if (
+      drifts.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + rx + 0.3)
+    )
+      continue;
+    drifts.push([x, z, rx]);
+    const plan = Array.from({ length: 9 }, (_, k) => {
+      const t = (k * tau) / 9,
+        u = rx * Math.cos(t),
+        v = rz * Math.sin(t);
+      return [
+        x + u * Math.cos(turn) - v * Math.sin(turn),
+        z + u * Math.sin(turn) + v * Math.cos(turn),
+      ];
+    });
+    prism(
+      plan,
+      [[0, 1, 2, 3, 4, 5, 6, 7, 8]],
+      ice,
+      ice + 0.04,
+      0xb9c4d8,
+      0xd5dcea,
+    );
+  }
+}
+
+// ── The oratory on the island ───────────────────────────────────────
+// Octagonal, with pinnacles, gables over its eight windows and a stone
+// spire; the door looks at the bridge.
+{
+  const [x, , z] = island,
+    y = islandTop,
+    phase = Math.atan2(outward[2], outward[0]) - Math.PI / 8,
+    oct = (h, r) => ring(x, y + h, z, r, 8, phase);
+  loft(
+    [
+      oct(0, 5.2),
+      oct(0.8, 5.2),
+      oct(0.8, 4.6),
+      oct(10, 4.6),
+      oct(10, 4.85),
+      oct(10.5, 4.85),
+    ],
+    (j) =>
+      j === 2 || j === 4 || j === 1
+        ? white
+        : j === 0
+          ? mix(stone, moss, 0.45)
+          : stone,
+  );
+  loft(
+    [
+      oct(10.5, 3.9),
+      oct(17.5, 2.5),
+      oct(17.5, 2.8),
+      oct(17.9, 2.8),
+      oct(17.9, 2.4),
+      oct(24.5, 1.05),
+      oct(24.5, 1.3),
+      oct(24.8, 1.3),
+      oct(24.8, 1),
+      [[x, y + 30, z]],
+    ],
+    (j) =>
+      j === 2 || j === 6 ? white : j === 1 || j === 5 ? grey : spireStone,
+  );
+  pinnacle(x, y + 28, z, 0.12, 3.6, 0, pale);
+
+  // Crockets up the edges of the spire.
+  for (const [y0, r0, y1, r1] of [
+    [10.5, 3.9, 17.5, 2.5],
+    [17.9, 2.4, 24.5, 1.05],
+  ])
+    for (let e = 0; e < 8; e++) {
+      const a = phase + (e * tau) / 8,
+        out = [Math.cos(a), 0, Math.sin(a)];
+      for (const t of [0.25, 0.5, 0.75]) {
+        const p = add(
+            [x, y + y0 + (y1 - y0) * t, z],
+            scale(out, r0 + (r1 - r0) * t + 0.05),
+          ),
+          k = 0.2;
+        loft(
+          [
+            ring(p[0], p[1], p[2], k, 4, a),
+            [add(p, add(scale(out, k * 1.4), [0, k * 2.6, 0]))],
+          ],
+          spireStone,
+          { bottom: true },
+        );
+      }
+    }
+  const base = oct(0, 4.6),
+    top = oct(10.5, 4.85);
+  for (let i = 0; i < 8; i++) {
+    const p0 = base[i],
+      p1 = base[(i + 1) % 8],
+      wall = wallFrame(p0, p1),
+      mid = wall.length / 2;
+    if (dot(wall.n, outward) > 0.99) {
+      onWall(wall, stone, lancet(2.4, 2.2), mid, 0.8, 0.12);
+      onWall(wall, pale, lancet(2.0, 2.0), mid, 0.8, 0.24);
+      onWall(wall, 0x3a2f2c, lancet(1.5, 1.8), mid, 0.8, 0.32);
+      tracery(wall, mid, 5.6, 1.5, 3.2);
+    } else tracery(wall, mid, 3.4, 1.7, 5.2);
+
+    // The gable over the window, on the cornice.
+    const t0 = top[i],
+      t1 = top[(i + 1) % 8],
+      g = wallFrame(t0, t1),
+      gf = {
+        U: g.U,
+        W: scale(g.n, -1),
+        at: (u, yy, v) =>
+          add(
+            add(t0, scale(g.U, u)),
+            add([0, yy - y - 10.5, 0], scale(g.n, -v)),
+          ),
+      };
+    extrude(
+      gf,
+      [
+        [0.35, y + 10.5],
+        [g.length - 0.35, y + 10.5],
+        [g.length / 2, y + 14.2],
+      ],
+      [[0, 1, 2]],
+      0.05,
+      0.4,
+      (k) => (k === 0 ? stone : white),
+      { skip: [0], capColor: stone },
+    );
+
+    // A pinnacle over each corner.
+    const c = ring(x, y + 10.5, z, 4.3, 8, phase)[i];
+    pinnacle(c[0], y + 10.5, c[2], 0.22, 3.4, Math.atan2(c[2] - z, c[0] - x));
+  }
+  const side = [-outward[2], 0, outward[0]];
+  for (const s of [-1, 1]) {
+    const m = add(island, add(scale(outward, 7), scale(side, 2.6 * s))),
+      l = add(island, add(scale(outward, 4.8), scale(side, 5.6 * s)));
+    mourner(
+      m[0],
+      m[2],
+      [outward[0] + side[0] * s * 0.3, outward[2] + side[2] * s * 0.3],
+      y,
+      `island ${s}`,
+    );
+    lantern([l[0], y, l[2]], 2.8);
+  }
+}
+
+// ── The terrace ─────────────────────────────────────────────────────
+// Across the lake, a terrace 4.5 m high carries the basilica; a stair in
+// a notch of its front climbs from the shore.
+const T = 4.5,
+  terrace = { x: 36, z0: 104, z1: 180 },
+  stairW = 9,
+  rise = 0.18,
+  tread = 0.34,
+  steps = Math.round(T / rise) - 1,
+  notch = terrace.z0 + steps * tread;
+
+// A solid standing on its plan, (x, z) corners in order, open below; the
+// top is drawn in convex pieces, lists of corner indices.
+function prism(plan, pieces, y0, y1, side, top, lid = true) {
+  let area = 0;
+  plan.forEach(([x, z], i) => {
+    const [u, w] = plan[(i + 1) % plan.length];
+    area += x * w - u * z;
+  });
+  const s = Math.sign(area);
+  plan.forEach(([x, z], i) => {
+    const [u, w] = plan[(i + 1) % plan.length];
+    face(
+      side,
+      [
+        [x, y0, z],
+        [u, y0, w],
+        [u, y1, w],
+        [x, y1, z],
+      ],
+      [s * (w - z), 0, -s * (u - x)],
+    );
+  });
+  if (lid)
+    for (const piece of pieces)
+      face(
+        top,
+        piece.map((i) => [plan[i][0], y1, plan[i][1]]),
+        [0, 1, 0],
+      );
+}
+{
+  const { x, z0, z1 } = terrace;
+
+  // The terrace with the notch of the stair, one solid.
+  prism(
+    [
+      [-x, z0],
+      [-stairW, z0],
+      [-stairW, notch],
+      [stairW, notch],
+      [stairW, z0],
+      [x, z0],
+      [x, z1],
+      [-x, z1],
+    ],
+    [
+      [7, 0, 1, 2],
+      [2, 3, 6, 7],
+      [3, 4, 5, 6],
+    ],
+    0,
+    T,
+    0x9aa2b4,
+    white,
+  );
+
+  // The stair: a column under each step; the edge of the terrace is the
+  // last riser. It stands clear of the sides of the notch.
+  const f = frame([0, 0, 0], Math.PI / 2),
+    zk = (k) => z0 + k * tread,
+    yk = (k) => rise * (k + 1),
+    outline = [];
+  for (let k = 0; k <= steps; k++) outline.push([zk(k), 0]);
+  for (let k = steps - 1; k >= 0; k--) {
+    outline.push([zk(k + 1), yk(k)]);
+    outline.push([zk(k), yk(k)]);
+  }
+  const index = (p) => outline.findIndex((q) => q[0] === p[0] && q[1] === p[1]),
+    pieces = [];
+  for (let k = 0; k < steps; k++) {
+    const piece = [
+      [zk(k + 1), yk(k)],
+      [zk(k), yk(k)],
+    ];
+    if (k > 0) piece.push([zk(k), yk(k - 1)]);
+    piece.push([zk(k), 0], [zk(k + 1), 0]);
+    pieces.push(piece.map(index));
+  }
+  extrude(
+    f,
+    outline,
+    pieces,
+    -stairW + 0.02,
+    stairW - 0.02,
+    (i) => {
+      const [p, q] = [outline[i], outline[(i + 1) % outline.length]];
+      return p[1] === q[1] && p[1] > 0 ? white : 0x9aa2b4;
+    },
+    { skip: Array.from({ length: steps }, (_, i) => i), capColor: 0x9aa2b4 },
+  );
+
+  // Parapets round the top, with capstones, lanterns and pinnacles.
+  const rail = (x0, x1, za, zb) =>
+    block(x0, x1, T, T + 0.95, za, zb, stone, white);
+  const e = 0.05;
+  rail(-x + e, -stairW - e, z0 + e, z0 + 0.55);
+  rail(stairW + e, x - e, z0 + e, z0 + 0.55);
+  rail(-x + 2 * e, -x + 0.55, z0 + 0.55, z1 - e);
+  rail(x - 0.55, x - 2 * e, z0 + 0.55, z1 - e);
+  rail(-x + 0.55, x - 0.55, z1 - 0.55, z1 - 2 * e);
+  const cap = (px, pz, light) => {
+    block(
+      px - 0.42,
+      px + 0.42,
+      T + 0.95,
+      T + 1.35,
+      pz - 0.42,
+      pz + 0.42,
+      grey,
+      white,
+      true,
+    );
+    if (light) lantern([px, T + 1.35, pz]);
+    else pinnacle(px, T + 1.35, pz, 0.2, 1.3, 0, grey);
+  };
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++)
+      cap(s * (stairW + 0.4 + i * 8.9), z0 + 0.25, i % 2 === 0);
+    for (let i = 1; i < 8; i++) cap(s * (x - 0.25), z0 + i * 9.5, i % 2 === 0);
+  }
+  for (const s of [-1, 1])
+    mourner(s * 11, z0 + 2.2, [0, -1], T, `terrace ${s}`);
+}
+
+// ── The basilica ────────────────────────────────────────────────────
+// A nave with two aisles, flying buttresses and a polygonal apse; two
+// towers with tall spires on the front, a lantern spire over the nave.
+const front = 117.5,
+  towerFront = 116,
+  aisleStart = 128,
+  apseZ = 166,
+  naveTop = 24,
+  ridge = 35,
+  aisleTop = 12,
+  aisleInner = 16,
+  bays = 7,
+  bayZ = (j) => aisleStart + ((apseZ - aisleStart) * j) / bays,
+  crossing = [146, 160],
+  arm = 22;
+const wallAt = (x0, z0, x1, z1, y = T) => wallFrame([x0, y, z0], [x1, y, z1]);
+
+// A string course: a thin ledge along a wall from u0 to u1, open at the
+// back, which sinks 3 cm into the wall, white with snow on top.
+function ledge(wall, u0, u1, y, out = 0.3, h = 0.32, color = stone) {
+  extrude(
+    {
+      U: wall.n,
+      W: wall.U,
+      at: (u, yy, v) => add(wall.at(v, yy), scale(wall.n, u)),
+    },
+    [
+      [-0.03, y],
+      [out, y],
+      [out, y + h],
+      [-0.03, y + h],
+    ],
+    [[0, 1, 2, 3]],
+    u0,
+    u1,
+    (i) => (i === 2 ? white : color),
+    { skip: [3] },
+  );
+}
+
+// A rose window on a wall, centred at (u, y), scaled by k: a pale ring,
+// dark glass, twelve spokes of tracery and a crown of jewels.
+function roseWindow(wall, u, y, k) {
+  const disc = (r, n, color, off) =>
+    onWall(
+      wall,
+      color,
+      Array.from({ length: n }, (_, i) => [
+        k * r * Math.cos((i * tau) / n),
+        k * r * Math.sin((i * tau) / n),
+      ]),
+      u,
+      y,
+      off,
+    );
+  disc(4.1, 32, pale, 0.04);
+  disc(3.5, 32, 0x2f3a5a, 0.08);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * tau) / 12,
+      c = Math.cos(a),
+      sn = Math.sin(a),
+      w = 0.12;
+    onWall(
+      wall,
+      pale,
+      [
+        [0.8 * c - w * sn, 0.8 * sn + w * c],
+        [3.5 * c - w * sn, 3.5 * sn + w * c],
+        [3.5 * c + w * sn, 3.5 * sn - w * c],
+        [0.8 * c + w * sn, 0.8 * sn - w * c],
+      ].map(([x, yy]) => [k * x, k * yy]),
+      u,
+      y,
+      0.12,
+    );
+    const ca = a + Math.PI / 12;
+    onWall(
+      wall,
+      0x6f7fa6,
+      Array.from({ length: 6 }, (_, j) => [
+        k * (2.4 * Math.cos(ca) + 0.45 * Math.cos((j * tau) / 6)),
+        k * (2.4 * Math.sin(ca) + 0.45 * Math.sin((j * tau) / 6)),
+      ]),
+      u,
+      y,
+      0.12,
+    );
+  }
+  disc(0.95, 16, pale, 0.14);
+}
+
+// A darker, weathered plinth along the foot of a wall.
+function plinthOn(wall, h = 1.3, color = mix(stone, moss, 0.45)) {
+  onWall(wall, color, rect(0.06, wall.length - 0.06, 0.02, h), 0, 0, 0.02);
+}
+
+// Snow lying on a roof: the corners on the roof plane, lifted along n.
+function snowOn(corners, n) {
+  face(
+    white,
+    corners.map((p) => add(p, scale(n, 0.04))),
+    n,
+  );
+}
+
+// A frame on the terrace with u along X and v along Z.
+const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
+{
+  // Nave and apse: one solid under the snow of the roof.
+  extrude(
+    across,
+    [
+      [-8, 0],
+      [8, 0],
+      [8, naveTop],
+      [0, ridge],
+      [-8, naveTop],
+    ],
+    [[3, 4, 0, 1, 2]],
+    front,
+    apseZ,
+    (i) => (i === 2 || i === 3 ? lead : stone),
+    { skip: [0], back: false },
+  );
+  const apse = Array.from({ length: 6 }, (_, k) => {
+    const a = (k * Math.PI) / 5;
+    return [8 * Math.cos(a), 8 * Math.sin(a)];
+  });
+  for (let k = 0; k < 5; k++) {
+    const [x0, z0] = apse[k],
+      [x1, z1] = apse[k + 1],
+      p = (x, z, y) => [x, T + y, apseZ + z],
+      mid = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
+    face(
+      stone,
+      [p(x0, z0, 0), p(x1, z1, 0), p(x1, z1, naveTop), p(x0, z0, naveTop)],
+      mid,
+    );
+    face(
+      lead,
+      [p(0, 0, ridge), p(x0, z0, naveTop), p(x1, z1, naveTop)],
+      add(mid, [0, 6, 0]),
+    );
+    const wall = wallAt(x0, apseZ + z0, x1, apseZ + z1);
+    plinthOn(wall);
+    if (k === 0 || k === 4) {
+      tracery(wall, wall.length / 2, 5, 2.3, 13);
+      continue;
+    }
+    tracery(wall, wall.length / 2, 15.8, 2.1, 7);
+
+    // A radiating chapel against the face, under its own pointed roof.
+    const c = add(wall.at(wall.length / 2, 0), scale(wall.n, 0.002)),
+      pt = (t, y) =>
+        add(
+          c,
+          add(
+            scale(wall.U, 2.3 * Math.cos(t)),
+            add([0, y, 0], scale(wall.n, 2.3 * Math.sin(t))),
+          ),
+        ),
+      ts = [0, 1, 2, 3, 4].map((i) => (i * Math.PI) / 4),
+      apex = add(c, [0, 15, 0]);
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [ts[i], ts[i + 1]],
+        out = add(
+          scale(wall.U, Math.cos((a + b) / 2)),
+          scale(wall.n, Math.sin((a + b) / 2)),
+        );
+      face(warmStone, [pt(a, 0), pt(b, 0), pt(b, 11), pt(a, 11)], out);
+      face(lead, [apex, pt(a, 11), pt(b, 11)], add(out, [0, 0.7, 0]));
+      if (i === 1 || i === 2) {
+        const cw = wallFrame(pt(b, 0), pt(a, 0), out);
+        tracery(cw, cw.length / 2, 2.6, 0.95, 6.5);
+        plinthOn(cw, 1.1);
+      }
+    }
+    const back = scale(wall.n, -1);
+    face(
+      warmStone,
+      [pt(Math.PI, 0), pt(0, 0), pt(0, 11), pt(Math.PI, 11)],
+      back,
+    );
+    face(warmStone, [apex, pt(0, 11), pt(Math.PI, 11)], back);
+    for (const t of [Math.PI / 4, (3 * Math.PI) / 4]) {
+      const c = pt(t, 0);
+      pinnacle(c[0], T + 10.9, c[2], 0.2, 3, 0, warmStone, true);
+    }
+  }
+
+  // The aisles lean on the nave.
+  for (const s of [-1, 1])
+    extrude(
+      across,
+      [
+        [8 * s, 0],
+        [aisleInner * s, 0],
+        [aisleInner * s, aisleTop],
+        [8 * s, aisleInner],
+      ],
+      [[0, 1, 2, 3]],
+      aisleStart,
+      crossing[0] - 0.002,
+      (i) => (i === 2 ? lead : stone),
+      { skip: [0] },
+    );
+  for (const s of [-1, 1])
+    extrude(
+      across,
+      [
+        [8 * s, 0],
+        [aisleInner * s, 0],
+        [aisleInner * s, aisleTop],
+        [8 * s, aisleInner],
+      ],
+      [[0, 1, 2, 3]],
+      crossing[1] + 0.002,
+      apseZ,
+      (i) => (i === 2 ? lead : stone),
+      { skip: [0] },
+    );
+
+  // The transept: arms across the nave, each ending in a front with a
+  // rose and a portal between buttresses.
+  const tw = (crossing[1] - crossing[0]) / 2,
+    tc = (crossing[0] + crossing[1]) / 2,
+    tridge = naveTop + tw * ((ridge - naveTop) / 8);
+  extrude(
+    { U: [0, 0, 1], W: [1, 0, 0], at: (u, y, v) => [v, T + y, u] },
+    [
+      [crossing[0], 0],
+      [crossing[1], 0],
+      [crossing[1], naveTop],
+      [tc, tridge],
+      [crossing[0], naveTop],
+    ],
+    [[3, 4, 0, 1, 2]],
+    -arm,
+    arm,
+    (i) => (i === 2 || i === 3 ? lead : stone),
+    { skip: [0] },
+  );
+  for (const s of [-1, 1]) {
+    const tf =
+        s > 0
+          ? wallAt(arm, crossing[0], arm, crossing[1])
+          : wallAt(-arm, crossing[1], -arm, crossing[0]),
+      len = 2 * tw;
+    plinthOn(tf);
+    roseWindow(tf, tw, 15.6, 0.78);
+    [
+      [5.4, pale],
+      [4.6, 0xb7bfcd],
+      [3.8, 0x9aa3b5],
+    ].forEach(([w, color], i) =>
+      onWall(tf, color, lancet(w, 3 - i * 0.15), tw, 0.02, 0.03 + 0.03 * i),
+    );
+    onWall(tf, 0x3b302d, lancet(2.6, 2.6), tw, 0.02, 0.12);
+    ledge(tf, 1.27, len - 1.27, 10.6, 0.3, 0.32, course);
+    ledge(tf, 1.27, len - 1.27, 20.4, 0.3, 0.32, course);
+    for (const u of [0.05, len - 1.25])
+      ledge(tf, u, u + 1.2, 0.02, 1.3, 21.5, warmStone);
+    niche(tf, 2.6, 1.2);
+    niche(tf, len - 2.6, 1.2);
+    for (const u of [-0.9, 0.9]) {
+      const c = [
+        s * (arm - 0.5),
+        T + naveTop + 0.4 * (tw - Math.abs(u) - 0.6) * ((ridge - naveTop) / 8),
+        tc + u * (tw - 0.6),
+      ];
+      pinnacle(c[0], c[1], c[2], 0.3, 3.4, 0, stone, true);
+    }
+    pinnacle(s * (arm - 0.5), T + tridge - 0.2, tc, 0.35, 4.5, 0, stone, true);
+
+    // Tall lights in the side walls of the arm, beyond the aisle.
+    for (const [z, out] of [
+      [crossing[0], -1],
+      [crossing[1], 1],
+    ]) {
+      const [xa, xb] =
+          s > 0 === out < 0 ? [aisleInner + 0.5, arm] : [arm, aisleInner + 0.5],
+        wall = wallAt(s * xa, z, s * xb, z);
+      tracery(wall, wall.length / 2, 3, 2.3, 9);
+      tracery(wall, wall.length / 2, 14.5, 2.1, 6.5);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const n = unit([0, 1, (side * (ridge - naveTop)) / 8]),
+      y = (dz) => T + tridge - ((ridge - naveTop) / 8) * dz;
+    snowOn(
+      [0.08, tw * 0.55].flatMap((dz, i) =>
+        (i ? [arm - 0.1, -arm + 0.1] : [-arm + 0.1, arm - 0.1]).map((x) => [
+          x,
+          y(dz),
+          tc + side * dz,
+        ]),
+      ),
+      n,
+    );
+  }
+
+  // Snow on the upper part of the roofs, a little above the lead.
+  for (const s of [-1, 1]) {
+    const nave = unit([(s * (ridge - naveTop)) / 8, 1, 0]),
+      roof = (x) => T + ridge - ((ridge - naveTop) / 8) * x;
+    snowOn(
+      [0.08, 4.4].flatMap((x, i) =>
+        (i ? [apseZ - 0.1, front + 0.1] : [front + 0.1, apseZ - 0.1]).map(
+          (z) => [s * x, roof(x), z],
+        ),
+      ),
+      nave,
+    );
+    const aisle = unit([s * 0.5, 1, 0]),
+      low = (x) => T + aisleInner - 0.5 * (x - 8);
+    for (const [za, zb] of [
+      [aisleStart + 0.1, crossing[0] - 0.1],
+      [crossing[1] + 0.1, apseZ - 0.1],
+    ])
+      snowOn(
+        [8.1, 12.2].flatMap((x, i) =>
+          (i ? [zb, za] : [za, zb]).map((z) => [s * x, low(x), z]),
+        ),
+        aisle,
+      );
+  }
+
+  // Piers, flying buttresses and pinnacles along the aisles.
+  for (const s of [-1, 1])
+    for (let j = 1; j < bays; j++) {
+      const z = bayZ(j);
+      if (z > crossing[0] - 1 && z < crossing[1] + 1) continue;
+      block(
+        Math.min(s * aisleInner, s * 19),
+        Math.max(s * aisleInner, s * 19),
+        T,
+        T + 22,
+        z - 0.7,
+        z + 0.7,
+        warmStone,
+        white,
+      );
+      pinnacle(s * 17.5, T + 22, z, 0.5, 7.5, 0, warmStone);
+
+      // A statue in a niche on the pier, and a gargoyle above it.
+      niche(
+        s > 0
+          ? wallAt(19, z - 0.7, 19, z + 0.7)
+          : wallAt(-19, z + 0.7, -19, z - 0.7),
+        0.7,
+        7.5,
+        0.8,
+      );
+
+      extrude(
+        {
+          U: [s, 0, 0],
+          W: [0, 0, 1],
+          at: (u, y, v) => [s * (19 + u), T + y, v],
+        },
+        [
+          [-0.03, 16.6],
+          [1.2, 16.85],
+          [1.2, 17.05],
+          [-0.03, 17.3],
+        ],
+        [[0, 1, 2, 3]],
+        z - 0.17,
+        z + 0.17,
+        (i) => (i === 2 ? white : 0x7d8290),
+        { skip: [3] },
+      );
+      const fly = {
+          U: [s, 0, 0],
+          W: [0, 0, 1],
+          at: (u, y, v) => [s * u, T + y, v],
+        },
+        us = Array.from({ length: 9 }, (_, i) => 8 + i);
+      web(
+        fly,
+        us,
+        (u) => 23.5 - ((u - 8) / 8) * 4,
+        (u) => 18.3 + 3.2 * Math.sin((((16 - u) / 8) * Math.PI) / 2),
+        z - 0.4,
+        z + 0.4,
+        (i) => (i >= us.length && i < 2 * us.length - 1 ? white : pale),
+        { open: [0, 1] },
+      );
+
+      // The lower tier of flying buttresses, over the aisle roof.
+      web(
+        fly,
+        us,
+        (u) => 17.8 - ((u - 8) / 8) * 3.2,
+        (u) => 13.4 + 3.2 * Math.sin((((16 - u) / 8) * Math.PI) / 2),
+        z - 0.35,
+        z + 0.35,
+        (i) => (i >= us.length && i < 2 * us.length - 1 ? white : pale),
+        { open: [0, 1] },
+      );
+    }
+
+  // Windows of the aisles and the clerestory.
+  for (const s of [-1, 1])
+    for (let j = 0; j < bays; j++) {
+      const z0 = bayZ(j),
+        z1 = bayZ(j + 1),
+        outer =
+          s > 0
+            ? wallAt(aisleInner, z0, aisleInner, z1)
+            : wallAt(-aisleInner, z1, -aisleInner, z0),
+        upper = s > 0 ? wallAt(8, z0, 8, z1) : wallAt(-8, z1, -8, z0);
+      if (z1 > crossing[0] && z0 < crossing[1]) continue;
+      tracery(outer, outer.length / 2, 2.4, 2.5, 7.2);
+      plinthOn(outer);
+      tracery(upper, upper.length / 2, aisleInner + 1, 2.4, 5.8);
+    }
+
+  // Balustrades along the eaves of the nave and the aisles: a cornice,
+  // small posts and a rail, broken by the transept and the piers.
+  function balustrade(x, y, za, zb, s) {
+    if (zb - za < 1) return;
+    const out = s * 0.6;
+    ledge(
+      s > 0 ? wallAt(x, za, x, zb, y) : wallAt(x, zb, x, za, y),
+      0.02,
+      zb - za - 0.02,
+      0,
+      0.6,
+      0.5,
+      course,
+    );
+    const xp = x + out / 2,
+      count = Math.floor((zb - za - 0.3) / 0.5);
+    for (let k = 0; k <= count; k++) {
+      const z = za + 0.15 + ((zb - za - 0.3) * k) / count;
+      block(
+        xp - 0.07,
+        xp + 0.07,
+        y + 0.49,
+        y + 1.15,
+        z - 0.07,
+        z + 0.07,
+        pale,
+        pale,
+        false,
+        false,
+      );
+    }
+    block(
+      xp - 0.17,
+      xp + 0.17,
+      y + 1.15,
+      y + 1.3,
+      za + 0.05,
+      zb - 0.05,
+      pale,
+      white,
+      true,
+    );
+  }
+  for (const s of [-1, 1]) {
+    balustrade(
+      s * 8,
+      T + naveTop - 0.6,
+      aisleStart + 0.3,
+      crossing[0] - 0.3,
+      s,
+    );
+    balustrade(s * 8, T + naveTop - 0.6, crossing[1] + 0.3, apseZ - 0.3, s);
+    const stops = [
+      aisleStart,
+      ...Array.from({ length: bays - 1 }, (_, j) => bayZ(j + 1)),
+      apseZ,
+    ].filter((z) => z < crossing[0] || z > crossing[1]);
+    for (let i = 0; i + 1 < stops.length; i++) {
+      const za = stops[i] + (i ? 0.75 : 0.2),
+        zb = stops[i + 1] - (i + 2 < stops.length ? 0.75 : 0.2);
+      if (stops[i] < crossing[0] && stops[i + 1] > crossing[1]) {
+        balustrade(
+          s * aisleInner,
+          T + aisleTop - 0.6,
+          za,
+          crossing[0] - 0.2,
+          s,
+        );
+        balustrade(
+          s * aisleInner,
+          T + aisleTop - 0.6,
+          crossing[1] + 0.2,
+          zb,
+          s,
+        );
+      } else balustrade(s * aisleInner, T + aisleTop - 0.6, za, zb, s);
+    }
+  }
+
+  // The front: porch, rose and gallery.
+  const face0 = wallAt(-8, front, 8, front);
+  extrude(
+    across,
+    [
+      [-4.6, 0],
+      [4.6, 0],
+      [4.6, 8.5],
+      [0, 12],
+      [-4.6, 8.5],
+    ],
+    [[3, 4, 0, 1, 2]],
+    front - 2,
+    front,
+    (i) => (i === 2 || i === 3 ? white : stone),
+    { skip: [0] },
+  );
+  const pf = wallAt(-4.6, front - 2, 4.6, front - 2);
+  [
+    [7.6, pale],
+    [6.6, 0xb7bfcd],
+    [5.6, 0x9aa3b5],
+    [4.6, 0x7f889c],
+  ].forEach(([w, color], i) =>
+    onWall(pf, color, lancet(w, 3.6 - i * 0.15), 4.6, 0, 0.03 + 0.03 * i),
+  );
+  onWall(pf, 0x3b302d, lancet(3.4, 3.1), 4.6, 0, 0.15);
+  onWall(pf, 0x9aa3b5, lancet(1.5, 0, 3), 4.6, 9.4, 0.05);
+  pinnacle(0, T + 11.8, front - 1, 0.3, 1.7, 0, stone, true);
+  for (const s of [-1, 1]) pinnacle(s * 4.25, T + 8.5, front - 1, 0.32, 4.2);
+
+  roseWindow(face0, 8, 18.8, 1);
+  for (let i = 0; i < 5; i++) niche(face0, 8 + (i - 2) * 1.9, 24.2);
+  for (const sx of [-1, 1])
+    pinnacle(
+      sx * 4,
+      T + ridge - 1.375 * 4 - 0.3,
+      front + 0.4,
+      0.35,
+      4.2,
+      0,
+      stone,
+      true,
+    );
+  ledge(face0, 0.02, 15.98, 14, 0.3, 0.32, course);
+  ledge(face0, 0.02, 15.98, 23.3, 0.3, 0.32, course);
+  niche(face0, 1.7, 1.2);
+  niche(face0, 14.3, 1.2);
+  plinthOn(face0);
+  pinnacle(0, T + ridge - 0.4, front + 0.6, 0.4, 5, 0, stone, true);
+
+  // The towers: square to 32 m, an octagonal belfry, then the spire.
+  for (const s of [-1, 1]) {
+    const x0 = s > 0 ? 8 : -20,
+      x1 = x0 + 12,
+      cx = s * 14,
+      cz = towerFront + 6,
+      top = 32;
+    block(x0, x1, T, T + top, towerFront, aisleStart, warmStone, white);
+    const tf = wallAt(x0, towerFront, x1, towerFront),
+      side =
+        s > 0
+          ? wallAt(x1, towerFront, x1, aisleStart)
+          : wallAt(x0, aisleStart, x0, towerFront);
+    for (const w of [tf, side]) {
+      for (const u of [3.25, 8.75]) {
+        tracery(w, u, 13, 1.5, 5.5);
+        tracery(w, u, 22.5, 1.5, 5.5);
+        for (const y of [19.2, 28.7]) roseWindow(w, u, y, 0.18);
+      }
+      tracery(w, 6, 13, 2.4, 7);
+      tracery(w, 6, 22.5, 2.4, 7);
+    }
+    [
+      [4.4, pale],
+      [3.6, 0xa4adbe],
+      [2.8, 0x858fa3],
+    ].forEach(([w, color], i) =>
+      onWall(tf, color, lancet(w, 2.6), 6, 0, 0.03 + 0.03 * i),
+    );
+    onWall(tf, 0x3b302d, lancet(2, 2.3), 6, 0, 0.12);
+    for (const y of [11.4, 21.3, 31]) {
+      if (s > 0) ledge(tf, 0.02, 10.53, y, 0.3, 0.32, course);
+      else ledge(tf, 1.47, 11.98, y, 0.3, 0.32, course);
+      ledge(side, 1.47, 10.53, y, 0.3, 0.32, course);
+    }
+    for (const u of s > 0 ? [2.2, 9.7] : [2.3, 9.8]) niche(tf, u, 1.2);
+    for (const u of [3.2, 6, 8.8]) niche(tf, u, 6.9);
+    plinthOn(tf);
+    plinthOn(side);
+
+    // Buttresses at the outer corners.
+    const butt = (f, v0, v1) =>
+      extrude(
+        f,
+        [
+          [0, 0],
+          [1.5, 0],
+          [1.5, 22],
+          [0, 25],
+        ],
+        [[0, 1, 2, 3]],
+        v0,
+        v1,
+        (i) => (i === 2 ? white : stone),
+        { skip: [0] },
+      );
+    const fz = {
+      U: [0, 0, -1],
+      W: [1, 0, 0],
+      at: (u, y, v) => [v, T + y, towerFront - u],
+    };
+    butt(fz, s > 0 ? x1 - 1.45 : x0 + 0.05, s > 0 ? x1 - 0.05 : x0 + 1.45);
+    const fx = {
+      U: [s, 0, 0],
+      W: [0, 0, 1],
+      at: (u, y, v) => [s > 0 ? x1 + u : x0 - u, T + y, v],
+    };
+    butt(fx, towerFront + 0.05, towerFront + 1.45);
+    butt(fx, aisleStart - 1.45, aisleStart - 0.05);
+
+    for (const [px, pz] of [
+      [x0 + 0.9, towerFront + 0.9],
+      [x1 - 0.9, towerFront + 0.9],
+      [x0 + 0.9, aisleStart - 0.9],
+      [x1 - 0.9, aisleStart - 0.9],
+    ])
+      pinnacle(px, T + top, pz, 0.55, 7.5);
+    const oct = (h, r) => ring(cx, T + h, cz, r, 8, Math.PI / 8);
+    belfry(cx, cz, T + top, 5, 12, warmStone);
+
+    // An openwork tier: tall dark lights between corner pinnacles.
+    loft(
+      [
+        oct(top + 12.6, 4),
+        oct(top + 21, 4),
+        oct(top + 21, 4.3),
+        oct(top + 21.5, 4.3),
+      ],
+      (j) => (j === 2 ? white : warmStone),
+    );
+    const tier = oct(top + 12.6, 4);
+    for (let i = 0; i < 8; i++) {
+      const w = wallFrame(tier[i], tier[(i + 1) % 8]);
+      onWall(w, pale, lancet(2.2, 4.6), w.length / 2, 1.2, 0.05);
+      onWall(w, 0x161b2b, lancet(1.7, 4.4), w.length / 2, 1.35, 0.1);
+      const c = ring(cx, 0, cz, 4.85, 8, Math.PI / 8)[i];
+      pinnacle(
+        c[0],
+        T + top + 12.6,
+        c[2],
+        0.26,
+        5.2,
+        Math.PI / 8 + (i * tau) / 8,
+        warmStone,
+      );
+    }
+    spire(cx, cz, T + top + 21.5, 3.8, 30);
+  }
+
+  // The crossing tower over the nave: a lantern of tall lights between
+  // pinnacles, and a spire of its own.
+  const cz = (crossing[0] + crossing[1]) / 2;
+  belfry(0, cz, T + 28, 4.4, 16, stone, 3.5);
+  for (let i = 0; i < 8; i++) {
+    const c = ring(0, 0, cz, 4.25, 8, Math.PI / 8)[i];
+    pinnacle(
+      c[0],
+      T + 44.6,
+      c[2],
+      0.28,
+      5.5,
+      Math.PI / 8 + (i * tau) / 8,
+      stone,
+    );
+  }
+  spire(0, cz, T + 44.6, 3.6, 24);
+}
+
+// An octagonal belfry from y to y + h: dark lights on every face and a
+// cornice of snow. lights rise from y + from.
+function belfry(cx, cz, y, r, h, color, from = 2.2) {
+  const oct = (yy, rr) => ring(cx, yy, cz, rr, 8, Math.PI / 8);
+  loft(
+    [oct(y, r), oct(y + h, r), oct(y + h, r + 0.4), oct(y + h + 0.6, r + 0.4)],
+    (j) => (j === 2 ? white : color),
+  );
+  const base = oct(y, r);
+  for (let i = 0; i < 8; i++) {
+    const w = wallFrame(base[i], base[(i + 1) % 8]);
+    onWall(w, pale, lancet(2.4, h - from - 3.8), w.length / 2, from, 0.05);
+    onWall(
+      w,
+      0x161b2b,
+      lancet(1.8, h - from - 4),
+      w.length / 2,
+      from + 0.2,
+      0.1,
+    );
+  }
+}
+
+// An octagonal spire from y, radius r at the foot and h high: two snowy
+// collars, crockets climbing the eight edges and a finial.
+function spire(cx, cz, y, r, h) {
+  const oct = (yy, rr) => ring(cx, yy, cz, rr, 8, Math.PI / 8),
+    rad = (t) => r * (1 - t);
+  loft(
+    [
+      oct(y, r),
+      oct(y + h * 0.35, rad(0.35)),
+      oct(y + h * 0.35, rad(0.35) + 0.35),
+      oct(y + h * 0.37, rad(0.35) + 0.35),
+      oct(y + h * 0.37, rad(0.37)),
+      oct(y + h * 0.7, rad(0.7)),
+      oct(y + h * 0.7, rad(0.7) + 0.25),
+      oct(y + h * 0.715, rad(0.7) + 0.25),
+      oct(y + h * 0.715, rad(0.715)),
+      [[cx, y + h, cz]],
+    ],
+    (j) =>
+      j === 2 || j === 6 ? white : j === 1 || j === 5 ? grey : spireStone,
+  );
+  const tip = y + h * 0.9;
+  pinnacle(cx, tip, cz, rad(0.9) * 0.6, h * 0.1 + 2.5, Math.PI / 8, pale);
+
+  // Crockets: small leaves of stone up each edge.
+  for (let e = 0; e < 8; e++) {
+    const a = Math.PI / 8 + (e * tau) / 8,
+      out = [Math.cos(a), 0, Math.sin(a)];
+    for (let k = 1; k < 9; k++) {
+      const t = k / 10;
+      if (Math.abs(t - 0.36) < 0.04 || Math.abs(t - 0.7) < 0.04) continue;
+      const p = add([cx, y + h * t, cz], scale(out, rad(t) + 0.05)),
+        s = 0.16 + 0.12 * (1 - t);
+      loft(
+        [
+          ring(p[0], p[1], p[2], s, 4, a),
+          [add(p, add(scale(out, s * 1.4), [0, s * 2.6, 0]))],
+        ],
+        spireStone,
+        { bottom: true },
+      );
+    }
+  }
+
+  // Gabled lucarnes on four faces, low on the spire.
+  const y0 = y + h * 0.12,
+    apothem = rad(0.12 + 2.4 / h / 2) * Math.cos(Math.PI / 8);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2,
+      n = [Math.cos(a), 0, Math.sin(a)],
+      side2 = [-n[2], 0, n[0]],
+      base = add([cx, 0, cz], scale(n, apothem)),
+      lf = {
+        U: side2,
+        W: n,
+        at: (u, yy, v) =>
+          add(base, add(scale(side2, u), add([0, yy, 0], scale(n, v)))),
+      };
+    extrude(
+      lf,
+      [
+        [-0.6, y0],
+        [0.6, y0],
+        [0.6, y0 + 1.4],
+        [0, y0 + 2.3],
+        [-0.6, y0 + 1.4],
+      ],
+      [[3, 4, 0, 1, 2]],
+      -0.9,
+      0.45,
+      (k) => (k === 2 || k === 3 ? white : stone),
+      { front: false, capColor: stone },
+    );
+    onWall(
+      { n, at: (u, yy) => add(base, add(scale(side2, u - 0.6), [0, yy, 0])) },
+      0x161b2b,
+      lancet(0.6, 0.6, 2),
+      0.6,
+      y0 + 0.25,
+      0.48,
+    );
+  }
+}
+
+// ── Houses ──────────────────────────────────────────────────────────
+// Tall narrow houses with steep gables, their fronts to the lake, to the
+// square or to the street. Each one is placed only where its footprint,
+// eaves included, keeps clear of the others and of the open spaces.
+const facades = [
+    0xd9d4cc, 0xcfc7bd, 0xc5bfb7, 0xd6dae2, 0xc8cfdb, 0xb8c1cf, 0xe3e5ea,
+    0xa9b0bd, 0xb3aca4, 0x9da3ad,
+  ],
+  slates = [0x48536b, 0x3f4960, 0x515b72, 0x56566a, 0x434d5e],
+  warms = [0xf2c477, 0xe9ad62, 0xf6d592],
+  doors = [0x3a2f2c, 0x2f3446, 0x45352b, 0x3d2a2a];
+const placed = [];
+
+// Convex footprints overlap unless an edge of one separates them.
+function overlap(a, b) {
+  for (const poly of [a, b])
+    for (let i = 0; i < poly.length; i++) {
+      const [p, q] = [poly[i], poly[(i + 1) % poly.length]],
+        n = [q[1] - p[1], p[0] - q[0]],
+        span = (pts) => pts.map(([x, z]) => x * n[0] + z * n[1]);
+      const [sa, sb] = [span(a), span(b)];
+      if (
+        Math.max(...sa) <= Math.min(...sb) ||
+        Math.max(...sb) <= Math.min(...sa)
+      )
+        return false;
+    }
+  return true;
+}
+
+// Spaces kept free: the lake and its shore, the terrace, the square, the
+// street to the gate and the ring of the walls.
+const reserved = [
+  rect(-38, 38, 100, 182),
+  rect(-15, 15, -26, 26),
+  rect(-6.5, 6.5, -80, -20),
+];
+
+function fits(footprint) {
+  for (const [x, z] of footprint) {
+    const r = Math.hypot(x - C[0], z - C[2]);
+    if (r < lakeR + 7 || r > wallR - 5.5) return false;
+  }
+  if (reserved.some((area) => overlap(area, footprint))) return false;
+  return !placed.some((other) => overlap(other, footprint));
+}
+
+// The frame of a building at (x, z) with its front towards dir, if its
+// footprint, ex across and ez deep on either side, fits; else null.
+function site(x, z, dir, ex, ez, ahead = 0) {
+  const f = unit([dir[0], 0, dir[2]]),
+    a = Math.atan2(f[0], -f[2]),
+    fr = frame([x, 0, z], a),
+    footprint = [
+      fr.at(-ex, 0, -ez - ahead),
+      fr.at(ex, 0, -ez - ahead),
+      fr.at(ex, 0, ez),
+      fr.at(-ex, 0, ez),
+    ].map(([px, , pz]) => [px, pz]);
+  if (!fits(footprint)) return null;
+  placed.push(footprint);
+  return { f, a, fr };
+}
+
+// The four walls of a box in a building frame, seen from outside: front,
+// right, back and left, each from its left corner.
+function sides(fr, f, hw, hd) {
+  const c = (u, v) => fr.at(u, 0, v);
+  return [
+    wallFrame(c(-hw, -hd), c(hw, -hd), f),
+    wallFrame(c(hw, -hd), c(hw, hd), fr.U),
+    wallFrame(c(hw, hd), c(-hw, hd), scale(f, -1)),
+    wallFrame(c(-hw, hd), c(-hw, -hd), scale(fr.U, -1)),
+  ];
+}
+
+// A window that may be lit, on a snowy sill.
+function paneOn(wall, u, y, ww, hh, trim, chanceLit = 0.18, sill = true) {
+  if (sill)
+    onWall(
+      wall,
+      white,
+      rect(-ww / 2 - 0.22, ww / 2 + 0.22, 0, 0.13),
+      u,
+      y - 0.3,
+      0.06,
+    );
+  if (random() < chanceLit) {
+    const light = pick(warms);
+    glowing(() => window(wall, u, y, ww, hh, light, mix(light, trim, 0.5)));
+  } else window(wall, u, y, ww, hh, glass, trim);
+}
+
+// A slender tower house under a steep pyramid of lead, white at the
+// top; the tallest end in a needle.
+function towerHouse(x, z, dir, name, w) {
+  chance(name);
+  const needle = random() < 0.35,
+    n = Math.floor(between(needle ? 6 : 4, needle ? 9 : 7)),
+    h = 0.6 + n * 3.1 + 0.4,
+    s = site(x, z, dir, w / 2 + 0.75, w / 2 + 0.75);
+  if (!s) return false;
+  const { f, a, fr } = s,
+    wallColor = pick(facades),
+    trim = mix(wallColor, 0xf2f4f8, 0.45),
+    course = mix(wallColor, 0x5f6678, 0.3),
+    roofColor = pick(slates),
+    hw = w / 2,
+    corners = [
+      fr.at(-hw, 0, -hw),
+      fr.at(hw, 0, -hw),
+      fr.at(hw, 0, hw),
+      fr.at(-hw, 0, hw),
+    ].map(([px, , pz]) => [px, pz]);
+  prism(corners, [[0, 1, 2, 3]], 0, h, wallColor, wallColor, false);
+  const [cx, , cz] = fr.at(0, 0, 0),
+    sq = (y, r) => ring(cx, y, cz, r * Math.SQRT2, 4, a + Math.PI / 4),
+    tall = w * (needle ? 3.4 : 1.9);
+  loft(
+    [
+      sq(h, hw + 0.6),
+      sq(h + 0.3, hw + 0.6),
+      sq(h + 0.3, hw + 0.1),
+      sq(h + 0.3 + tall * 0.6, (hw + 0.1) * 0.4),
+      [[cx, h + 0.3 + tall, cz]],
+    ],
+    (j) => (j === 3 ? white : j === 0 ? course : j === 1 ? white : roofColor),
+    { bottom: true },
+  );
+  pinnacle(cx, h + 0.3 + tall * 0.92, cz, 0.12, tall * 0.08 + 1.4, a, pale);
+  for (const [u, v] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    const c = fr.at(u * (hw + 0.36), 0, v * (hw + 0.36));
+    pinnacle(c[0], h + 0.3, c[2], 0.17, 2.4, a, course);
+  }
+  sides(fr, f, hw, hw).forEach((wall, i) => {
+    onWall(
+      wall,
+      mix(wallColor, moss, 0.45),
+      rect(0.06, w - 0.06, 0.02, 0.7),
+      0,
+      0,
+      0.02,
+    );
+    for (const u of [0.07, w - 0.49])
+      ledge(wall, u, u + 0.42, 0.72, 0.14, h - 1.1, course);
+    for (let k = 0; k < n; k++) {
+      const y = 0.6 + k * 3.1 + (k ? 0.7 : 0.5);
+      if (k && k % 2 === 0)
+        ledge(wall, 0.5, w - 0.5, 0.6 + k * 3.1 + 0.1, 0.16, 0.2, course);
+      if (i === 0 && k === 0) continue;
+      for (const du of w > 5.1 ? [-1.05, 1.05] : [0])
+        if (random() < 0.8) paneOn(wall, w / 2 + du, y, 0.7, k ? 2 : 1.7, trim);
+    }
+  });
+  const front = sides(fr, f, hw, hw)[0];
+  onWall(front, trim, lancet(1.7, 1.6), w / 2, 0.02, 0.05);
+  onWall(front, pick(doors), lancet(1.25, 1.5), w / 2, 0.02, 0.1);
+  return true;
+}
+
+// A palazzo: arcades on the ground floor, lit shops behind some of them,
+// pairs of lights above, a crenellated parapet round the flat roof and
+// two turrets over the front.
+function palazzo(x, z, dir, name, w, d) {
+  chance(name);
+  const n = Math.floor(between(3, 5)),
+    storey = 3.6,
+    h = 0.8 + n * storey,
+    s = site(x, z, dir, w / 2 + 0.6, d / 2 + 0.45);
+  if (!s) return false;
+  const { f, a, fr } = s,
+    wallColor = pick(facades.slice(0, 7)),
+    trim = mix(wallColor, 0xf2f4f8, 0.5),
+    course = mix(wallColor, 0x5f6678, 0.3),
+    plinth = mix(wallColor, moss, 0.45),
+    hw = w / 2,
+    hd = d / 2,
+    corners = [
+      fr.at(-hw, 0, -hd),
+      fr.at(hw, 0, -hd),
+      fr.at(hw, 0, hd),
+      fr.at(-hw, 0, hd),
+    ].map(([px, , pz]) => [px, pz]);
+  prism(corners, [[0, 1, 2, 3]], 0, h, wallColor, white);
+  const walls = sides(fr, f, hw, hd),
+    lf = (wall) => ({
+      U: wall.U,
+      W: wall.n,
+      at: (u, y, v) => add(wall.at(u, y), scale(wall.n, v)),
+    });
+
+  // The parapet and its merlons, clear of each other at the corners.
+  const top = h,
+    rim = [
+      [walls[0], 0.05, w - 0.05],
+      [walls[2], 0.05, w - 0.05],
+      [walls[1], 0.5, d - 0.5],
+      [walls[3], 0.5, d - 0.5],
+    ];
+  for (const [wall, u0, u1] of rim) {
+    cube(lf(wall), u0, u1, top, top + 0.7, -0.45, -0.05, wallColor, white);
+    const count = Math.floor((u1 - u0) / 1.2);
+    for (let k = 0; k < count; k++) {
+      const u = u0 + ((k + 0.5) * (u1 - u0)) / count;
+      cube(
+        lf(wall),
+        u - 0.3,
+        u + 0.3,
+        top + 0.69,
+        top + 1.3,
+        -0.42,
+        -0.08,
+        wallColor,
+        white,
+      );
+    }
+  }
+
+  // Turrets on the roof, over the two front corners.
+  for (const side of [-1, 1]) {
+    const [tx, , tz] = fr.at(side * (hw - 1.6), 0, -hd + 1.6),
+      rim2 = (y, r) => ring(tx, y, tz, r, 8, a);
+    loft(
+      [
+        rim2(top, 1),
+        rim2(top + 4.2, 1),
+        rim2(top + 4.2, 1.25),
+        rim2(top + 4.5, 1.25),
+        rim2(top + 4.5, 1.05),
+        [[tx, top + 9.5, tz]],
+      ],
+      (j) => (j === 3 ? white : j >= 4 ? pick(slates) : wallColor),
+    );
+    const base = rim2(top, 1);
+    for (let i = 0; i < 8; i += 2) {
+      const wall = wallFrame(base[i], base[(i + 1) % 8]);
+      if (random() < 0.3)
+        glowing(() =>
+          onWall(
+            wall,
+            pick(warms),
+            lancet(0.35, 1.1, 2),
+            wall.length / 2,
+            1.6,
+            0.04,
+          ),
+        );
+      else
+        onWall(wall, glass, lancet(0.35, 1.1, 2), wall.length / 2, 1.6, 0.04);
+    }
+  }
+
+  // Arcades on the front, pairs of lights above, string courses.
+  const front = walls[0],
+    bays = Math.max(3, Math.round(w / 2.6)),
+    bay = w / bays;
+  for (let b = 0; b < bays; b++) {
+    const u = (b + 0.5) * bay,
+      lit = random() < 0.4;
+    onWall(front, trim, lancet(bay - 0.5, 2.0), u, 0.02, 0.04);
+    if (lit)
+      glowing(() =>
+        onWall(front, pick(warms), lancet(bay - 0.9, 1.9), u, 0.02, 0.08),
+      );
+    else onWall(front, 0x252a38, lancet(bay - 0.9, 1.9), u, 0.02, 0.08);
+    for (let k = 1; k < n; k++) {
+      const y = 0.8 + k * storey + 0.8;
+      onWall(front, white, rect(-0.95, 0.95, 0, 0.13), u, y - 0.3, 0.06);
+      for (const du of [-0.45, 0.45])
+        paneOn(front, u + du, y, 0.5, 2.1, trim, 0.2, false);
+    }
+    if (b)
+      ledge(front, b * bay - 0.18, b * bay + 0.18, 0.02, 0.22, h - 0.4, course);
+  }
+  for (let k = 1; k < n; k++)
+    ledge(front, 0.05, w - 0.05, 0.8 + k * storey + 0.05, 0.2, 0.22, course);
+  for (const wall of walls)
+    onWall(wall, plinth, rect(0.06, wall.length - 0.06, 0.02, 0.6), 0, 0, 0.02);
+  for (const wall of [walls[1], walls[3], walls[2]])
+    for (let k = 0; k < n; k++) {
+      const count = Math.max(2, Math.floor(wall.length / 2.6));
+      for (let c = 0; c < count; c++)
+        if (random() < 0.75)
+          paneOn(
+            wall,
+            ((c + 0.5) * wall.length) / count,
+            0.8 + k * storey + 0.8,
+            0.9,
+            2.1,
+            trim,
+          );
+    }
+  return true;
+}
+
+// A small chapel among the houses: tall walls between buttresses, a great
+// window and a rose on the front, a lantern spire on the ridge.
+function chapel(x, z, dir, name, w, d) {
+  chance(name);
+  const h = 9,
+    s = 1.55,
+    o = 0.35,
+    t = 0.78,
+    site0 = site(x, z, dir, w / 2 + 1.2, d / 2 + 0.45);
+  if (!site0) return false;
+  const { f, a, fr } = site0,
+    wallColor = pick([0xd8d4cc, 0xd6dae2, 0xe3e5ea, 0xc8cfdb]),
+    roofColor = pick(slates),
+    trim = mix(wallColor, 0xf2f4f8, 0.5),
+    course = mix(wallColor, 0x5f6678, 0.3),
+    apex = h + (w / 2) * s + t;
+  extrude(
+    fr,
+    [
+      [-w / 2, 0],
+      [w / 2, 0],
+      [w / 2, h],
+      [w / 2 + o, h - o * s],
+      [w / 2 + o, h - o * s + t],
+      [0, apex],
+      [-w / 2 - o, h - o * s + t],
+      [-w / 2 - o, h - o * s],
+      [-w / 2, h],
+    ],
+    [
+      [0, 1, 2, 8],
+      [8, 2, 4, 5, 6],
+      [2, 3, 4],
+      [8, 6, 7],
+    ],
+    -d / 2,
+    d / 2,
+    (i) =>
+      i === 4 || i === 5
+        ? roofColor
+        : i === 1 || i === 8
+          ? wallColor
+          : mix(roofColor, 0x1c2130, 0.35),
+    { skip: [0], capColor: wallColor },
+  );
+  for (const side of [-1, 1]) {
+    const nrm = unit(add(scale(fr.U, side * s), [0, 1, 0])),
+      at = (u, v) =>
+        add(fr.at(side * u, h + t + (w / 2 - u) * s, v), scale(nrm, 0.04));
+    face(
+      white,
+      [
+        at(0.06, -d / 2 + 0.08),
+        at((w / 2 + o) * 0.45, -d / 2 + 0.08),
+        at((w / 2 + o) * 0.45, d / 2 - 0.08),
+        at(0.06, d / 2 - 0.08),
+      ],
+      nrm,
+    );
+  }
+  const walls = sides(fr, f, w / 2, d / 2),
+    front = walls[0];
+  tracery(
+    front,
+    w / 2,
+    3.1,
+    2.4,
+    6,
+    random() < 0.5 ? pick(warms) : glass,
+    trim,
+  );
+  onWall(
+    front,
+    0x2f3a5a,
+    Array.from({ length: 12 }, (_, i) => [
+      1.1 * Math.cos((i * tau) / 12),
+      1.1 * Math.sin((i * tau) / 12),
+    ]),
+    w / 2,
+    h + 1.9,
+    0.04,
+  );
+  onWall(front, trim, lancet(1.6, 1.5), w / 2, 0.02, 0.05);
+  onWall(front, pick(doors), lancet(1.2, 1.4), w / 2, 0.02, 0.1);
+  for (const wall of walls)
+    onWall(
+      wall,
+      mix(wallColor, moss, 0.45),
+      rect(0.06, wall.length - 0.06, 0.02, 0.8),
+      0,
+      0,
+      0.02,
+    );
+
+  // Buttresses and tall lights along the sides.
+  for (const wall of [walls[1], walls[3]]) {
+    const count = Math.max(3, Math.round(d / 3.2)),
+      step = d / count;
+    for (let c = 0; c <= count; c++) {
+      const u = Math.min(d - 0.36, Math.max(0.36, c * step));
+      ledge(wall, u - 0.3, u + 0.3, 0.02, 0.7, h - 1.4, course);
+      if (c < count)
+        tracery(
+          wall,
+          (c + 0.5) * step,
+          2.4,
+          1.1,
+          5.2,
+          random() < 0.3 ? pick(warms) : glass,
+          trim,
+        );
+    }
+  }
+
+  // Pinnacles on the gable, and the lantern spire on the ridge.
+  for (const side of [-1, 1]) {
+    const c = fr.at(side * (w / 2 + o - 0.2), 0, -d / 2 + 0.25);
+    pinnacle(
+      c[0],
+      h - o * s + t + 0.2 * s - 0.05,
+      c[2],
+      0.2,
+      3,
+      a,
+      course,
+      true,
+    );
+  }
+  const tip = fr.at(0, 0, -d / 2 + 0.25);
+  pinnacle(tip[0], apex - 0.6, tip[2], 0.22, 2.8, a, course);
+  const [lx, , lz] = fr.at(0, 0, -d / 2 + 2.6),
+    oct = (y, rr) => ring(lx, y, lz, rr, 8, a + Math.PI / 8);
+  loft(
+    [
+      oct(apex - 1.4, 0.85),
+      oct(apex + 1.8, 0.85),
+      oct(apex + 1.8, 1.05),
+      oct(apex + 2.1, 1.05),
+      oct(apex + 2.1, 0.8),
+      [[lx, apex + 8, lz]],
+    ],
+    (j) => (j === 2 ? white : j >= 4 ? spireStone : wallColor),
+  );
+  return true;
+}
+
+// A house at (x, z) with its front towards dir; false if it does not fit.
+function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
+  chance(name);
+  const [w, d] = size ?? [between(6, 8.6), between(8.5, 11.5)],
+    n = Math.floor(between(floors[0], floors[1] + 1)),
+    storey = 3.1,
+    h = 0.6 + n * storey + 0.4,
+    pointed = random() < 0.3,
+    s = pointed ? between(2.1, 2.6) : between(1.45, 1.9),
+    o = 0.35,
+    t = Math.max(0.78, o * s + 0.15);
+  const f = unit([dir[0], 0, dir[2]]),
+    a = Math.atan2(f[0], -f[2]),
+    fr = frame([x, 0, z], a),
+    ex = w / 2 + o + 0.45,
+    footprint = [
+      fr.at(-ex, 0, -d / 2 - 0.45),
+      fr.at(ex, 0, -d / 2 - 0.45),
+      fr.at(ex, 0, d / 2 + 0.45),
+      fr.at(-ex, 0, d / 2 + 0.45),
+    ].map(([px, , pz]) => [px, pz]);
+  if (!fits(footprint)) return false;
+  placed.push(footprint);
+
+  // Each house has its own stone, roof and trim.
+  const wallColor = pick(facades),
+    roofColor = pick(slates),
+    plinth = mix(wallColor, moss, between(0.3, 0.6)),
+    course = mix(wallColor, 0x5f6678, between(0.2, 0.35)),
+    trim = mix(wallColor, 0xf2f4f8, 0.45),
+    apex = h + (w / 2) * s + t,
+    roofY = (u) => h + t + (w / 2 - Math.abs(u)) * s,
+    outline = [
+      [-w / 2, 0],
+      [w / 2, 0],
+      [w / 2, h],
+      [w / 2 + o, h - o * s],
+      [w / 2 + o, h - o * s + t],
+      [0, apex],
+      [-w / 2 - o, h - o * s + t],
+      [-w / 2 - o, h - o * s],
+      [-w / 2, h],
+    ];
+  extrude(
+    fr,
+    outline,
+    [
+      [0, 1, 2, 8],
+      [8, 2, 4, 5, 6],
+      [2, 3, 4],
+      [8, 6, 7],
+    ],
+    -d / 2,
+    d / 2,
+    (i) =>
+      i === 4 || i === 5
+        ? roofColor
+        : i === 1 || i === 8
+          ? wallColor
+          : mix(roofColor, 0x1c2130, 0.35),
+    { skip: [0], capColor: wallColor },
+  );
+
+  // Snow on the upper half of both slopes, a little above the slates.
+  for (const side of [-1, 1]) {
+    const nrm = unit(add(scale(fr.U, side * s), [0, 1, 0])),
+      at = (u, v) => add(fr.at(side * u, roofY(u), v), scale(nrm, 0.04)),
+      [u0, u1, v0, v1] = [
+        0.06,
+        (w / 2 + o) * 0.42,
+        -d / 2 + 0.08,
+        d / 2 - 0.08,
+      ];
+    face(white, [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)], nrm);
+  }
+
+  // Windows: dark glass, a few still lit, on a snowy sill.
+  const pane = (wall, u, y, ww, hh) => {
+    onWall(
+      wall,
+      white,
+      rect(-ww / 2 - 0.22, ww / 2 + 0.22, 0, 0.13),
+      u,
+      y - 0.3,
+      0.06,
+    );
+    if (random() < 0.18) {
+      const light = pick(warms);
+      glowing(() => window(wall, u, y, ww, hh, light, mix(light, trim, 0.5)));
+    } else window(wall, u, y, ww, hh, glass, trim);
+  };
+  const corner = (u, v) => fr.at(u, 0, v),
+    frontWall = wallFrame(corner(-w / 2, -d / 2), corner(w / 2, -d / 2), f),
+    backWall = wallFrame(
+      corner(w / 2, d / 2),
+      corner(-w / 2, d / 2),
+      scale(f, -1),
+    ),
+    right = wallFrame(corner(w / 2, -d / 2), corner(w / 2, d / 2), fr.U),
+    left = wallFrame(
+      corner(-w / 2, d / 2),
+      corner(-w / 2, -d / 2),
+      scale(fr.U, -1),
+    );
+
+  // A darker plinth, weathered at the foot of every wall.
+  for (const wall of [frontWall, backWall, left, right])
+    onWall(wall, plinth, rect(0.06, wall.length - 0.06, 0.02, 0.7), 0, 0, 0.02);
+
+  // Pilasters at the front corners, string courses between the floors.
+  ledge(frontWall, 0.03, 0.5, 0.02, 0.25, h - 0.6, course);
+  ledge(frontWall, w - 0.5, w - 0.03, 0.02, 0.25, h - 0.6, course);
+  for (const wall of [left, right])
+    ledge(wall, 0.1, d - 0.1, h - 0.95, 0.22, 0.3, course);
+  const balcony = n >= 3 && random() < 0.3,
+    oriel = !balcony && n >= 3 && random() < 0.3;
+  const columns = Math.max(2, Math.floor((w - 1) / 2));
+  for (const [wall, isFront] of [
+    [frontWall, true],
+    [backWall, false],
+  ]) {
+    for (let k = 0; k < n; k++) {
+      const y = 0.6 + k * storey + (k ? 0.7 : 0.5);
+      for (let c = 0; c < columns; c++) {
+        const u = ((c + 0.5) * w) / columns;
+        if (isFront && k === 0 && Math.abs(u - w / 2) < 1.7) continue;
+        if (
+          isFront &&
+          oriel &&
+          (k === 1 || k === 2) &&
+          Math.abs(u - w / 2) < 1.6
+        )
+          continue;
+        if (isFront || back || random() < 0.55)
+          pane(wall, u, y, 0.95, k ? 2.1 : 1.8);
+      }
+      if (!k) continue;
+      const yc = 0.6 + k * storey + 0.15;
+      if (!isFront)
+        onWall(wall, course, rect(0.05, w - 0.05, 0, 0.18), 0, yc, 0.03);
+      else if (!(balcony && k === 2))
+        ledge(wall, 0.52, w - 0.52, yc, 0.18, 0.22, course);
+    }
+
+    // The gable: a tall window and an oculus.
+    pane(wall, w / 2, h + 0.4, 1.1, Math.min(2.6, (w / 2) * s * 0.55));
+    const r = 0.38;
+    onWall(
+      wall,
+      trim,
+      Array.from({ length: 8 }, (_, i) => [
+        r * Math.cos((i * tau) / 8),
+        r * Math.sin((i * tau) / 8),
+      ]),
+      w / 2,
+      h + (w / 2) * s * 0.72,
+      0.05,
+    );
+  }
+
+  // The door in the middle of the front, up a stone step.
+  const lf = {
+    U: frontWall.U,
+    W: f,
+    at: (u, y, v) => add(frontWall.at(u, y), scale(f, v)),
+  };
+  onWall(frontWall, trim, lancet(1.9, 1.7), w / 2, 0.02, 0.05);
+  onWall(frontWall, pick(doors), lancet(1.4, 1.6), w / 2, 0.02, 0.1);
+  cube(
+    lf,
+    w / 2 - 1.1,
+    w / 2 + 1.1,
+    0,
+    0.2,
+    0.035,
+    0.63,
+    plinth,
+    mix(plinth, white, 0.5),
+  );
+
+  // A lantern on an iron bracket beside the door.
+  if (random() < 0.45) {
+    const u = w / 2 + (random() < 0.5 ? -1.45 : 1.45);
+    ledge(frontWall, u - 0.15, u + 0.15, 2.3, 0.5, 0.08, iron);
+    extrude(
+      lf,
+      [
+        [u - 0.11, 2.37],
+        [u + 0.11, 2.37],
+        [u + 0.11, 2.7],
+        [u - 0.11, 2.7],
+      ],
+      [[0, 1, 2, 3]],
+      0.17,
+      0.41,
+      lamp,
+      { skip: [0, 2], capColor: lamp, glow: true },
+    );
+    const c = lf.at(u, 2.7, 0.29);
+    loft(
+      [ring(c[0], 2.7, c[2], 0.2, 4, a + Math.PI / 4), [[c[0], 2.95, c[2]]]],
+      iron,
+      {
+        bottom: true,
+      },
+    );
+  }
+
+  // A balcony with a stone parapet on the second floor.
+  if (balcony) {
+    const y = 0.6 + 2 * storey;
+    ledge(frontWall, w / 2 - 1.3, w / 2 + 1.3, y - 0.05, 0.75, 0.2, course);
+    cube(
+      lf,
+      w / 2 - 1.25,
+      w / 2 + 1.25,
+      y + 0.14,
+      y + 1.05,
+      0.6,
+      0.72,
+      trim,
+      white,
+    );
+    for (const u of [w / 2 - 1.25, w / 2 + 1.13])
+      cube(lf, u, u + 0.12, y + 0.14, y + 1.05, 0.04, 0.598, trim, white);
+  }
+
+  // An oriel over the door: two floors of glass on a stone corbel.
+  if (oriel) {
+    const y0 = 0.6 + storey + 0.1,
+      y1 = 0.6 + 3 * storey - 0.4,
+      [u0, u1] = [w / 2 - 1, w / 2 + 1];
+    cube(lf, u0, u1, y0, y1, 0.002, 0.8, wallColor, white, []);
+    extrude(
+      {
+        U: f,
+        W: frontWall.U,
+        at: (u, y, v) => add(frontWall.at(v, y), scale(f, u)),
+      },
+      [
+        [0.002, y0 - 0.002],
+        [0.002, y0 - 0.9],
+        [0.8, y0 - 0.002],
+      ],
+      [[0, 1, 2]],
+      u0 + 0.1,
+      u1 - 0.1,
+      course,
+    );
+    const face1 = wallFrame(lf.at(u0, 0, 0.8), lf.at(u1, 0, 0.8), f);
+    for (let k = 0; k < 2; k++)
+      paneOn(face1, 1, y0 + 0.55 + k * storey, 0.8, 1.8, trim, 0.35);
+    for (const [p0, p1, nn] of [
+      [lf.at(u1, 0, 0.8), lf.at(u1, 0, 0.002), frontWall.U],
+      [lf.at(u0, 0, 0.002), lf.at(u0, 0, 0.8), scale(frontWall.U, -1)],
+    ]) {
+      const sw = wallFrame(p0, p1, nn);
+      for (let k = 0; k < 2; k++)
+        paneOn(sw, 0.4, y0 + 0.55 + k * storey, 0.3, 1.5, trim, 0.35);
+    }
+  }
+
+  // Side windows along the depth, string courses and corner pilasters,
+  // and now and then a lantern on the wall.
+  const along = Math.max(2, Math.floor(d / 2.6));
+  for (const wall of [left, right, backWall]) {
+    for (let k = 1; k < n; k++)
+      onWall(
+        wall,
+        course,
+        rect(0.5, wall.length - 0.5, 0, 0.18),
+        0,
+        0.6 + k * storey + 0.15,
+        0.03,
+      );
+    for (const u of [0.06, wall.length - 0.45])
+      onWall(wall, course, rect(u, u + 0.39, 0.72, h - 1), 0, 0, 0.025);
+  }
+  if (random() < 0.3) {
+    const wall = random() < 0.5 ? left : right,
+      u = (Math.floor(along / 2) * d) / along,
+      sf = {
+        U: wall.U,
+        W: wall.n,
+        at: (uu, y, v) => add(wall.at(uu, y), scale(wall.n, v)),
+      };
+    ledge(wall, u - 0.15, u + 0.15, 3.0, 0.5, 0.08, iron);
+    extrude(
+      sf,
+      [
+        [u - 0.11, 3.07],
+        [u + 0.11, 3.07],
+        [u + 0.11, 3.4],
+        [u - 0.11, 3.4],
+      ],
+      [[0, 1, 2, 3]],
+      0.17,
+      0.41,
+      lamp,
+      { skip: [0, 2], capColor: lamp, glow: true },
+    );
+    const c = sf.at(u, 3.4, 0.29);
+    loft(
+      [
+        ring(
+          c[0],
+          3.4,
+          c[2],
+          0.2,
+          4,
+          Math.atan2(wall.U[2], wall.U[0]) + Math.PI / 4,
+        ),
+        [[c[0], 3.65, c[2]]],
+      ],
+      iron,
+      {
+        bottom: true,
+      },
+    );
+  }
+  for (const wall of [left, right])
+    for (let k = 0; k < n; k++)
+      for (let c = 0; c < along; c++)
+        if (random() < 0.8)
+          pane(
+            wall,
+            ((c + 0.5) * d) / along,
+            0.6 + k * storey + 0.7,
+            0.85,
+            1.9,
+          );
+
+  // A chimney on one slope, and a finial over the front gable.
+  const side = random() < 0.5 ? -1 : 1,
+    cu = side * w * 0.25,
+    cv = between(-d / 4, d / 4),
+    roofAt = h + (w / 2 - Math.abs(cu) - 0.4) * s;
+  cube(
+    fr,
+    cu - 0.4,
+    cu + 0.4,
+    roofAt - 0.3,
+    apex + 0.6,
+    cv - 0.5,
+    cv + 0.5,
+    course,
+    white,
+    [0, 2],
+  );
+  cube(
+    fr,
+    cu - 0.5,
+    cu + 0.5,
+    apex + 0.6,
+    apex + 0.85,
+    cv - 0.6,
+    cv + 0.6,
+    mix(course, 0x1c2130, 0.3),
+    white,
+    [],
+  );
+  if (pointed || random() < 0.55) {
+    const tip = fr.at(0, 0, -d / 2 + 0.25);
+    pinnacle(tip[0], apex - 0.6, tip[2], 0.2, 2.5, a, wallColor);
+  }
+  if (pointed)
+    for (const sd of [-1, 1]) {
+      const c = fr.at(sd * (w / 2 + o - 0.2), 0, -d / 2 + 0.25);
+      pinnacle(
+        c[0],
+        h - o * s + t + 0.2 * s - 0.05,
+        c[2],
+        0.18,
+        2.2,
+        a,
+        course,
+        true,
+      );
+    }
+
+  // Shed dormers on the slopes, with a window under a snowy top.
+  for (const sd of [-1, 1]) {
+    if (random() > 0.6) continue;
+    const vd = between(-d / 2 + 1.5, d / 2 - 1.5);
+    if (sd === side && Math.abs(vd - cv) < 1.4) continue;
+    const uf = w / 2 - 0.55,
+      y1 = roofY(uf) + 1.2,
+      ub = uf - 1.5 / s;
+    extrude(
+      fr,
+      [
+        [sd * uf, roofY(uf) - 0.3],
+        [sd * uf, y1],
+        [sd * ub, y1],
+      ],
+      [[0, 1, 2]],
+      vd - 0.65,
+      vd + 0.65,
+      (i) => (i === 1 ? white : wallColor),
+      { capColor: wallColor },
+    );
+    const dw = wallFrame(
+      fr.at(sd * uf, 0, sd > 0 ? vd - 0.65 : vd + 0.65),
+      fr.at(sd * uf, 0, sd > 0 ? vd + 0.65 : vd - 0.65),
+      scale(fr.U, sd),
+    );
+    if (random() < 0.25)
+      glowing(() =>
+        window(dw, 0.65, roofY(uf) + 0.22, 0.55, 0.75, pick(warms), trim),
+      );
+    else window(dw, 0.65, roofY(uf) + 0.22, 0.55, 0.75, glass, trim);
+  }
+  return true;
+}
+
+{
+  // Round the square, then along the street to the gate: straight rows
+  // from a corner, along a direction, the fronts towards facing.
+  // Which kind of building, its size, and how far it reaches across.
+  function kind(depth, grand) {
+    const roll = random();
+    if (roll < (grand ? 0.3 : 0.1)) {
+      const w = between(11, 14);
+      return {
+        type: "palazzo",
+        w,
+        d: Math.min(depth[1] + 1, between(10, 12)),
+        ex: w / 2 + 0.6,
+      };
+    }
+    if (roll < (grand ? 0.42 : 0.25)) {
+      const w = between(4.6, 5.6);
+      return { type: "tower", w, d: w, ex: w / 2 + 0.75 };
+    }
+    if (roll < (grand ? 0.45 : 0.29)) {
+      const w = between(7, 8);
+      return { type: "chapel", w, d: between(12, 13.5), ex: w / 2 + 1.2 };
+    }
+    const w = between(5.8, 8.4);
+    return { type: "house", w, d: between(...depth), ex: w / 2 + 0.85 };
+  }
+
+  function build(b, p, dir, name, floors, back) {
+    if (b.type === "palazzo") return palazzo(p[0], p[2], dir, name, b.w, b.d);
+    if (b.type === "tower") return towerHouse(p[0], p[2], dir, name, b.w);
+    if (b.type === "chapel") return chapel(p[0], p[2], dir, name, b.w, b.d);
+    return house(p[0], p[2], dir, name, { floors, back, size: [b.w, b.d] });
+  }
+
+  function line(start, along, facing, length, prefix, floors) {
+    let pos = 0,
+      i = 0;
+    while (pos < length) {
+      const name = `${prefix} ${i++}`;
+      chance(name);
+      const b = kind([8.5, 11], true),
+        half = b.ex;
+      if (pos + 2 * half > length) break;
+      const p = add(
+        add(start, scale(along, pos + half)),
+        scale(facing, -b.d / 2),
+      );
+      build(b, p, facing, name, floors, true);
+      pos += 2 * half;
+    }
+  }
+  for (const s of [-1, 1]) {
+    line([s * 15.6, 0, -25], [0, 0, 1], [-s, 0, 0], 47, `square ${s}`, [4, 5]);
+    line([s * 7, 0, -27], [0, 0, -1], [-s, 0, 0], 48, `street ${s}`, [3, 4]);
+  }
+
+  // The quay round the lake, then streets that wind out to the walls and
+  // lanes that wander round the city between them. Every street is kept
+  // free as it is laid out; the houses line both sides, fronts to the
+  // street, and the blocks between them close in courtyards.
+  const lanes = [],
+    squares = [];
+  const keep = (pts, half) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [p, q] = [pts[i], pts[i + 1]],
+        d = unit([q[0] - p[0], 0, q[1] - p[1]]),
+        n = [-d[2] * half, d[0] * half],
+        e = [d[0] * 0.6, d[2] * 0.6];
+      reserved.push([
+        [p[0] - e[0] + n[0], p[1] - e[1] + n[1]],
+        [q[0] + e[0] + n[0], q[1] + e[1] + n[1]],
+        [q[0] + e[0] - n[0], q[1] + e[1] - n[1]],
+        [p[0] - e[0] - n[0], p[1] - e[1] - n[1]],
+      ]);
+    }
+  };
+  const around = (r, from, to, step = 2) => {
+    const pts = [];
+    for (let deg = from; deg <= to; deg += step) {
+      const t = (deg * Math.PI) / 180;
+      pts.push([C[0] + r(t) * Math.cos(t), C[2] + r(t) * Math.sin(t)]);
+    }
+    return pts;
+  };
+  const outwards = (deg, phase, r0 = 44, r1 = 124) => {
+    const pts = [];
+    for (let r = r0; r <= r1; r += 4) {
+      const t =
+        (deg * Math.PI) / 180 +
+        (4 * Math.sin(r / 16 + phase) + 0.8 * Math.sin(r / 7 + 2 * phase)) / r;
+      pts.push([C[0] + r * Math.cos(t), C[2] + r * Math.sin(t)]);
+    }
+    return pts;
+  };
+
+  // Streets out from the quay, bending as they go; two branch off the
+  // middle lanes instead.
+  const spokes = [
+    [-58, 0.4, 44],
+    [-24, 2.1, 44],
+    [12, 4.2, 44],
+    [168, 1.3, 44],
+    [204, 3.4, 44],
+    [236, 5.1, 44],
+    [-41, 0.9, 64],
+    [190, 2.7, 90],
+    [26, 3.9, 90],
+  ];
+  for (const [deg, phase, r0] of spokes)
+    lanes.push({ pts: outwards(deg, phase, r0), half: 3, floors: [3, 5] });
+
+  // Lanes round the city in arcs from one street to the next, each at its
+  // own distance and with its own bends, so that the blocks are uneven.
+  const breaks = [-80, -58, -24, 12, 40, 75, 105, 140, 168, 204, 236, 260];
+  [
+    [61, 1.2, [3, 5]],
+    [88.5, 1.5, [2, 4]],
+    [119, 0.5, [2, 3]],
+  ].forEach(([R, jog, floors], k) => {
+    for (let j = 0; j + 1 < breaks.length; j++) {
+      const mid = ((breaks[j] + breaks[j + 1]) * Math.PI) / 360,
+        mx = C[0] + R * Math.cos(mid),
+        mz = C[2] + R * Math.sin(mid);
+      if (Math.abs(mx) < 40 && mz > 98) continue;
+      chance(`arc ${k} ${j}`);
+      const base = R + between(-jog, jog),
+        amp = between(0.3, 1) * jog,
+        phase = random() * tau,
+        waves = Math.floor(between(3, 7));
+      lanes.push({
+        pts: around(
+          (t) => base + amp * Math.sin(waves * t + phase),
+          breaks[j] - 1,
+          breaks[j + 1] + 1,
+          2,
+        ),
+        half: k < 2 ? 2.8 : 2.6,
+        floors,
+      });
+    }
+  });
+  for (const lane of lanes) keep(lane.pts, lane.half);
+
+  // Small squares where some of the lanes cross.
+  for (const [deg, r] of [
+    [-24, 66],
+    [168, 90],
+    [12, 112],
+    [236, 64],
+  ]) {
+    const t = (deg * Math.PI) / 180,
+      c = [C[0] + r * Math.cos(t), C[2] + r * Math.sin(t)];
+    reserved.push(
+      Array.from({ length: 8 }, (_, i) => [
+        c[0] + 8 * Math.cos((i * tau) / 8),
+        c[1] + 8 * Math.sin((i * tau) / 8),
+      ]),
+    );
+    squares.push(c);
+  }
+
+  // A row of buildings along one side of a street, from its first point.
+  function front(pts, side, half, prefix, floors, depth = [7, 10]) {
+    const lengths = [0];
+    for (let i = 1; i < pts.length; i++)
+      lengths.push(
+        lengths[i - 1] +
+          Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]),
+      );
+    const total = lengths.at(-1),
+      at = (s) => {
+        let i = 1;
+        while (i < pts.length - 1 && lengths[i] < s) i++;
+        const [p, q] = [pts[i - 1], pts[i]],
+          t = (s - lengths[i - 1]) / (lengths[i] - lengths[i - 1]),
+          d = unit([q[0] - p[0], 0, q[1] - p[1]]);
+        return {
+          p: [p[0] + (q[0] - p[0]) * t, 0, p[1] + (q[1] - p[1]) * t],
+          n: [-d[2] * side, 0, d[0] * side],
+        };
+      };
+    let s0 = 0,
+      i = 0;
+    while (s0 < total) {
+      const name = `${prefix} ${i++}`;
+      chance(name);
+      const b = kind(depth, false);
+      if (s0 + 2 * b.ex > total) break;
+      const { p, n } = at(s0 + b.ex),
+        c = add(
+          p,
+          scale(n, half + 0.6 + b.d / 2 + (b.type === "tower" ? 0.75 : 0.45)),
+        );
+      if (build(b, c, scale(n, -1), name, floors, false))
+        s0 += 2 * b.ex + 0.05 + random() * 0.3;
+      else s0 += 1.2;
+    }
+  }
+  front(
+    around(() => 40, -80, 260),
+    -1,
+    3.8,
+    "quay",
+    [4, 5],
+    [8, 11],
+  );
+  lanes.forEach(({ pts, half, floors }, k) => {
+    for (const side of [-1, 1])
+      front(pts, side, half, `lane ${k} ${side}`, floors);
+  });
+}
+
+// ── The square ──────────────────────────────────────────────────────
+// Swept paving on the square and along the street to the gate, a votive
+// column in the middle and lanterns at the corners.
+prism(
+  [
+    [-15, -25],
+    [-4.8, -25],
+    [-4.8, -73],
+    [4.8, -73],
+    [4.8, -25],
+    [15, -25],
+    [15, 22],
+    [-15, 22],
+  ],
+  [
+    [1, 2, 3, 4],
+    [6, 7, 0, 1, 4, 5],
+  ],
+  0,
+  pave,
+  0x8a8790,
+  0xb9b6b3,
+);
+
+// Joints of darker stone across the paving, in large squares: long ones
+// along Z, short ones between them, clear by 2 mm.
+const joint = (k) => -14 + k * 4.6;
+for (let i = 0; i < 7; i++)
+  block(
+    joint(i) - 0.15,
+    joint(i) + 0.15,
+    pave,
+    pave + 0.02,
+    -24.6,
+    21.6,
+    0x7a7880,
+  );
+for (let i = 0; i < 11; i++)
+  for (let k = -1; k < 7; k++)
+    block(
+      k < 0 ? -14.6 : joint(k) + 0.152,
+      k < 6 ? joint(k + 1) - 0.152 : 14.6,
+      pave,
+      pave + 0.02,
+      -23 + i * 4.4 - 0.15,
+      -23 + i * 4.4 + 0.15,
+      0x7a7880,
+    );
+
+// Stone benches and a well on the square.
+for (const [x, z, along] of [
+  [-9.5, 8, false],
+  [9.5, 8, false],
+  [-9.5, 15.5, false],
+  [9.5, 15.5, false],
+  [-4.5, -17, true],
+  [4.5, -17, true],
+]) {
+  const [hx, hz] = along ? [0.95, 0.3] : [0.3, 0.95],
+    [lx, lz] = along ? [0.75, 0] : [0, 0.75];
+  for (const s of [-1, 1])
+    block(
+      x + s * lx - 0.16,
+      x + s * lx + 0.16,
+      pave - 0.01,
+      0.45,
+      z + s * lz - 0.16,
+      z + s * lz + 0.16,
+      0x8f8c92,
+      0x8f8c92,
+      false,
+      false,
+    );
+  block(x - hx, x + hx, 0.45, 0.55, z - hz, z + hz, 0xa8a5a6, white, true);
+}
+{
+  const [x, z] = [-7, 1.5],
+    oct = (y, r) => ring(x, y, z, r, 8, Math.PI / 8);
+  loft(
+    [oct(pave - 0.01, 1.15), oct(0.9, 1.15), oct(0.9, 0.85), oct(0.78, 0.85)],
+    (j) => (j === 1 ? white : j === 2 ? 0x8f8c92 : 0xa8a5a6),
+  );
+  for (const s of [-1, 1])
+    block(
+      x + s * 0.95 - 0.07,
+      x + s * 0.95 + 0.07,
+      0.89,
+      2.4,
+      z - 0.07,
+      z + 0.07,
+      iron,
+      iron,
+      false,
+      false,
+    );
+  block(x - 1.07, x + 1.07, 2.4, 2.5, z - 0.09, z + 0.09, iron, white, true);
+  loft([ring(x, 2.5, z, 0.25, 4, Math.PI / 4), [[x, 2.9, z]]], iron, {
+    bottom: true,
+  });
+}
+
+for (const [x, z] of [
+  [-13.5, -23.5],
+  [13.5, -23.5],
+  [-13.5, 20.5],
+  [13.5, 20.5],
+  [-3.6, -38],
+  [3.6, -50],
+  [-3.6, -62],
+])
+  lantern([x, pave, z]);
+
+// The votive column: steps, a niche stage with gables, a slender shaft
+// and a lantern crowned by a crescent.
+{
+  const [x, z] = [0, -9],
+    oct = (y, r) => ring(x, y, z, r, 8, Math.PI / 8);
+  loft(
+    [
+      oct(pave, 3.4),
+      oct(0.36, 3.4),
+      oct(0.36, 2.8),
+      oct(0.66, 2.8),
+      oct(0.66, 2.2),
+      oct(0.96, 2.2),
+      oct(0.96, 1.5),
+      oct(3.6, 1.5),
+      oct(3.6, 1.75),
+      oct(3.9, 1.75),
+    ],
+    (j) => (j % 2 === 1 ? white : j === 6 ? stone : grey),
+  );
+  const base = oct(0.96, 1.5);
+  for (let i = 0; i < 8; i++) {
+    const w = wallFrame(base[i], base[(i + 1) % 8]);
+    onWall(w, 0x46506a, lancet(0.75, 0.9, 3), w.length / 2, 0.35, 0.04);
+  }
+  const top = oct(3.9, 1.75);
+  for (let i = 0; i < 8; i += 2) {
+    const t0 = top[i],
+      t1 = top[(i + 1) % 8],
+      g = wallFrame(t0, t1),
+      gf = {
+        U: g.U,
+        W: scale(g.n, -1),
+        at: (u, yy, v) =>
+          add(add(t0, scale(g.U, u)), add([0, yy - 3.9, 0], scale(g.n, -v))),
+      };
+    extrude(
+      gf,
+      [
+        [0.12, 3.9],
+        [g.length - 0.12, 3.9],
+        [g.length / 2, 5.3],
+      ],
+      [[0, 1, 2]],
+      0.04,
+      0.3,
+      (k) => (k === 0 ? stone : white),
+      { skip: [0], capColor: stone },
+    );
+    const c = ring(x, 3.9, z, 1.45, 8, Math.PI / 8)[(i + 1) % 8];
+    pinnacle(c[0], 3.9, c[2], 0.13, 2.4, Math.PI / 8 + ((i + 1) * tau) / 8);
+  }
+  loft(
+    [oct(3.9, 0.55), oct(11.5, 0.42), oct(11.5, 0.7), oct(11.8, 0.7)],
+    (j) => (j === 2 ? white : stone),
+  );
+  glowing(() => loft([oct(11.8, 0.45), oct(12.7, 0.45)], lamp, { top: false }));
+  loft(
+    [oct(12.7, 0.75), oct(12.95, 0.75), oct(12.95, 0.6), [[x, 15.2, z]]],
+    (j) => (j === 1 ? white : stone),
+    { bottom: true },
+  );
+
+  // The crescent, a thin solid facing the square, its horns up.
+  const arc = (r, cy, from, to) =>
+      Array.from({ length: 9 }, (_, i) => {
+        const t = Math.PI * (from + ((to - from) * i) / 8);
+        return [-r * Math.cos(t), cy - r * Math.sin(t)];
+      }),
+    outline = [
+      ...arc(0.65, 15.65, 0.15, 0.85),
+      ...arc(0.45, 15.75, 0.85, 0.15),
+    ],
+    pieces = Array.from({ length: 8 }, (_, i) => [i, i + 1, 16 - i, 17 - i]);
+  extrude(
+    { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [x + u, y, z + v] },
+    outline,
+    pieces,
+    -0.06,
+    0.06,
+    pale,
+  );
+}
+
+// ── The walls ───────────────────────────────────────────────────────
+// A ring of walls with merlons and square towers under steep roofs; the
+// gate opens to the south, at the end of the street.
+const wallIn = wallR - 1.25,
+  wallOut = wallR + 1.25,
+  wallTop = 9;
+
+function tower(u0, u1, a, half, h, roof) {
+  const at = (u, v) => [
+      C[0] + u * Math.cos(a) - v * Math.sin(a),
+      C[2] + u * Math.sin(a) + v * Math.cos(a),
+    ],
+    corners = [at(u0, -half), at(u1, -half), at(u1, half), at(u0, half)];
+  prism(corners, [[0, 1, 2, 3]], 0, h, stone, white, false);
+  const cx = (u0 + u1) / 2,
+    [px, pz] = at(cx, 0),
+    eave = (u1 - u0) / 2 + 0.3;
+  loft(
+    [
+      ring(px, h, pz, eave * Math.SQRT2, 4, a + Math.PI / 4),
+      ring(px, h + 0.4, pz, eave * Math.SQRT2, 4, a + Math.PI / 4),
+      [[px, h + roof, pz]],
+    ],
+    (j) => (j === 1 ? white : slate),
+    { bottom: true },
+  );
+
+  // Arrow slits on the outer face and the inner one.
+  for (const [u, n] of [
+    [u1, 1],
+    [u0, -1],
+  ]) {
+    const p0 = at(u, -n * half),
+      p1 = at(u, n * half),
+      w = wallFrame([p0[0], 0, p0[1]], [p1[0], 0, p1[1]]);
+    for (const y of [h * 0.45, h * 0.75])
+      onWall(w, 0x232a3c, lancet(0.5, 1.2, 2), w.length / 2, y, 0.05);
+  }
+}
+
+{
+  const gateHalf = 11,
+    towerHalf = 4,
+    towerAngles = [-60, -30, 0, 30, 60, 90, 120, 150, 180, 210, 240].map(
+      (d) => (d * Math.PI) / 180,
+    );
+
+  // A stretch of wall between two side planes: each end lies on the side
+  // of a tower, an offset along the tangent of the angle a.
+  const point = (a, r, side) => {
+    const base = [C[0] + r * Math.cos(a), 0, C[2] + r * Math.sin(a)];
+    return add(base, scale([-Math.sin(a), 0, Math.cos(a)], side));
+  };
+
+  function stretch(a0, s0, a1, s1) {
+    const n = Math.max(2, Math.round((a1 - a0) / 0.1)),
+      at = (i, r, y) => {
+        const a = a0 + ((a1 - a0) * i) / n,
+          side = i === 0 ? s0 : i === n ? s1 : 0;
+        const p = side
+          ? i === 0
+            ? atSide(a0, r, s0)
+            : atSide(a1, r, s1)
+          : point(a, r, 0);
+        return [p[0], y, p[2]];
+      };
+    for (let i = 0; i < n; i++) {
+      const mid = point(a0 + ((a1 - a0) * (i + 0.5)) / n, 1, 0),
+        o = sub(mid, [C[0], 0, C[2]]);
+      face(
+        wallStone,
+        [
+          at(i, wallOut, 0),
+          at(i + 1, wallOut, 0),
+          at(i + 1, wallOut, wallTop),
+          at(i, wallOut, wallTop),
+        ],
+        o,
+      );
+
+      // Machicolations: a gallery on corbels under the merlons, and a
+      // weathered foot.
+      const outside = wallFrame(
+        at(i, wallOut, 0),
+        at(i + 1, wallOut, 0),
+        unit(o),
+      );
+      onWall(
+        outside,
+        mix(wallStone, moss, 0.5),
+        rect(0.06, outside.length - 0.06, 0.02, 1.6),
+        0,
+        0,
+        0.02,
+      );
+      ledge(
+        outside,
+        0.3,
+        outside.length - 0.3,
+        wallTop - 0.75,
+        0.5,
+        0.7,
+        wallStone,
+      );
+      const corbels = Math.floor((outside.length - 0.8) / 1.25);
+      for (let c = 0; c < corbels; c++) {
+        const u = 0.4 + ((c + 0.5) * (outside.length - 0.8)) / corbels;
+        extrude(
+          {
+            U: outside.n,
+            W: outside.U,
+            at: (uu, yy, v) => add(outside.at(v, yy), scale(outside.n, uu)),
+          },
+          [
+            [-0.03, wallTop - 1.55],
+            [0.12, wallTop - 1.55],
+            [0.45, wallTop - 0.752],
+            [-0.03, wallTop - 0.752],
+          ],
+          [[0, 1, 2, 3]],
+          u - 0.15,
+          u + 0.15,
+          mix(wallStone, 0x1c2130, 0.15),
+          { skip: [3] },
+        );
+      }
+      face(
+        0xb5bdcc,
+        [
+          at(i, wallIn, 0),
+          at(i + 1, wallIn, 0),
+          at(i + 1, wallIn, wallTop),
+          at(i, wallIn, wallTop),
+        ],
+        scale(o, -1),
+      );
+      face(
+        white,
+        [
+          at(i, wallIn, wallTop),
+          at(i + 1, wallIn, wallTop),
+          at(i + 1, wallOut, wallTop),
+          at(i, wallOut, wallTop),
+        ],
+        [0, 1, 0],
+      );
+
+      // Merlons along the outer edge.
+      const p = at(i, wallOut, wallTop),
+        q = at(i + 1, wallOut, wallTop),
+        len = Math.hypot(...sub(q, p)),
+        count = Math.floor(len / 2.4),
+        dir = unit(sub(q, p)),
+        inward = unit(scale(o, -1));
+      for (let k = 0; k < count; k++) {
+        const c = add(p, scale(dir, ((k + 0.5) * len) / count)),
+          ff = {
+            U: dir,
+            W: inward,
+            at: (u, y, v) =>
+              add(
+                c,
+                add(scale(dir, u), add([0, y - wallTop, 0], scale(inward, v))),
+              ),
+          };
+        cube(ff, -0.45, 0.45, wallTop, wallTop + 1.1, 0.05, 0.6, stone, white);
+      }
+    }
+    face(
+      stone,
+      [
+        at(0, wallIn, 0),
+        at(0, wallOut, 0),
+        at(0, wallOut, wallTop),
+        at(0, wallIn, wallTop),
+      ],
+      [Math.sin(a0), 0, -Math.cos(a0)],
+    );
+    face(
+      stone,
+      [
+        at(n, wallIn, 0),
+        at(n, wallOut, 0),
+        at(n, wallOut, wallTop),
+        at(n, wallIn, wallTop),
+      ],
+      [-Math.sin(a1), 0, Math.cos(a1)],
+    );
+  }
+
+  // The end beside a gate tower lies on the plane x = ±gateHalf.
+  function atSide(a, r, side) {
+    if (Math.abs(side) > 50) {
+      const x = Math.sign(side) * gateHalf,
+        z = C[2] - Math.sqrt(r * r - x * x);
+      return [x, 0, z];
+    }
+    return point(a, r, side);
+  }
+
+  const gateA = (x) => Math.atan2(-Math.sqrt(wallR * wallR - x * x), x),
+    west = gateA(-gateHalf) + tau,
+    east = gateA(gateHalf);
+  const stops = [[east, 99], ...towerAngles.map((a) => [a, 0]), [west, -99]];
+  for (let i = 0; i + 1 < stops.length; i++) {
+    const [a0, k0] = stops[i],
+      [a1, k1] = stops[i + 1];
+    stretch(a0, k0 ? 99 : towerHalf + 0.002, a1, k1 ? -99 : -towerHalf - 0.002);
+  }
+  towerAngles.forEach((a) => tower(wallR - 4, wallR + 4, a, towerHalf, 15, 9));
+
+  // The gate: two towers with machicolations, merlons and corner
+  // turrets round a pointed roof, and between them a deep vaulted
+  // passage, ribbed, closed by a portcullis half raised, with the arms
+  // of the city over the arch.
+  const gz0 = -71.5,
+    gz1 = -64.5,
+    gh = 19,
+    vault = (u) => 5 + 3.6 * (1 - Math.abs(u / 5)) ** 0.62;
+  for (const s of [-1, 1]) {
+    const x0 = s > 0 ? 5 : -gateHalf,
+      x1 = s > 0 ? gateHalf : -5,
+      cx = (x0 + x1) / 2,
+      cz = (gz0 + gz1) / 2;
+    block(x0, x1, 0, gh, gz0, gz1, wallStone, white);
+    const faces = [
+      wallAt(x0, gz0, x1, gz0, 0),
+      wallAt(x1, gz0, x1, gz1, 0),
+      wallAt(x1, gz1, x0, gz1, 0),
+      wallAt(x0, gz1, x0, gz0, 0),
+    ];
+    faces.forEach((w, i) => {
+      const inner = (s > 0 && i === 3) || (s < 0 && i === 1);
+      if (inner) return;
+      for (const u of [1.35, w.length - 1.35]) {
+        tracery(w, u, 6, 1, 3.8);
+        tracery(w, u, 11, 1, 3.8);
+      }
+      for (const y of [5.45, 10.35, 15.35])
+        ledge(w, 0.36, w.length - 0.36, y, 0.19, 0.21, course);
+      plinthOn(w, 1.6, mix(wallStone, moss, 0.5));
+      for (const y of i % 2 ? [11.5] : [6, 11])
+        onWall(w, 0x232a3c, lancet(0.5, 1.4, 2), w.length / 2, y, 0.05);
+      ledge(w, 0.3, w.length - 0.3, gh - 1.4, 0.55, 0.7, wallStone);
+      const count = Math.floor((w.length - 0.8) / 1.1);
+      for (let c = 0; c < count; c++) {
+        const u = 0.4 + ((c + 0.5) * (w.length - 0.8)) / count;
+        extrude(
+          {
+            U: w.n,
+            W: w.U,
+            at: (uu, yy, v) => add(w.at(v, yy), scale(w.n, uu)),
+          },
+          [
+            [-0.03, gh - 2.2],
+            [0.12, gh - 2.2],
+            [0.5, gh - 1.402],
+            [-0.03, gh - 1.402],
+          ],
+          [[0, 1, 2, 3]],
+          u - 0.14,
+          u + 0.14,
+          mix(wallStone, 0x1c2130, 0.15),
+          { skip: [3] },
+        );
+      }
+      if (i === 0 || i === 2) niche(w, w.length / 2, 1.3);
+    });
+
+    // Merlons between the turrets, the turrets, and a pointed roof.
+    const top = [
+      [x0 + 1.7, gz0 + 0.05, x1 - 1.7, gz0 + 0.45],
+      [x0 + 1.7, gz1 - 0.45, x1 - 1.7, gz1 - 0.05],
+      [x0 + 0.05, gz0 + 1.7, x0 + 0.45, gz1 - 1.7],
+      [x1 - 0.45, gz0 + 1.7, x1 - 0.05, gz1 - 1.7],
+    ];
+    for (const [ax, az, bx, bz] of top) {
+      block(ax, bx, gh, gh + 0.6, az, bz, wallStone, white);
+      const along = bx - ax > bz - az,
+        len = along ? bx - ax : bz - az,
+        count = Math.floor(len / 1.1);
+      for (let k = 0; k < count; k++) {
+        const t = ((k + 0.5) * len) / count;
+        if (along)
+          block(
+            ax + t - 0.28,
+            ax + t + 0.28,
+            gh + 0.59,
+            gh + 1.3,
+            az + 0.03,
+            bz - 0.03,
+            wallStone,
+            white,
+          );
+        else
+          block(
+            ax + 0.03,
+            bx - 0.03,
+            gh + 0.59,
+            gh + 1.3,
+            az + t - 0.28,
+            az + t + 0.28,
+            wallStone,
+            white,
+          );
+      }
+    }
+    for (const [tx, tz] of [
+      [x0 + 0.85, gz0 + 0.85],
+      [x1 - 0.85, gz0 + 0.85],
+      [x0 + 0.85, gz1 - 0.85],
+      [x1 - 0.85, gz1 - 0.85],
+    ]) {
+      const rim = (y, r) => ring(tx, y, tz, r, 8, Math.PI / 8);
+      loft(
+        [
+          rim(gh, 0.7),
+          rim(gh + 2.6, 0.7),
+          rim(gh + 2.6, 0.85),
+          rim(gh + 2.8, 0.85),
+          rim(gh + 2.8, 0.7),
+          [[tx, gh + 6, tz]],
+        ],
+        (j) => (j === 3 ? white : j >= 4 ? slate : wallStone),
+      );
+    }
+    loft(
+      [
+        ring(cx, gh, cz, 2 * Math.SQRT2, 4, Math.PI / 4),
+        ring(cx, gh + 1.2, cz, 2 * Math.SQRT2, 4, Math.PI / 4),
+        ring(cx, gh + 6, cz, 0.9 * Math.SQRT2, 4, Math.PI / 4),
+        [[cx, gh + 9.5, cz]],
+      ],
+      (j) => (j === 2 ? white : j === 0 ? wallStone : slate),
+    );
+    pinnacle(cx, gh + 8.5, cz, 0.12, 2.6, 0, pale);
+  }
+
+  // The vault over the passage, its ribs and its crest.
+  const gf = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, y, v] },
+    us = Array.from({ length: 11 }, (_, i) => -5 + i);
+  web(
+    gf,
+    us,
+    () => 14,
+    vault,
+    gz0 + 0.5,
+    gz1 - 0.5,
+    (i) => (i >= us.length && i < 2 * us.length - 1 ? white : wallStone),
+    { open: [0, 1] },
+  );
+  for (const [za, zb] of [
+    [gz0 + 0.6, gz0 + 1],
+    [-68.2, -67.8],
+    [gz1 - 1, gz1 - 0.6],
+  ])
+    for (let i = 1; i + 2 < us.length; i++) {
+      const [u0, u1] = [us[i] + 0.02, us[i + 1] - 0.02],
+        db = vault(u1) - vault(u0),
+        nrm = unit([db, -(u1 - u0), 0]),
+        p = (u, z) => add([u, vault(u), z], scale(nrm, 0.03));
+      face(0x7d8290, [p(u0, za), p(u1, za), p(u1, zb), p(u0, zb)], nrm);
+    }
+  const front = wallAt(-5, gz0 + 0.5, 5, gz0 + 0.5, 0);
+  ledge(front, 0.3, 9.7, 12.6, 0.5, 0.6, wallStone);
+  block(-4.7, 4.7, 14, 14.6, gz0 + 0.55, gz0 + 0.95, wallStone, white);
+  for (let k = 0; k < 8; k++) {
+    const x = -4.7 + ((k + 0.5) * 9.4) / 8;
+    block(
+      x - 0.28,
+      x + 0.28,
+      14.59,
+      15.3,
+      gz0 + 0.58,
+      gz0 + 0.92,
+      wallStone,
+      white,
+    );
+  }
+
+  // The arms of the city: three shields with a crescent.
+  for (const [u, y, k] of [
+    [5, 9.6, 1.1],
+    [2.6, 9.3, 0.8],
+    [7.4, 9.3, 0.8],
+  ]) {
+    onWall(
+      front,
+      0xa8a090,
+      [
+        [-0.62 * k, 1.5 * k],
+        [0.62 * k, 1.5 * k],
+        [0.62 * k, 0.55 * k],
+        [0, -0.15 * k],
+        [-0.62 * k, 0.55 * k],
+      ],
+      u,
+      y,
+      0.04,
+    );
+    onWall(
+      front,
+      0x2c3c6a,
+      [
+        [-0.5 * k, 1.4 * k],
+        [0.5 * k, 1.4 * k],
+        [0.5 * k, 0.6 * k],
+        [0, 0],
+        [-0.5 * k, 0.6 * k],
+      ],
+      u,
+      y,
+      0.08,
+    );
+    onWall(
+      front,
+      0xe6e8ee,
+      Array.from({ length: 7 }, (_, i) => {
+        const t = Math.PI * (0.2 + (0.6 * i) / 6);
+        return [-0.32 * k * Math.cos(t), 0.85 * k - 0.32 * k * Math.sin(t)];
+      }),
+      u,
+      y,
+      0.12,
+    );
+  }
+
+  // The portcullis, half raised under the outer arch.
+  const pz = gz0 + 1.25;
+  for (let i = 0; i < 17; i++) {
+    const x = -4.4 + i * 0.55;
+    block(
+      x - 0.05,
+      x + 0.05,
+      2.6,
+      vault(x) + 0.3,
+      pz - 0.05,
+      pz + 0.05,
+      iron,
+      iron,
+      true,
+      false,
+    );
+  }
+  for (const y of [3.1, 4.3, 5.5, 6.7]) {
+    const half =
+      y < 5 ? 4.85 : 5 * (1 - ((y + 0.15 - 5) / 3.6) ** (1 / 0.62)) - 0.15;
+    block(-half, half, y, y + 0.1, pz - 0.09, pz + 0.09, iron, iron, true);
+  }
+  for (const x of [-3.2, 3.2]) lantern([x, pave, gz1 + 1.2]);
+}
+
+// ── Firs ────────────────────────────────────────────────────────────
+// Dark firs heavy with snow: in two rows beside the basilica, and in
+// woods on the hills beyond the walls.
+function fir(x, y, z, h, name, tiers = 3, ground) {
+  chance(name);
+  const sides = 7,
+    phase = random() * tau,
+    green = pick([0x223a40, 0x1f363d, 0x284247]);
+  for (let k = 0; k < tiers; k++) {
+    const t0 = 0.12 + (k * 0.82) / tiers,
+      r = h * (0.36 - 0.075 * k) * between(0.92, 1.08),
+      yb =
+        k === 0 && ground ? Math.max(y + h * t0, ground(r) - 0.05) : y + h * t0,
+      yt = y + h * Math.min(1, t0 + 0.42 + 0.06 * k);
+    loft(
+      [
+        ring(x, yb, z, r, sides, phase + k),
+        ring(x, yb + (yt - yb) * 0.42, z, r * 0.6, sides, phase + k),
+        [[x, yt, z]],
+      ],
+      (j) => (j === 0 ? green : white),
+      { bottom: true },
+    );
+  }
+}
+
+// The height of the snow at radius r and segment position seg, from
+// the corners of its cell of the grid.
+function groundAt(r, seg) {
+  const j = groundRings.findIndex((R, i) => r >= R && r < groundRings[i + 1]),
+    k = Math.floor(seg),
+    [r0, r1] = [groundRings[j], groundRings[j + 1]],
+    u = (r - r0) / (r1 - r0),
+    v = seg - k;
+  const row = (R) => height(R, k) * (1 - v) + height(R, k + 1) * v;
+  return row(r0) * (1 - u) + row(r1) * u;
+}
+
+{
+  for (const s of [-1, 1])
+    for (let k = 0; k < 6; k++)
+      for (const [i, dx] of [26, 32].entries())
+        fir(
+          s * dx,
+          T,
+          128 + k * 9 + i * 4.5,
+          between(6, 8),
+          `terrace fir ${s} ${i} ${k}`,
+        );
+
+  // The woods: spaced out, clear of the road, on the slopes.
+  chance("woods");
+  const trees = [];
+  for (let i = 0; i < 2000 && trees.length < 340; i++) {
+    const a = random() * tau,
+      r = 142 + random() ** 0.8 * 200,
+      x = C[0] + r * Math.cos(a),
+      z = C[2] + r * Math.sin(a),
+      road =
+        Math.abs(
+          Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)),
+        ) * r;
+    if (road < 9) continue;
+    if (trees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 7)) continue;
+    trees.push([x, z]);
+  }
+  trees.forEach(([x, z], i) => {
+    const at = (px, pz) => {
+      const pa = Math.atan2(pz - C[2], px - C[0]);
+      return groundAt(
+        Math.hypot(px - C[0], pz - C[2]),
+        ((pa + Math.PI / 2 + tau) % tau) / (tau / segments),
+      );
+    };
+    const ground = (rr) =>
       Math.max(
-        ...flat.map(([x, , z]) =>
-          Math.hypot(eye[0] + k * x, eye[2] + k * z - sky.z),
+        ...Array.from({ length: 8 }, (_, q) =>
+          at(
+            x + rr * Math.cos((q * tau) / 8),
+            z + rr * Math.sin((q * tau) / 8),
+          ),
         ),
       );
-  let k = 1;
-  while (reach(k) > 372) k *= 0.99;
-  return flat.map((d) => d.map((v, i) => eye[i] + k * v));
+    fir(x, at(x, z) - 0.8, z, 10 + (i % 7), `wood fir ${i}`, 3, ground);
+  });
 }
-background(() => {
-  for (const [r, z, c] of [
-    [24, 186, 0xffdcaa],
-    [17, 185.9, 0xffe5b4],
-    [12, 185.8, 0xffedc6],
-    [7.1, 185.7, 0xfff7df],
-  ]) {
-    const at = (i) => [
-      -68 + r * Math.cos((i * tau) / 48),
-      42 + r * Math.sin((i * tau) / 48),
-      z,
-    ];
-    const [middle, ...rim] = far([
-      [-68, 42, z],
-      ...Array.from({ length: 48 }, (_, i) => at(i)),
-    ]);
-    for (let i = 0; i < 48; i++) poly(c, middle, rim[i], rim[(i + 1) % 48]);
-  }
-
-  function bank(a, y, z, w, h, color) {
-    poly(
-      color,
-      ...far(
-        [
-          [a - w, y, z],
-          [a - w * 0.6, y - h * 0.14, z],
-          [a + w * 0.61, y - h * 0.09, z],
-          [a + w, y + h * 0.11, z],
-          [a + w * 0.41, y + h * 0.38, z],
-          [a - w * 0.47, y + h * 0.29, z],
-        ],
-        [a, y, z],
-      ),
-    );
-  }
-  for (const [x, y, z, w, h, c] of [
-    [-99, 49, 181, 53, 10, 0xf7d0ac],
-    [64, 57, 178, 98, 10, 0xe5bab1],
-    [-13, 85, 182, 85, 10, 0xcdb1bc],
-    [-107, 30, 179, 52, 7, 0xffdbac],
-    [97, 44, 180, 53, 12, 0xf2c1a4],
-    [26, 31, 181, 96, 7, 0xffd6a5],
-    [-98, 10, 175, 74, 6, 0xf9c29b],
-    [97, 19, 176, 51, 11, 0xfacba0],
-    [-95, -13, 172, 54, 6, 0xf6bd98],
-    [82, -20, 172, 77, 7, 0xf2b491],
-  ])
-    bank(x, y, z, w, h, c);
-  for (const [x, y, w, h, c, z] of [
-    [-129, -32, 61, 43, 0xc79a9c, 194],
-    [-83, -34, 53, 36, 0xcfa2a5, 193],
-    [110, -32, 56, 38, 0xca9a9f, 192],
-    [65, -35, 50, 28, 0xd1a1a0, 191],
-    [-112, -40, 46, 24, 0xd6a69d, 181],
-    [104, -43, 59, 33, 0xc99798, 184],
-  ]) {
-    poly(
-      c,
-      ...far(
-        [
-          [x - w, y, z],
-          [x + w, y, z],
-          [x + w * 0.52, y + h * 0.54, z],
-          [x + w * 0.03, y + h, z],
-          [x - w * 0.52, y + h * 0.54, z],
-        ],
-        [x, y + h / 2, z],
-      ),
-    );
-  }
-});
 
 console.log(
   save(

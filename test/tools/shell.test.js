@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateShell, topology, cap } from "../../tools/shell.js";
+import { validateShell, topology, cap, openings } from "../../tools/shell.js";
 import { tiers } from "../fixtures/geometry.js";
 
 test("Only the inward shell surrounding the camera encloses the world", () => {
@@ -95,4 +95,24 @@ test("Crossed, folded and non-planar rims cannot certify a solid", () => {
   ]) {
     assert.equal(cap([[0, 0, 0], [2, 0, 0], p, [0, 0, 2]], edges), null);
   }
+});
+
+test("An opening is capped within the written precision of its plane", () => {
+  const square = (y) => [
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, y, 1],
+    [0, 0, 1],
+  ];
+  const rim = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 0],
+  ];
+  assert.equal(openings(square(0.00005), rim).length, 1);
+  assert.match(
+    openings(square(0.5), rim),
+    /apertura non piana.*si scosta di 0\.\d+ m dal piano/,
+  );
 });

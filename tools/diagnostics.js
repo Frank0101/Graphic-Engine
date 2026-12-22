@@ -81,15 +81,16 @@ export function diagnostics(
     return count + " " + (count === 1 ? one : many);
   }
 
-  // other may also list several triangles, named once each.
-  function name(other) {
+  // other may also list several triangles, named once each and apart
+  // from the line of the example itself.
+  function name(other, where) {
     if (typeof other === "function") other = other();
     if (typeof other === "string") return other;
     if (Array.isArray(other?.[0]?.[0]))
       return (
-        [...new Set(other.map((t) => locate?.(t)).filter(Boolean))].join(
-          " e ",
-        ) || undefined
+        [...new Set(other.map((t) => locate?.(t)))]
+          .filter((site) => site && site !== where)
+          .join(" e ") || undefined
       );
     return other && locate?.(other);
   }
@@ -99,7 +100,7 @@ export function diagnostics(
 
     // A group named after the generator lines leaves them out of its example.
     const example = (named = where) => {
-      const by = name(other);
+      const by = name(other, where);
       return (
         format(points) +
         (note ? " · " + note : "") +

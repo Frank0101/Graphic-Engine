@@ -47,9 +47,9 @@ Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e mo
 
 ### Albaris
 
-[La città delle guglie dorate](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 405.242 vertici e 467.404 triangoli. Il BSP conta 1.030.172 frammenti.
+[La città della luna d’argento](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 238.728 vertici e 238.631 triangoli. Il BSP conta 464.440 frammenti.
 
-Una città originale su terrazze. Dalla terrazza d’arrivo un viadotto porta alla cattedrale tra due quartieri a quote diverse; la cattedrale, con la sua foresta di guglie e il tiburio, si ispira al Duomo di Milano. Oltre la porta posteriore un secondo viadotto sale all’altopiano del palazzo, con la rotonda, il cortile porticato e i giardini. Intorno scendono altre terrazze di case e campanili, una cinta di torri, la città alta e la città bassa, con statue sui parapetti e nelle piazze. Per rigenerare il mondo esegui `node tools/worlds/albaris.js`.
+Una città murata di pietra chiara attorno a un lago ghiacciato, in una notte d’inverno sotto una luna enorme. Dalla piazza lastricata, con la colonna votiva, le panchine e il pozzo, un lungo ponte a nove archi acuti attraversa il ghiaccio fino alla basilica, tra due file di cavalieri di pietra sui parapetti. La basilica sorge sulla sua terrazza con la scalinata: due torri con celle campanarie traforate e guglie con i rampanti di pietra, una facciata con portali a ghiere, rosone e gallerie di statue nelle nicchie, due ordini di archi rampanti con pinnacoli e doccioni, una torre sopra la navata e un’abside con le cappelle radiali. A sinistra, su uno scoglio raggiunto da un secondo ponte, sorge un oratorio ottagonale. Attorno al lago le file di case alte e strette, con timpani ripidi o acuti, abbaini, bovindi, balconi e lanterne alle porte, si alternano a case torri con guglie sottili, palazzi con portici, merli e torrette, e piccole cappelle; le finestre accese e le lanterne sono le sole luci calde. La porta a sud ha due torri merlate, una volta a costoloni e una saracinesca; oltre le mura, colline innevate, boschi di abeti e montagne. Per rigenerare il mondo esegui `node tools/worlds/albaris.js`.
 
 ### Ninfea
 
