@@ -244,7 +244,7 @@ function web(
   v0,
   v1,
   color,
-  { open = [], skipBottom } = {},
+  { open = [], skipBottom, skipTop = false } = {},
 ) {
   const n = us.length,
     outline = [
@@ -257,9 +257,10 @@ function web(
   const skip = [];
   if (open.includes(1)) skip.push(n - 1);
   if (open.includes(0)) skip.push(2 * n - 1);
-  if (skipBottom)
-    for (let i = 0; i + 1 < n; i++)
-      if (skipBottom(us[i], us[i + 1])) skip.push(i);
+  for (let i = 0; i + 1 < n; i++) {
+    if (skipBottom?.(us[i], us[i + 1])) skip.push(i);
+    if (skipTop) skip.push(n + i);
+  }
   extrude(f, outline, pieces, v0, v1, color, { skip });
 }
 
@@ -3099,7 +3100,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       vd - 0.65,
       vd + 0.65,
       (i) => (i === 1 ? white : wallColor),
-      { capColor: wallColor },
+      { capColor: wallColor, skip: [2] },
     );
     const dw = wallFrame(
       fr.at(sd * uf, 0, sd > 0 ? vd - 0.65 : vd + 0.65),
@@ -3267,7 +3268,7 @@ function dial(wall, u, y) {
 }
 
 // Snow-capped lancets, with alternating voussoirs on both elevations.
-function arcade(f, count, span, spring, rise, depth, base) {
+function arcade(f, count, span, spring, rise, depth, base, covered = false) {
   const half = span / 2,
     top = spring + rise + 0.85,
     pier = span * 0.2;
@@ -3322,7 +3323,7 @@ function arcade(f, count, span, spring, rise, depth, base) {
       -depth + 0.04,
       depth - 0.04,
       slate,
-      { open: [0, 1] },
+      { open: covered ? [] : [0, 1], skipTop: covered },
     );
     for (const s of [-1, 1]) {
       const wall = wallFrame(
@@ -3392,7 +3393,7 @@ arcade(frame([0, 0, -23], 0), 1, 7.6, 5.5, 5, 1, pave);
 if (site(-19, 3, [1, 0, 0], 11, 3.1)) {
   const f = frame([-19, 0, 3], Math.PI / 2);
   for (const v of [-2, 2])
-    arcade(frame(f.at(0, 0, v), Math.PI / 2), 4, 4, 3.8, 2.5, 0.5, 0);
+    arcade(frame(f.at(0, 0, v), Math.PI / 2), 4, 4, 3.8, 2.5, 0.5, 0, true);
   cube(f, -10, 10, 7.15, 7.55, -2.6, 2.6, course, white, []);
 }
 

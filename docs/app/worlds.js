@@ -46,7 +46,7 @@ export const worlds = [
     id: "albaris",
     name: "Albaris",
     subtitle: "La città della luna d’argento",
-    file: "ALBARIS.TXT?v=11",
+    file: "ALBARIS.TXT?v=12",
     spawn: { x: 8, y: -1.7, z: 4, yaw: -0.1, pitch: 0.2 },
   },
   {

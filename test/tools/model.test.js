@@ -264,6 +264,10 @@ test("A rim that cannot be capped says why", (t) => {
   );
 });
 
+test("An opening off its plane by rounding alone still closes", (t) => {
+  assert.doesNotMatch(fixture(t, "rotatedDormer").run(), /AVVISO/);
+});
+
 test("Two solids whose rims run side by side on one line both close", (t) => {
   const log = fixture(t, "rockByHouse").run();
   assert.match(log, /INFO pezzi nascosti: 1 \(.*12 triangoli/);

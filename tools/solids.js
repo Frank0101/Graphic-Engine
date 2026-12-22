@@ -239,21 +239,17 @@ export function solids(P, F, D = [], cover = [], world = []) {
       uncapped.set(s, loops);
       continue;
     }
-    const base = loops[0].patches[0][0];
+    const { base } = loops[0];
     pending.set(s, {
-      loops: loops.map(({ patches, n }) => ({
-        patches,
-        n,
-        base: patches[0][0],
-        depth: 0,
-      })),
+      loops: loops.map((loop) => ({ ...loop, depth: 0 })),
       patches: loops.flatMap(({ patches }) => patches),
       lo: [...base],
       hi: [...base],
     });
   }
 
-  // The piece lies on the inner side of every opening, and away from it.
+  // The piece lies on the inner side of every opening, and away from it,
+  // within the precision openings() allows for the corners of the rim.
   corners.forEach((t, i) => {
     const item = pending.get(root(i));
     if (!item) return;
@@ -264,7 +260,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
       }
       for (const loop of item.loops) {
         const d = distance(p, loop.base, loop.n);
-        if (d < -epsilon) {
+        if (d < -precision) {
           pending.delete(root(i));
           uncapped.set(root(i), "pezzo da entrambi i lati di un'apertura");
           return;
@@ -274,7 +270,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     }
   });
   for (const [s, item] of pending) {
-    if (item.loops.some(({ depth }) => depth <= epsilon)) {
+    if (item.loops.some(({ depth }) => depth <= precision)) {
       pending.delete(s);
       continue;
     }

@@ -439,6 +439,43 @@ const fixtures = {
   backdrop({ background, poly }) {
     background(() => poly(stone, [0, 0, 10], [1, 0, 10], [0, 2, 10]));
   },
+
+  // A dormer with its slanted back left open in the roof of a rotated
+  // house: rounding moves the rim slightly off its plane.
+  rotatedDormer({ poly }) {
+    const angle = 0.05,
+      at = (u, y, v) => [
+        u * Math.cos(angle) - v * Math.sin(angle),
+        y,
+        20 + u * Math.sin(angle) + v * Math.cos(angle),
+      ];
+
+    function prism(outline, v, open) {
+      const [front, back] = [-v, v].map((v) =>
+        outline.map(([u, y]) => at(u, y, v)),
+      );
+      poly(stone, ...front);
+      poly(stone, ...back.toReversed());
+      front.forEach((p, i) => {
+        const j = (i + 1) % front.length;
+        if (i !== open) poly(shadow, front[j], p, back[i], back[j]);
+      });
+    }
+    const house = [
+      [-3, 0],
+      [3, 0],
+      [3, 2],
+      [0, 5],
+      [-3, 2],
+    ];
+    const dormer = [
+      [2.4, 2.3],
+      [2.4, 3.8],
+      [0.9, 3.8],
+    ];
+    prism(house, 4);
+    prism(dormer, 0.65, 2);
+  },
   collapsed({ poly }) {
     poly(stone, [0, 0, 10], [0.000001, 0, 10], [0, 1, 10]);
   },

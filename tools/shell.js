@@ -199,7 +199,8 @@ export function solidAngle(triangles, eye) {
 }
 
 // Each loop of free edges is capped on its own plane: the feet of a
-// tunnel, or the two ends of a tower open above and below. A rim that
+// tunnel, or the two ends of a tower open above and below. The plane of an
+// opening passes through base and has normal n, into the piece. A rim that
 // cannot be capped gives the reason instead.
 export function openings(P, edges) {
   const next = new Map(edges);
@@ -247,10 +248,10 @@ export function openings(P, edges) {
 
     // A cap folding over itself means the loop crosses itself; corners
     // within the precision of the plane tilt its triangles only slightly.
-    const n = normal(patches[0]);
+    const n = m.map((x) => -x / length);
     if (patches.some((t) => dot(normal(t), n) < 0))
       return "contorno che si interseca";
-    loops.push({ patches, n });
+    loops.push({ patches, base: points[0], n });
   }
 
   // Two loops on one plane, turned opposite ways, are usually a ring with
@@ -263,7 +264,7 @@ export function openings(P, edges) {
         Math.abs(
           dot(
             a.n,
-            b.patches[0][0].map((x, k) => x - a.patches[0][0][k]),
+            b.base.map((x, k) => x - a.base[k]),
           ),
         ) < 1e-8
       )
