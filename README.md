@@ -33,9 +33,9 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Flavia · Ispirata al Colosseo
 
-[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 108.841 vertici e 152.285 triangoli. Il BSP conta 546.859 frammenti.
+[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 110.115 vertici e 154.666 triangoli. Il BSP conta 555.080 frammenti.
 
-Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i rondoni in volo. Dalla posizione iniziale tieni premuto **W** per seguire la strada di basalto, attraversare la porta occidentale e uscire sul piano di legno dell’arena. Da lì una passerella attraversa i sotterranei scoperti fino alla porta opposta. Le misure seguono il monumento: un’ellisse di 188 × 156 metri, ottanta arcate e quattro ordini alti 48,5 metri. L’anello esterno resta in piedi solo a nord, tra i due speroni di mattoni dei restauri; altrove la facciata è il secondo anello. I corridoi voltati, i muri radiali e le arcate si possono percorrere al piano terra. Accanto sorgono un arco trionfale e, alle spalle della partenza, le colonne di un tempio. Il crollo della cavea e la città all’orizzonte sono interpretazioni di fantasia. Per rigenerare il mondo esegui `node tools/worlds/flavia.js`.
+Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i rondoni in volo. Dalla posizione iniziale tieni premuto **W** per seguire la strada di basalto, attraversare la porta occidentale e uscire sul piano di legno dell’arena. Da lì una passerella attraversa i sotterranei scoperti fino alla porta opposta. Le misure seguono il monumento: un’ellisse di 188 × 156 metri, ottanta arcate e quattro ordini alti 48,5 metri. L’anello esterno resta in piedi solo a nord, tra i due speroni di mattoni dei restauri; altrove la facciata è il secondo anello. I corridoi voltati, i muri radiali e le arcate si possono percorrere al piano terra. Accanto sorgono un arco trionfale e, alle spalle della partenza, le colonne di un tempio. Tre gatti si aggirano tra le rovine. Il crollo della cavea e la città all’orizzonte sono interpretazioni di fantasia. Per rigenerare il mondo esegui `node tools/worlds/flavia.js`.
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 

@@ -51,8 +51,12 @@ function mix(a, b, t) {
 const tone = (color, t, amount = 0.1) =>
   mix(color, t < 0.5 ? dark : 0xfff4e0, Math.abs(t - 0.5) * 2 * amount);
 
+// The height added to what is being drawn, for figures modelled from their feet.
+let lift = 0;
+
 // A polygon seen from the side hint points to.
-function face(color, points, hint) {
+function face(color, outline, hint) {
+  const points = outline.map(([x, y, z]) => [x, y + lift, z]);
   let n = [0, 0, 0];
   points.forEach((a, i) => {
     const b = points[(i + 1) % points.length];
@@ -1789,64 +1793,311 @@ for (let i = 1; i < bays; i += 3) {
   }
 }
 
-// A cat, sitting. The amphitheatre has always been theirs.
-function cat(x, y, z, turn, color) {
-  local(x, z, turn, () => {
-    lathe(
-      0,
-      0.05,
-      [
-        [0.13, y],
-        [0.15, y + 0.12],
-        [0.085, y + 0.32],
-      ],
-      7,
-      (k, j) => (j % 3 ? color : mix(color, dark, 0.25)),
-      1.25,
-    );
-    lathe(
-      0,
-      -0.03,
-      [
-        [0.05, y + 0.3],
-        [0.095, y + 0.36],
-        [0.09, y + 0.43],
-        [0.045, y + 0.48],
-      ],
-      7,
-      () => color,
-    );
-    for (const s of [-1, 1]) {
-      lathe(
-        s * 0.055,
-        -0.02,
-        [
-          [0.03, y + 0.45],
-          [0, y + 0.54],
-        ],
-        4,
-        () => mix(color, dark, 0.3),
-      );
-      box(
-        s * 0.05,
-        y,
-        -0.14,
-        0.05,
-        0.2,
-        0.06,
-        color,
-        mix(color, dark, 0.2),
-        color,
-      );
+// The amphitheatre has always belonged to its cats. They face -Z, their feet
+// at the origin, with measures in metres.
+
+// A closed tube through rings [centre, half-width along across, half-height].
+function tube(rings, across, n, colorAt) {
+  const at = rings.map(([c]) => c),
+    along = at.map((_, k) =>
+      unit(minus(at[Math.min(k + 1, at.length - 1)], at[Math.max(k - 1, 0)])),
+    ),
+    p = (k, j) => {
+      const [c, w, h] = rings[k],
+        [t, a] = [along[k], (tau * j) / n],
+        rise = unit([
+          across[1] * t[2] - across[2] * t[1],
+          across[2] * t[0] - across[0] * t[2],
+          across[0] * t[1] - across[1] * t[0],
+        ]);
+      return add(add(c, across, w * Math.cos(a)), rise, h * Math.sin(a));
+    };
+  for (let k = 1; k < rings.length; k++)
+    for (let j = 0; j < n; j++) {
+      const points = [p(k - 1, j), p(k - 1, j + 1), p(k, j + 1), p(k, j)],
+        // From the middle of the axis to the middle of the face.
+        hint = [0, 1, 2].map(
+          (i) =>
+            points.reduce((s, q) => s + q[i] / 4, 0) -
+            (at[k - 1][i] + at[k][i]) / 2,
+        );
+      face(colorAt(k, j), points, hint);
     }
-    box(0.17, y, 0.12, 0.05, 0.05, 0.32, mix(color, dark, 0.3), color, color);
+  for (const [k, hint] of [
+    [0, opposite(along[0])],
+    [rings.length - 1, along.at(-1)],
+  ])
+    face(
+      colorAt(k || 1, 0),
+      Array.from({ length: n }, (_, j) => p(k, j)),
+      hint,
+    );
+}
+const sideways = [1, 0, 0];
+
+// Coats: the back, its stripes, the belly with the paws, and the eyes.
+const coats = {
+  black: [0x453c46, 0x3b333d, 0x4f4650, 0xf2c14e],
+  ginger: [0xd98a4c, 0xb9683a, 0xf6dfc2, 0x7fa65a],
+  white: [0xf0e3d3, 0x9a8a86, 0xfaf1e4, 0x6fa3b8],
+};
+
+function catHead([x, y, z], [back, stripe, pale, eye]) {
+  const at = (u, v, w) => [x + u, y + v, z + w];
+  tube(
+    [
+      [at(0, 0, 0.055), 0.03, 0.03],
+      [at(0, 0.004, 0.03), 0.054, 0.05],
+      [at(0, 0.004, -0.005), 0.064, 0.056],
+      [at(0, -0.002, -0.035), 0.055, 0.046],
+      [at(0, -0.013, -0.055), 0.034, 0.027],
+      [at(0, -0.016, -0.072), 0.022, 0.017],
+    ],
+    sideways,
+    12,
+    (k, j) => (k > 3 ? pale : j === 1 || j === 4 ? stripe : back),
+  );
+  for (const s of [-1, 1]) {
+    // The ear, its hollow turned forwards.
+    const [a, b, c, tip] = [
+      at(s * 0.01, 0.043, -0.012),
+      at(s * 0.06, 0.02, -0.006),
+      at(s * 0.036, 0.034, 0.022),
+      at(s * 0.054, 0.09, 0.002),
+    ];
+    face(back, [a, b, tip], [0, 0.2, -1]);
+    face(back, [b, c, tip], [s, 0, 0.6]);
+    face(back, [c, a, tip], [-s, 0, 0.6]);
+    face(back, [a, b, c], down);
+    const inner = (p) =>
+      p.map(
+        (v, i) =>
+          lerp(v, (a[i] + b[i] + tip[i]) / 3, 0.36) - (i === 2 ? 0.004 : 0),
+      );
+    face(0xd99a8c, [a, b, tip].map(inner), [0, 0.2, -1]);
+
+    // The eye and its narrow pupil, turned a little outwards.
+    const lens = (color, w, h, out) =>
+      face(
+        color,
+        [
+          [-w, -0.1 * h],
+          [0, h],
+          [w, 0.35 * h],
+          [0, -0.9 * h],
+        ].map(([u, v]) =>
+          at(s * (0.027 + u), 0.013 + v, 0.5 * u - 0.061 - out),
+        ),
+        [s * 0.5, 0, -1],
+      );
+    lens(eye, 0.014, 0.01, 0);
+    lens(0x2c2530, 0.0035, 0.009, 0.002);
+  }
+  face(
+    0xc9786f,
+    [
+      at(-0.009, -0.006, -0.075),
+      at(0.009, -0.006, -0.075),
+      at(0, -0.017, -0.075),
+    ],
+    [0, 0, -1],
+  );
+}
+
+// A leg from the shoulder or the hip down to its paw.
+const catLeg = (points, [back, , pale]) =>
+  tube(points, sideways, 7, (k) => (k > points.length - 3 ? pale : back));
+
+function catTail(points, across, [back, stripe]) {
+  tube(
+    points.map((c, k) => {
+      const r = lerp(0.024, 0.013, k / (points.length - 1));
+      return [c, r, r];
+    }),
+    across,
+    7,
+    (k) => (k % 2 ? back : stripe),
+  );
+}
+
+// The trunk: between two rings of its section runs a narrow stripe, over the
+// back and the flanks but not the belly.
+function catBody(rings, [back, stripe, pale]) {
+  const n = 12,
+    sections = rings.slice(0, 1);
+  for (let k = 1; k < rings.length; k++) {
+    const [[c, w, h], [d, v, g]] = [rings[k - 1], rings[k]];
+    for (const t of [0.4, 0.66, 1])
+      sections.push([
+        c.map((x, i) => lerp(x, d[i], t)),
+        lerp(w, v, t),
+        lerp(h, g, t),
+      ]);
+  }
+  tube(sections, sideways, n, (k, j) => {
+    const height = Math.sin((tau * (j + 0.5)) / n);
+    return height < -0.55 ? pale : k % 3 === 2 && height > -0.2 ? stripe : back;
   });
 }
+
+function sittingCat(coat) {
+  catBody(
+    [
+      [[0, 0.03, 0.19], 0.05, 0.03],
+      [[0, 0.085, 0.145], 0.11, 0.085],
+      [[0, 0.155, 0.09], 0.108, 0.1],
+      [[0, 0.235, 0.035], 0.088, 0.085],
+      [[0, 0.31, -0.01], 0.068, 0.068],
+      [[0, 0.37, -0.035], 0.05, 0.048],
+      [[0, 0.41, -0.045], 0.044, 0.04],
+    ],
+    coat,
+  );
+  catHead([0, 0.435, -0.07], coat);
+  for (const s of [-1, 1]) {
+    catLeg(
+      [
+        [[s * 0.046, 0.25, -0.02], 0.034, 0.036],
+        [[s * 0.044, 0.13, -0.052], 0.025, 0.026],
+        [[s * 0.042, 0.04, -0.062], 0.02, 0.02],
+        [[s * 0.042, 0.016, -0.085], 0.024, 0.016],
+        [[s * 0.042, 0.014, -0.108], 0.018, 0.01],
+      ],
+      coat,
+    );
+
+    // The folded haunch and the hind paw in front of it.
+    tube(
+      [
+        [[s * 0.082, 0.07, 0.15], 0.02, 0.03],
+        [[s * 0.09, 0.09, 0.105], 0.042, 0.075],
+        [[s * 0.092, 0.085, 0.05], 0.04, 0.072],
+        [[s * 0.09, 0.055, 0.005], 0.024, 0.04],
+      ],
+      sideways,
+      9,
+      (k) => (k === 2 ? coat[1] : coat[0]),
+    );
+    catLeg(
+      [
+        [[s * 0.098, 0.022, 0.06], 0.024, 0.02],
+        [[s * 0.1, 0.02, 0], 0.025, 0.019],
+        [[s * 0.1, 0.017, -0.038], 0.024, 0.016],
+        [[s * 0.1, 0.014, -0.055], 0.016, 0.01],
+      ],
+      coat,
+    );
+  }
+  catTail(
+    [
+      [0.02, 0.03, 0.19],
+      [0.09, 0.026, 0.215],
+      [0.15, 0.024, 0.18],
+      [0.178, 0.022, 0.11],
+      [0.17, 0.02, 0.03],
+      [0.145, 0.018, -0.04],
+      [0.1, 0.016, -0.085],
+    ],
+    up,
+    coat,
+  );
+}
+
+function walkingCat(coat) {
+  catBody(
+    [
+      [[0, 0.235, 0.2], 0.03, 0.035],
+      [[0, 0.235, 0.165], 0.062, 0.066],
+      [[0, 0.225, 0.09], 0.07, 0.075],
+      [[0, 0.22, 0], 0.07, 0.078],
+      [[0, 0.225, -0.09], 0.064, 0.076],
+      [[0, 0.25, -0.15], 0.05, 0.058],
+      [[0, 0.285, -0.19], 0.04, 0.044],
+    ],
+    coat,
+  );
+  catHead([0, 0.315, -0.225], coat);
+
+  // Each leg with how far its paw is ahead of its joint.
+  for (const [x, z, step] of [
+    [-0.036, -0.12, -0.07],
+    [0.036, -0.12, 0.04],
+    [-0.04, 0.14, 0.05],
+    [0.04, 0.14, -0.06],
+  ])
+    catLeg(
+      [
+        [[x, 0.22, z], 0.034, 0.045],
+        [[x, 0.13, z + step * 0.35 + 0.012], 0.024, 0.026],
+        [[x, 0.045, z + step * 0.9], 0.016, 0.017],
+        [[x, 0.018, z + step - 0.018], 0.022, 0.016],
+        [[x, 0.014, z + step - 0.042], 0.016, 0.01],
+      ],
+      coat,
+    );
+  catTail(
+    [
+      [0, 0.25, 0.185],
+      [0, 0.275, 0.235],
+      [0, 0.33, 0.265],
+      [0, 0.4, 0.27],
+      [0, 0.46, 0.26],
+      [0, 0.5, 0.285],
+    ],
+    sideways,
+    coat,
+  );
+}
+
+function lyingCat(coat) {
+  catBody(
+    [
+      [[0, 0.07, 0.22], 0.05, 0.045],
+      [[0, 0.09, 0.17], 0.1, 0.082],
+      [[0, 0.098, 0.09], 0.115, 0.095],
+      [[0, 0.095, 0], 0.105, 0.092],
+      [[0, 0.1, -0.08], 0.09, 0.088],
+      [[0, 0.13, -0.13], 0.06, 0.066],
+      [[0, 0.165, -0.155], 0.044, 0.046],
+    ],
+    coat,
+  );
+  catHead([0, 0.195, -0.18], coat);
+  for (const s of [-1, 1])
+    catLeg(
+      [
+        [[s * 0.05, 0.04, -0.07], 0.03, 0.03],
+        [[s * 0.045, 0.024, -0.15], 0.024, 0.022],
+        [[s * 0.04, 0.018, -0.215], 0.023, 0.016],
+        [[s * 0.04, 0.014, -0.235], 0.016, 0.01],
+      ],
+      coat,
+    );
+  catTail(
+    [
+      [0.03, 0.035, 0.215],
+      [0.1, 0.028, 0.23],
+      [0.15, 0.024, 0.18],
+      [0.165, 0.022, 0.09],
+      [0.155, 0.02, 0.01],
+      [0.16, 0.018, -0.06],
+    ],
+    up,
+    coat,
+  );
+}
+
+// A cat in its pose, with its feet at height y.
+function cat(pose, x, y, z, turn, coat) {
+  lift = y;
+  local(x, z, turn, () => pose(coat));
+  lift = 0;
+}
 box(5.6, 0, -128, 1.5, 0.62, 1, travertine, worn, pale);
-cat(5.5, 0.62, -128, 0.3, 0x4b4147);
-cat(-3.1, 0.03, -30, -0.9, 0xd98f56);
+cat(sittingCat, 5.5, 0.62, -128, 0.5, coats.black);
+cat(walkingCat, -3.1, 0.03, -30, 0.9, coats.ginger);
 box(-4.4, 0, -101, 1.8, 0.5, 1.1, travertine, worn, pale);
-cat(-4.4, 0.5, -101, -0.4, 0xe9dccb);
+cat(lyingCat, -4.4, 0.5, -101, 0.9, coats.white);
 
 // Braziers along the way in and around the wooden floor.
 function brazier(x, y, z) {
