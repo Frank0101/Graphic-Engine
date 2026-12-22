@@ -158,3 +158,27 @@ test("A ring is told from two facing openings, even off its plane by rounding", 
   assert.equal(openings(outline(0), rims), "apertura con un foro");
   assert.equal(openings(outline(1), rims).length, 2);
 });
+
+test("A thin bent opening keeps its plane after rounding", () => {
+  // The back of the moulding around an arch: half a metre wide and 7 m long,
+  // turned round Y by many angles and rounded as in the TXT.
+  const n = 10,
+    half = (r, k) => [
+      r * Math.cos((Math.PI * k) / n),
+      r * Math.sin((Math.PI * k) / n),
+    ],
+    outline = [
+      ...Array.from({ length: n + 1 }, (_, k) => half(2.58, k)),
+      ...Array.from({ length: n + 1 }, (_, k) => half(2.1, n - k)),
+    ],
+    rim = outline.map((_, i) => [i, (i + 1) % outline.length]);
+  for (let k = 0; k < 400; k++) {
+    const a = k * 0.0157,
+      points = outline.map(([u, y]) =>
+        [u * Math.cos(a) + 50, y + 5, u * Math.sin(a) + 70].map(
+          (c) => +c.toFixed(decimals),
+        ),
+      );
+    assert.equal(openings(points, rim).length, 1, "angle " + a);
+  }
+});

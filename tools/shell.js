@@ -31,6 +31,42 @@ export function distance(p, a, n) {
   return (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2];
 }
 
+// The plane that best fits a closed outline: its centre, and the unit normal
+// on the side of Newell's. Rounded corners tilt Newell's normal along a thin
+// outline, so the least-squares slope left over it is taken away. Null for
+// an outline without area.
+export function plane(points) {
+  const m = newell(points),
+    length = Math.hypot(...m);
+  if (length < 1e-12) return null;
+  const n = m.map((v) => v / length),
+    base = centroid(points),
+    axis = n.map(Math.abs).indexOf(Math.min(...n.map(Math.abs))),
+    t = [0, 1, 2].map((k) => (k === axis ? 1 : 0) - n[k] * n[axis]),
+    size = Math.hypot(...t),
+    e = t.map((v) => v / size),
+    f = [
+      n[1] * e[2] - n[2] * e[1],
+      n[2] * e[0] - n[0] * e[2],
+      n[0] * e[1] - n[1] * e[0],
+    ];
+  let [xx, xy, yy, xh, yh] = [0, 0, 0, 0, 0];
+  for (const p of points) {
+    const [x, y, h] = [e, f, n].map((v) => distance(p, base, v));
+    xx += x * x;
+    xy += x * y;
+    yy += y * y;
+    xh += x * h;
+    yh += y * h;
+  }
+  const d = xx * yy - xy * xy,
+    a = (xh * yy - yh * xy) / d,
+    b = (yh * xx - xh * xy) / d,
+    tilted = n.map((v, k) => v - a * e[k] - b * f[k]),
+    l = Math.hypot(...tilted);
+  return { base, n: tilted.map((v) => v / l) };
+}
+
 // Match directed edges in generator coordinates. Only unmatched edges need
 // the interval sweep, so a T-junction never changes the exported mesh.
 export function topology(P, F) {
@@ -226,12 +262,12 @@ export function openings(P, edges) {
     // A loop off its own plane cannot be capped. Corners written with
     // four decimals may stray from the plane by up to the precision.
     const points = loop.map(([i]) => P[i]),
-      m = newell(points),
-      length = Math.hypot(...m),
+      fit = plane(points),
       flat = "apertura non piana, che save() non sa chiudere";
-    if (length < 1e-12) return flat;
-    const n = m.map((x) => -x / length),
-      off = Math.max(...points.map((p) => Math.abs(distance(p, points[0], n))));
+    if (!fit) return flat;
+    const { base } = fit,
+      n = fit.n.map((v) => -v),
+      off = Math.max(...points.map((p) => Math.abs(distance(p, base, n))));
     if (off > precision)
       return (
         flat +
@@ -246,7 +282,7 @@ export function openings(P, edges) {
     // within the precision of the plane tilt its triangles only slightly.
     if (patches.some((t) => dot(normal(t), n) < 0))
       return "contorno che si interseca";
-    loops.push({ patches, base: points[0], n });
+    loops.push({ patches, base, n });
   }
 
   // Two loops on one plane, turned opposite ways, are usually a ring with
@@ -279,17 +315,15 @@ export function cap(P, edges) {
   }
   if (i !== start || next.size) return null;
 
-  // Project along the dominant component of the area vector.
-  const area = newell(ring);
-  const length = Math.hypot(...area);
-  if (length < 1e-12) return null;
-  const axis = area.map(Math.abs).indexOf(Math.max(...area.map(Math.abs)));
-  const x = (axis + 1) % 3,
+  // Project along the dominant component of the normal.
+  const fit = plane(ring);
+  if (!fit) return null;
+  const { base, n } = fit;
+  if (ring.some((p) => Math.abs(distance(p, base, n)) > precision)) return null;
+  const axis = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs))),
+    x = (axis + 1) % 3,
     y = (axis + 2) % 3,
-    sign = Math.sign(area[axis]);
-  const n = area.map((v) => v / length);
-  if (ring.some((p) => Math.abs(distance(p, ring[0], n)) > precision))
-    return null;
+    sign = Math.sign(n[axis]);
   const turn = (a, b, c) =>
     sign * ((b[x] - a[x]) * (c[y] - a[y]) - (b[y] - a[y]) * (c[x] - a[x]));
   const eps = 1e-12;
