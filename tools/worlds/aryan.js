@@ -40,6 +40,14 @@ function normal(a, b, c) {
   return n.map((value) => value / length);
 }
 
+// Drop the corners that meet their neighbour once rounded like the vertices.
+function distinct(points) {
+  const key = (p) => p.map((n) => +n.toFixed(4) || 0).join(",");
+  return points.filter(
+    (p, i) => key(p) !== key(points[(i + 1) % points.length]),
+  );
+}
+
 // Keep the original paving palette.
 function floorLayer(draw) {
   const previous = lighting;
@@ -145,8 +153,9 @@ function masonry(x, y, z, width, height, course, colors) {
   });
 }
 
-// A closed horizontal stack. Alternating radii cut the flutes into the stone.
-function turning(x, z, levels, sides, colors, flutes = false) {
+// A horizontal stack, closed unless its ends rest inside the neighbouring
+// stacks. Alternating radii cut the flutes into the stone.
+function turning(x, z, levels, sides, colors, flutes = false, open = false) {
   const ring = ([y, radius]) =>
     Array.from({ length: sides }, (_, i) => {
       const a = (i * tau) / sides + Math.PI / 4;
@@ -170,6 +179,7 @@ function turning(x, z, levels, sides, colors, flutes = false) {
       );
     }
   }
+  if (open) return;
   poly(colors[0], ...rings[0].toReversed());
   poly(colors.at(-1), ...rings.at(-1));
 }
@@ -207,8 +217,18 @@ function oval(x, y, z, rx, ry, rz, colors, slices = 10, rows = 5) {
     }
 }
 
-// One closed flight, with the risers sharing their edges with both side walls.
-function stairFlight(x, z, width, run, base, heights, treadColor) {
+// One flight, with the risers sharing their edges with both side walls. A
+// wall can close its far side.
+function stairFlight(
+  x,
+  z,
+  width,
+  run,
+  base,
+  heights,
+  treadColor,
+  against = false,
+) {
   const near = z - width / 2;
   const far = z + width / 2;
   for (let i = 0; i < heights.length; i++) {
@@ -249,7 +269,7 @@ function stairFlight(x, z, width, run, base, heights, treadColor) {
     [end, base, near],
     [x, base, near],
   );
-  for (const edge of [near, far]) {
+  for (const edge of against ? [near] : [near, far]) {
     const outline = [
       [x, base, edge],
       [end, base, edge],
@@ -387,6 +407,7 @@ function column(x, z, y, h, lion = false, portico = false) {
     ],
     24,
     [basalt, shade, stone, ivory, warm, shade],
+    true,
     true,
   );
   turning(
@@ -598,6 +619,12 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
   // Keep the winding and diagonal of the original carving on both jambs.
   function emit(color, face, lower, upper, ...points) {
     if (side * inward < 0) points.reverse();
+
+    // Contour points can meet a corner, or each other, once rounded.
+    const draw = (...outline) => {
+      const corners = distinct(outline.map(world));
+      if (corners.length >= 3) poly(color, ...corners);
+    };
     for (let i = 2; i < points.length; i++) {
       const triangle = [points[0], points[i - 1], points[i]];
       const axis = face ? 2 : 0;
@@ -619,7 +646,7 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
                   : contour(b, a, face, lower, upper),
               );
           }
-          poly(color, ...outline.map(world));
+          draw(...outline);
           continue;
         }
       }
@@ -637,15 +664,15 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
           const cut = [0, a[1] + ((b[1] - a[1]) * a[0]) / (a[0] - b[0]), 0];
           if (!flat) {
             const c = triangle[(j + 2) % 3];
-            poly(color, world(c), world(a), world(cut));
-            poly(color, world(c), world(cut), world(b));
+            draw(c, a, cut);
+            draw(c, cut, b);
             rim.length = 0;
             break;
           }
           rim.push(cut);
         }
       }
-      if (rim.length >= 3) poly(color, ...rim.map(world));
+      if (rim.length >= 3) draw(...rim);
     }
   }
 
@@ -750,7 +777,7 @@ function wingedEmblem(x, y, z, scale, carved) {
       z - (inset + 0.057) * scale,
     ]);
     poly(mixColor(0xc5b3a2, color, 0.23), ...crown);
-    poly(0xa78e7d, ...rim.toReversed());
+    poly(0xa78e7d, rim[0], ...rim.slice(1).toReversed());
     for (let i = 0; i < rim.length; i++) {
       const next = (i + 1) % rim.length;
       poly(
@@ -788,11 +815,13 @@ function wingedEmblem(x, y, z, scale, carved) {
         [u + 0.03, low - 0.052],
       ]);
     }
+
+    // Wound like the other marks, so the streamer faces out of the panel.
     wing(warm, [
       [0.23, -0.28],
-      [0.36, -0.24],
-      [0.75, -0.59],
       [0.62, -0.62],
+      [0.75, -0.59],
+      [0.36, -0.24],
     ]);
   }
   mark(
@@ -866,13 +895,15 @@ function wingedEmblem(x, y, z, scale, carved) {
     ],
     0.066,
   );
+
+  // The fan starts from the corner that sees the whole concave outline.
   mark(ivory, [
-    [0.14, 0.61],
     [0.48, 0.72],
     [0.66, 1.03],
     [0.53, 1.0],
     [0.38, 0.82],
     [0.14, 0.73],
+    [0.14, 0.61],
   ]);
 }
 
@@ -1141,10 +1172,12 @@ function gardenFountain(x, z) {
       for (let i = 0; i < sides; i++)
         poly(
           i % 2 ? 0x729eaa : 0x85acb7,
-          point(i, inner),
-          point(i, outer),
-          point(i + 1, outer),
-          point(i + 1, inner),
+          ...distinct([
+            point(i, inner),
+            point(i, outer),
+            point(i + 1, outer),
+            point(i + 1, inner),
+          ]),
         );
     }
   });
@@ -1964,6 +1997,7 @@ function monumentalStairs(front) {
       0,
       side > 0 ? upper.toReversed() : upper,
       tread,
+      true,
     );
     block(
       side * (turnX + 3.13),
@@ -2000,7 +2034,7 @@ function monumentalStairs(front) {
     shade,
     courtStone,
   );
-  block(0, 0, front - 15.6, 61, 0.042, 5.72, stone, shade, courtStone);
+  block(0, 0, front - 15.605, 61, 0.042, 5.71, stone, shade, courtStone);
   tiledFloor(
     -30.45,
     30.45,
@@ -2680,8 +2714,8 @@ background(() => {
     for (let j = 1; j < rim.length; j++) {
       const [a, b, c] = rim[j - 1];
       const [d, e, f] = rim[j];
-      poly(mixColor(color, 0xd9a0ad, 0.28), a, d, e, b);
-      poly(color, b, e, f, c);
+      poly(mixColor(color, 0xd9a0ad, 0.28), ...distinct([a, d, e, b]));
+      poly(color, ...distinct([b, e, f, c]));
     }
   }
   for (let i = 0; i < 151; i++) {

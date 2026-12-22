@@ -429,14 +429,18 @@ test("Clearly unsupported and fully covered geometry need no near warning", (t) 
     assert.doesNotMatch(fixture(t, name).run(), /quasi/);
 });
 
-test("Repeated corners in a surviving fan are counted separately", (t) => {
-  const model = createModel();
+test("A repeated corner is left out before the fan and the shading", (t) => {
+  const model = createModel({
+    shadePolygon: (color, points) => (points.length === 3 ? color : 0),
+  });
   model.poly(0xffffff, [0, 0, 1], [1, 0, 1], [1, 0, 1], [0, 1, 1]);
-  const report = fixture(t, model).run();
+  const { file, run } = fixture(t, model);
+  const report = run();
   assert.match(
     report,
-    /poligoni collassati scartati: 0, triangoli con vertici ripetuti scartati: 1/,
+    /poligoni collassati scartati: 0, vertici ripetuti tolti: 1, triangoli con vertici ripetuti scartati: 0/,
   );
+  assert.match(readFileSync(file, "utf8"), /,255,255,255,/);
 });
 
 test("A narrow uncovered seam around a closed lid blocks export", (t) => {

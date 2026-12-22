@@ -69,6 +69,7 @@ export function diagnostics(
     fessure: ["contorno", "contorni"],
     "quasi chiusi": ["apertura", "aperture"],
     "poligoni collassati scartati": ["poligono", "poligoni"],
+    "vertici ripetuti tolti": ["vertice", "vertici"],
   };
 
   function unit(kind, points, count) {

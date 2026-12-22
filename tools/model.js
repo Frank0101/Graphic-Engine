@@ -162,10 +162,29 @@ export function createModel({ eye, shadePolygon } = {}) {
   function poly(color, ...points) {
     if (points.length < 3)
       throw Error("ERRORE Poligono con meno di tre vertici");
-    const worldPoints = points.map(transform);
-    if (shadePolygon) color = shadePolygon(color, worldPoints);
-    const indices = worldPoints.map(vertex),
+
+    // A corner that rounds to the vertex before it, or the last one to the
+    // first, is left out: the polygon keeps its shape and its first point.
+    const drawn = points.map(transform),
+      ids = drawn.map(vertex),
+      n = ids.length,
+      kept = ids.map(
+        (v, i) =>
+          i === 0 || (v !== ids[i - 1] && !(i === n - 1 && v === ids[0])),
+      );
+    kept.forEach((k, i) => {
+      if (!k)
+        construction.report(
+          "vertici ripetuti tolti",
+          drawn[i === n - 1 && ids[i] === ids[0] ? 0 : i - 1],
+          drawn[i],
+        );
+    });
+    const worldPoints = drawn.filter((_, i) => kept[i]),
+      indices = ids.filter((_, i) => kept[i]),
       first = faces.length;
+    if (shadePolygon && worldPoints.length > 2)
+      color = shadePolygon(color, worldPoints);
     if (sites) drawing = callSite();
     folded(worldPoints);
     for (let i = 2; i < indices.length; i++) {
@@ -190,7 +209,7 @@ export function createModel({ eye, shadePolygon } = {}) {
       ]);
     }
     if (faces.length > first) fanEnds.push(faces.length);
-    else construction.report("poligoni collassati scartati", ...worldPoints);
+    else construction.report("poligoni collassati scartati", ...drawn);
     if (sites) {
       for (let i = first; i < faces.length; i++) sites.set(faces[i], drawing);
       drawing = null;
@@ -286,6 +305,7 @@ export function createModel({ eye, shadePolygon } = {}) {
     if (!result.length) throw Error("ERRORE modello senza triangoli visibili");
     const totals = [
       "poligoni collassati scartati",
+      "vertici ripetuti tolti",
       "triangoli con vertici ripetuti scartati",
       "coincidenti",
       "interni",

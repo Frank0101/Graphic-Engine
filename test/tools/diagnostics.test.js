@@ -227,10 +227,7 @@ test("CLI bounds filter the construction reports", (t) => {
     full.stderr,
     /INFO poligoni collassati scartati: 1 in zona su 1\n  sample\.js:\d+  ×1 poligono  9,2,20/,
   );
-  assert.match(
-    full.stderr,
-    /INFO triangoli con vertici ripetuti scartati: 1 in zona su 1/,
-  );
+  assert.match(full.stderr, /INFO vertici ripetuti tolti: 1 in zona su 1/);
   assert.ok(full.stdout.trim() && !existsSync(full.stdout.trim()));
 
   // Without groups, each example names the generator line that drew it.
