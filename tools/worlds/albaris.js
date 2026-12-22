@@ -235,7 +235,8 @@ function extrude(f, outline, pieces, v0, v1, color, options = {}) {
 
 // Strips between a top and a bottom profile sampled at the same u: the
 // shape of arches, bridges and flying buttresses. open lists the ends, 0
-// and 1, left open on the solid they lean on.
+// and 1, left open on the solid they lean on; skipBottom(u0, u1) picks the
+// strips open below, skipTop opens them all above, under a solid.
 function web(
   f,
   us,
@@ -251,13 +252,12 @@ function web(
       ...us.map((u) => [u, bottom(u)]),
       ...us.toReversed().map((u) => [u, top(u)]),
     ],
-    pieces = [];
-  for (let i = 0; i + 1 < n; i++)
-    pieces.push([2 * n - 1 - i, 2 * n - 2 - i, i + 1, i]);
-  const skip = [];
+    pieces = [],
+    skip = [];
   if (open.includes(1)) skip.push(n - 1);
   if (open.includes(0)) skip.push(2 * n - 1);
   for (let i = 0; i + 1 < n; i++) {
+    pieces.push([2 * n - 1 - i, 2 * n - 2 - i, i + 1, i]);
     if (skipBottom?.(us[i], us[i + 1])) skip.push(i);
     if (skipTop) skip.push(n + i);
   }
@@ -3267,7 +3267,9 @@ function dial(wall, u, y) {
     );
 }
 
-// Snow-capped lancets, with alternating voussoirs on both elevations.
+// Snow-capped lancets, with alternating voussoirs on both elevations. Under a
+// roof (covered) the arches are open above and closed on the piers, so that
+// each has one flat opening.
 function arcade(f, count, span, spring, rise, depth, base, covered = false) {
   const half = span / 2,
     top = spring + rise + 0.85,

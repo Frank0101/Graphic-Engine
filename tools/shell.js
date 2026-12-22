@@ -26,6 +26,11 @@ export function newell(points) {
   return n;
 }
 
+// How far p lies from the plane through a, on the side of its unit normal n.
+export function distance(p, a, n) {
+  return (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2];
+}
+
 // Match directed edges in generator coordinates. Only unmatched edges need
 // the interval sweep, so a T-junction never changes the exported mesh.
 export function topology(P, F) {
@@ -225,17 +230,8 @@ export function openings(P, edges) {
       length = Math.hypot(...m),
       flat = "apertura non piana, che save() non sa chiudere";
     if (length < 1e-12) return flat;
-    const off = Math.max(
-      ...points.map(
-        (p) =>
-          Math.abs(
-            dot(
-              m,
-              p.map((x, k) => x - points[0][k]),
-            ),
-          ) / length,
-      ),
-    );
+    const n = m.map((x) => -x / length),
+      off = Math.max(...points.map((p) => Math.abs(distance(p, points[0], n))));
     if (off > precision)
       return (
         flat +
@@ -248,7 +244,6 @@ export function openings(P, edges) {
 
     // A cap folding over itself means the loop crosses itself; corners
     // within the precision of the plane tilt its triangles only slightly.
-    const n = m.map((x) => -x / length);
     if (patches.some((t) => dot(normal(t), n) < 0))
       return "contorno che si interseca";
     loops.push({ patches, base: points[0], n });
@@ -261,12 +256,7 @@ export function openings(P, edges) {
       if (
         a !== b &&
         dot(a.n, b.n) < -1 + 1e-10 &&
-        Math.abs(
-          dot(
-            a.n,
-            b.base.map((x, k) => x - a.base[k]),
-          ),
-        ) < 1e-8
+        Math.abs(distance(b.base, a.base, a.n)) < 1e-8
       )
         return "apertura con un foro";
   return loops;
@@ -288,35 +278,15 @@ export function cap(P, edges) {
   if (i !== start || next.size) return null;
 
   // Project along the dominant component of the area vector.
-  const area = [0, 0, 0];
-  ring.forEach((p, i) => {
-    const q = ring[(i + 1) % ring.length];
-    for (let k = 0; k < 3; k++) {
-      const u = (k + 1) % 3,
-        v = (k + 2) % 3;
-      area[k] +=
-        (p[u] - ring[0][u]) * (q[v] - ring[0][v]) -
-        (p[v] - ring[0][v]) * (q[u] - ring[0][u]);
-    }
-  });
+  const area = newell(ring);
   const length = Math.hypot(...area);
   if (length < 1e-12) return null;
   const axis = area.map(Math.abs).indexOf(Math.max(...area.map(Math.abs)));
   const x = (axis + 1) % 3,
     y = (axis + 2) % 3,
     sign = Math.sign(area[axis]);
-  if (
-    ring.some(
-      (p) =>
-        Math.abs(
-          dot(
-            area,
-            p.map((v, k) => v - ring[0][k]),
-          ),
-        ) >
-        length * precision,
-    )
-  )
+  const n = area.map((v) => v / length);
+  if (ring.some((p) => Math.abs(distance(p, ring[0], n)) > precision))
     return null;
   const turn = (a, b, c) =>
     sign * ((b[x] - a[x]) * (c[y] - a[y]) - (b[y] - a[y]) * (c[x] - a[x]));

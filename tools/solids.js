@@ -28,6 +28,7 @@ import {
   cap,
   centroid,
   decimals,
+  distance,
   openings,
   point,
   precision,
@@ -1382,10 +1383,6 @@ function crosses(t, distances, u, m) {
     else if (fq < 0) hi = Math.min(hi, fp / (fp - fq));
   }
   return (hi - lo) * Math.hypot(...p.map((v, k) => v - q[k])) > epsilon;
-}
-
-function distance(p, a, n) {
-  return (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1] + (p[2] - a[2]) * n[2];
 }
 
 // Clip a convex polygon or an edge against one plane. Two empty lists
