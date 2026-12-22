@@ -40,14 +40,6 @@ function normal(a, b, c) {
   return n.map((value) => value / length);
 }
 
-// Drop the corners that meet their neighbour once rounded like the vertices.
-function distinct(points) {
-  const key = (p) => p.map((n) => +n.toFixed(4) || 0).join(",");
-  return points.filter(
-    (p, i) => key(p) !== key(points[(i + 1) % points.length]),
-  );
-}
-
 // Keep the original paving palette.
 function floorLayer(draw) {
   const previous = lighting;
@@ -619,12 +611,7 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
   // Keep the winding and diagonal of the original carving on both jambs.
   function emit(color, face, lower, upper, ...points) {
     if (side * inward < 0) points.reverse();
-
-    // Contour points can meet a corner, or each other, once rounded.
-    const draw = (...outline) => {
-      const corners = distinct(outline.map(world));
-      if (corners.length >= 3) poly(color, ...corners);
-    };
+    const draw = (...outline) => poly(color, ...outline.map(world));
     for (let i = 2; i < points.length; i++) {
       const triangle = [points[0], points[i - 1], points[i]];
       const axis = face ? 2 : 0;
@@ -1172,12 +1159,10 @@ function gardenFountain(x, z) {
       for (let i = 0; i < sides; i++)
         poly(
           i % 2 ? 0x729eaa : 0x85acb7,
-          ...distinct([
-            point(i, inner),
-            point(i, outer),
-            point(i + 1, outer),
-            point(i + 1, inner),
-          ]),
+          point(i, inner),
+          point(i, outer),
+          point(i + 1, outer),
+          point(i + 1, inner),
         );
     }
   });
@@ -2714,8 +2699,8 @@ background(() => {
     for (let j = 1; j < rim.length; j++) {
       const [a, b, c] = rim[j - 1];
       const [d, e, f] = rim[j];
-      poly(mixColor(color, 0xd9a0ad, 0.28), ...distinct([a, d, e, b]));
-      poly(color, ...distinct([b, e, f, c]));
+      poly(mixColor(color, 0xd9a0ad, 0.28), a, d, e, b);
+      poly(color, b, e, f, c);
     }
   }
   for (let i = 0; i < 151; i++) {
