@@ -72,13 +72,7 @@ const flat = unit([toMoon[0], 0, toMoon[2]]),
   })(),
   moon = add(eye, scale(toMoon, moonAt));
 
-// ── Painted light ───────────────────────────────────────────────────
-// The colours are baked: silver light from the moon, a cold glow of the
-// sky from the south-west on the fronts that face the square, and the
-// night haze that pales the hills towards the horizon.
-const fill = unit([-0.45, 0.55, -0.7]),
-  haze = [0.4, 0.46, 0.62];
-let glow = false;
+const { boundary, background, poly, save } = createWorld("albaris");
 
 // The side a polygon shows, from the order of its points.
 function normalOf(points) {
@@ -95,44 +89,6 @@ function rgb(color) {
 function hex([r, g, b]) {
   const c = (v) => Math.round(255 * clamp(v));
   return (c(r) << 16) | (c(g) << 8) | c(b);
-}
-
-function shade(color, points) {
-  if (glow) return color;
-  const n = normalOf(points),
-    c = scale(
-      points.reduce((s, p) => add(s, p), [0, 0, 0]),
-      1 / points.length,
-    );
-  const m = Math.max(0, dot(n, toMoon)),
-    k =
-      0.46 +
-      0.5 * m +
-      0.2 * Math.max(0, dot(n, fill)) +
-      0.12 * Math.max(0, n[1]);
-
-  // Each stone a little lighter or darker than its neighbours.
-  const grain =
-    Math.sin(c[0] * 12.9898 + c[1] * 78.233 + c[2] * 37.719) * 43758.5453;
-  const vary = 1 + 0.07 * (grain - Math.floor(grain) - 0.5);
-  let [r, g, b] = rgb(color).map((v) => v * k * vary);
-  b += 0.05 * (1 - Math.min(1, k));
-  r += 0.03 * m;
-  g += 0.03 * m;
-  const far = smooth(120, 390, Math.hypot(c[0] - C[0], c[2] - C[2])) * 0.72;
-  return hex(lerp([r, g, b], haze, far));
-}
-
-const { boundary, background, poly, save } = createWorld("albaris", {
-  shadePolygon: shade,
-});
-
-// Faces drawn inside keep their colour: the sky, the moon, lit windows.
-function glowing(draw) {
-  const prev = glow;
-  glow = true;
-  draw();
-  glow = prev;
 }
 
 // A polygon turned to show the side that faces along hint. The fan keeps
@@ -234,11 +190,7 @@ function frame(o, a) {
 // it from v0 to v1. pieces are convex parts of the outline, as lists of
 // indices; skip names the outline edges left open, as on the ground.
 function extrude(f, outline, pieces, v0, v1, color, options = {}) {
-  const { skip = [], front = true, back = true, capColor, glow: lit } = options;
-  if (lit)
-    return glowing(() =>
-      extrude(f, outline, pieces, v0, v1, color, { ...options, glow: false }),
-    );
+  const { skip = [], front = true, back = true, capColor } = options;
   const tone = typeof color === "function" ? color : () => color;
   let area = 0;
   outline.forEach(([u, y], i) => {
@@ -365,8 +317,8 @@ function window(wall, u, y, w, h, glass = 0x26304a, frameColor = 0xc9cfda) {
 }
 
 // ── Sky ─────────────────────────────────────────────────────────────
-// A cylinder and a low dome seen from inside, in bands from the pale
-// horizon to the deep blue overhead, brighter round the moon.
+// A uniform night sky hides the seams between the dome panels.
+const night = 0x202e55;
 const segments = 120,
   angle = (k) =>
     -Math.PI / 2 + (((k % segments) + segments) % segments) * (tau / segments),
@@ -387,17 +339,6 @@ function height(r, k) {
   const road = Math.exp(-(((a + Math.PI / 2) / 0.07) ** 2));
   return (
     smooth(134, 300, r) * ridge * (1 - 0.6 * road) + smooth(300, skyR, r) * 12
-  );
-}
-
-function skyColor(p) {
-  const d = unit(sub(p, eye)),
-    el = Math.asin(d[1]),
-    t = smooth(0, 1.2, el);
-  const base = lerp([0.36, 0.43, 0.6], [0.035, 0.055, 0.14], t ** 0.7),
-    near = Math.acos(Math.min(1, dot(d, toMoon)));
-  return hex(
-    lerp(base, [0.6, 0.66, 0.8], 0.7 * Math.exp(-((near / 0.5) ** 2))),
   );
 }
 
@@ -428,139 +369,151 @@ function skyDistance(el) {
 }
 
 boundary(() => {
-  glowing(() => {
-    const rows = (k) => [
-      polar(skyR, k, height(skyR, k)),
-      ...dome.map(([r, y]) => polar(r, k, y)),
-    ];
-    for (let k = 0; k < segments; k++) {
-      const a = rows(k),
-        b = rows(k + 1);
-      for (let j = 0; j + 1 < a.length; j++) {
-        const pts = [a[j], b[j], b[j + 1], a[j + 1]];
-        face(
-          skyColor(lerp(a[j], b[j + 1], 0.5)),
-          pts,
-          sub([C[0], pts[0][1], C[2]], pts[0]),
-        );
-      }
-      face(
-        skyColor([C[0], 306, C[2]]),
-        [[C[0], 306, C[2]], b.at(-1), a.at(-1)],
-        [0, -1, 0],
-      );
+  const rows = (k) => [
+    polar(skyR, k, height(skyR, k)),
+    ...dome.map(([r, y]) => polar(r, k, y)),
+  ];
+  for (let k = 0; k < segments; k++) {
+    const a = rows(k),
+      b = rows(k + 1);
+    for (let j = 0; j + 1 < a.length; j++) {
+      const pts = [a[j], b[j], b[j + 1], a[j + 1]];
+      face(night, pts, sub([C[0], pts[0][1], C[2]], pts[0]));
     }
-  });
+    face(night, [[C[0], 306, C[2]], b.at(-1), a.at(-1)], [0, -1, 0]);
+  }
 });
 
-background(() =>
-  glowing(() => {
-    // The moon, its halo and its seas, upright and facing the eye: the
-    // height is stretched so that the disc looks round from the square.
-    const toward = scale(flat, -1),
-      side = [flat[2], 0, -flat[0]],
-      tall = 1 / Math.cos(moonEl),
-      at = (c, x, y) => add(c, [side[0] * x, y * tall, side[2] * x]);
-    const disc = (c, r, n, color) =>
+background(() => {
+  // The moon and its seas, upright and facing the eye: the
+  // height is stretched so that the disc looks round from the square.
+  const toward = scale(flat, -1),
+    side = [flat[2], 0, -flat[0]],
+    tall = 1 / Math.cos(moonEl),
+    at = (c, x, y) => add(c, [side[0] * x, y * tall, side[2] * x]);
+  const disc = (c, r, n, color) =>
+    face(
+      color,
+      Array.from({ length: n }, (_, i) =>
+        at(c, r * Math.cos((i * tau) / n), r * Math.sin((i * tau) / n)),
+      ),
+      toward,
+    );
+  // Keep the halo inside the sky while preserving the apparent lunar diameter.
+  const lunarPoint = (r, i) =>
+    lerp(
+      eye,
+      at(moon, r * Math.cos((i * tau) / 64), r * Math.sin((i * tau) / 64)),
+      0.77,
+    );
+  for (let j = 0; j < 24; j++) {
+    const radius = (k) =>
+      60 + (62 * (Math.exp(k / 12) - 1)) / (Math.exp(2) - 1);
+    const a = radius(j),
+      b = radius(j + 1);
+    const color = hex(
+      lerp(rgb(night), rgb(0xb2d7ff), 0.72 * Math.exp(-(a - 60) / 13)),
+    );
+    for (let i = 0; i < 64; i++)
       face(
         color,
-        Array.from({ length: n }, (_, i) =>
-          at(c, r * Math.cos((i * tau) / n), r * Math.sin((i * tau) / n)),
-        ),
-        toward,
-      );
-    disc(moon, 60, 64, 0xe9edf4);
-    chance("moon");
-    for (let i = 0; i < 9; i++) {
-      const a = random() * tau,
-        d = 38 * Math.sqrt(random()),
-        r = between(6, 16),
-        c = at(
-          add(moon, scale(flat, -0.4 - 0.02 * i)),
-          d * Math.cos(a),
-          d * Math.sin(a),
-        ),
-        color = pick([0xd3d9e5, 0xccd3e0, 0xdadfe9]);
-      if (d + r > 56) continue;
-      face(
-        color,
-        Array.from({ length: 11 }, (_, k) => {
-          const t = (k * tau) / 11,
-            rr = r * between(0.75, 1.1);
-          return at(c, rr * Math.cos(t), rr * Math.sin(t) * 0.8);
-        }),
-        toward,
-      );
-    }
-
-    // Stars, away from the glow of the moon.
-    chance("stars");
-    for (let i = 0; i < 420; i++) {
-      const a = random() * tau,
-        el = 0.12 + 1.25 * random() ** 0.8,
-        dir = [
-          Math.sin(a) * Math.cos(el),
-          Math.sin(el),
-          Math.cos(a) * Math.cos(el),
-        ];
-      if (dot(dir, toMoon) > 0.86) continue;
-      const c = add([C[0], 0, C[2]], scale(dir, 0.97 * skyDistance(el))),
-        s = 0.5 + 1.3 * random() ** 3,
-        right = unit(cross([0, 1, 0], dir)),
-        upward = cross(dir, right);
-      face(
-        pick([0xf2f4ff, 0xd6e0ff, 0xfff4e0, 0xc8d4f0]),
         [
-          add(c, scale(right, -s)),
-          add(c, scale(upward, -s)),
-          add(c, scale(right, s)),
-          add(c, scale(upward, s)),
+          lunarPoint(a, i),
+          lunarPoint(b, i),
+          lunarPoint(b, i + 1),
+          lunarPoint(a, i + 1),
         ],
-        scale(dir, -1),
+        toward,
       );
-    }
-  }),
-);
+  }
+  disc(lerp(eye, moon, 0.77), 60 * 0.77, 64, 0xe9edf4);
+  chance("moon");
+  for (let i = 0; i < 9; i++) {
+    const a = random() * tau,
+      d = 38 * Math.sqrt(random()),
+      r = between(6, 16),
+      c = at(
+        add(moon, scale(flat, -0.4 - 0.02 * i)),
+        d * Math.cos(a),
+        d * Math.sin(a),
+      ),
+      color = pick([0xd3d9e5, 0xccd3e0, 0xdadfe9]);
+    if (d + r > 56) continue;
+    face(
+      color,
+      Array.from({ length: 11 }, (_, k) => {
+        const t = (k * tau) / 11,
+          rr = r * between(0.75, 1.1);
+        return lerp(eye, at(c, rr * Math.cos(t), rr * Math.sin(t) * 0.8), 0.77);
+      }),
+      toward,
+    );
+  }
 
-// Far mountains white with snow, all round beyond the hills: the side
-// that faces the moon is lit, the other is in shadow.
-background(() =>
-  glowing(() => {
-    chance("mountains");
-    for (let i = 0; i < 64; i++) {
-      const a = (i * tau) / 64 + between(-0.03, 0.03),
-        w = between(0.1, 0.2),
-        peak = between(80, 185),
-        d = 375 + between(0, 12),
-        at = (b, y, k) => [C[0] + k * Math.cos(b), y, C[2] + k * Math.sin(b)],
-        b = a + between(-0.03, 0.03),
-        toward = [-Math.cos(a), 0, -Math.sin(a)],
-        lit = Math.sin(moonAz - Math.atan2(Math.cos(a), Math.sin(a))) > 0,
-        tone = (sun) => (sun ? [0x6a7aa0, 0xb9c5df] : [0x404d72, 0x8794b6]);
-      const shape = (k) => ({
-        l: at(a - w, 25, k),
-        r: at(a + w, 25, k),
-        p: at(b, peak, k),
-        m: at(b, 25, k),
-      });
-      const { l, r, p, m } = shape(d);
-      face(tone(!lit)[0], [p, l, m], toward);
-      face(tone(lit)[0], [p, m, r], toward);
-      const s = shape(d - 1),
-        snowline = between(0.3, 0.45);
-      face(
-        tone(!lit)[1],
-        [s.p, lerp(s.p, s.l, snowline), lerp(s.p, s.m, snowline * 0.8)],
-        toward,
-      );
-      face(
-        tone(lit)[1],
-        [s.p, lerp(s.p, s.m, snowline * 0.8), lerp(s.p, s.r, snowline)],
-        toward,
-      );
-    }
-  }),
-);
+  // Stars, away from the glow of the moon.
+  chance("stars");
+  for (let i = 0; i < 420; i++) {
+    const a = random() * tau,
+      el = 0.12 + 1.25 * random() ** 0.8,
+      dir = [
+        Math.sin(a) * Math.cos(el),
+        Math.sin(el),
+        Math.cos(a) * Math.cos(el),
+      ];
+    if (dot(dir, toMoon) > 0.86) continue;
+    const c = add([C[0], 0, C[2]], scale(dir, 0.97 * skyDistance(el))),
+      s = 0.5 + 1.3 * random() ** 3,
+      right = unit(cross([0, 1, 0], dir)),
+      upward = cross(dir, right);
+    face(
+      pick([0xf2f4ff, 0xd6e0ff, 0xfff4e0, 0xc8d4f0]),
+      [
+        add(c, scale(right, -s)),
+        add(c, scale(upward, -s)),
+        add(c, scale(right, s)),
+        add(c, scale(upward, s)),
+      ],
+      scale(dir, -1),
+    );
+  }
+});
+
+// Two shades of stone and snow distinguish the mountain faces.
+background(() => {
+  chance("mountains");
+  for (let i = 0; i < 64; i++) {
+    const a = (i * tau) / 64 + between(-0.03, 0.03),
+      w = between(0.1, 0.2),
+      peak = between(80, 185),
+      d = 375 + between(0, 12),
+      at = (b, y, k) => [C[0] + k * Math.cos(b), y, C[2] + k * Math.sin(b)],
+      b = a + between(-0.03, 0.03),
+      toward = [-Math.cos(a), 0, -Math.sin(a)],
+      left = [0x404d72, 0x8794b6],
+      right = [0x6a7aa0, 0xb9c5df];
+    const shape = (k) => ({
+      l: at(a - w, 25, k),
+      r: at(a + w, 25, k),
+      p: at(b, peak, k),
+      m: at(b, 25, k),
+    });
+    const { l, r, p, m } = shape(d);
+    face(left[0], [p, l, m], toward);
+    face(right[0], [p, m, r], toward);
+    const s = shape(d - 1),
+      snowline = between(0.3, 0.45);
+    face(
+      left[1],
+      [s.p, lerp(s.p, s.l, snowline), lerp(s.p, s.m, snowline * 0.8)],
+      toward,
+    );
+    face(
+      right[1],
+      [s.p, lerp(s.p, s.m, snowline * 0.8), lerp(s.p, s.r, snowline)],
+      toward,
+    );
+  }
+});
 
 // ── Ground, lake and island ─────────────────────────────────────────
 // One polar grid round the lake, shared by the snow, the stone bank and
@@ -643,41 +596,34 @@ boundary(() => {
     face(k % 2 ? 0x6f7890 : 0x68718a, pts, sub([C[0], 0, C[2]], pts[0]));
   }
 
-  // The ice, with a pale path of moonlight towards the eye.
+  // Subtle variation across the ice.
   chance("ice");
-  const iceTone = (j, k, p) => {
-    const az = Math.atan2(p[0] - eye[0], p[2] - eye[2]),
-      sheen = Math.exp(-(((az - moonAz) / 0.06) ** 2)),
-      v = between(0.96, 1.03);
-    return hex(
-      lerp(scale([0.6, 0.7, 0.84], v), [0.86, 0.9, 0.98], 0.4 * sheen),
-    );
-  };
+  const iceTone = () => hex(scale([0.48, 0.59, 0.76], between(0.96, 1.03)));
   cells(
     iceRings.map((r) => (k) => polar(r, k, ice)),
     iceTone,
   );
   for (let k = 0; k < segments; k++) {
     const pts = [[C[0], ice, C[2]], polar(6, k, ice), polar(6, k + 1, ice)];
-    face(iceTone(0, k, lerp(pts[1], pts[2], 0.5)), pts, [0, 1, 0]);
+    face(iceTone(), pts, [0, 1, 0]);
   }
 });
 
 // ── Stone, snow and glass ───────────────────────────────────────────
-const stone = 0xd2d7e1,
-  pale = 0xe2e6ee,
-  grey = 0xa9b0c0,
+const stone = 0x8792ab,
+  pale = 0xb3bdd1,
+  grey = 0x737e96,
   slate = 0x4b546b,
   white = 0xedf1f8,
   glass = 0x26304a,
   iron = 0x2a2f3c,
   lamp = 0xffd68e,
-  wallStone = 0xbdb8b1,
+  wallStone = 0x797887,
   moss = 0x56625a,
-  warmStone = 0xd5cfc5,
-  spireStone = 0xa3aab8,
+  warmStone = 0x928e95,
+  spireStone = 0x717b91,
   lead = 0x4d576e,
-  course = 0x989eab;
+  course = 0x616c84;
 
 // A rectangle from two corners, in the order of box().
 const rect = (x0, x1, z0, z1) => [
@@ -689,6 +635,42 @@ const rect = (x0, x1, z0, z1) => [
 
 // A colour between two others.
 const mix = (c1, c2, t) => hex(lerp(rgb(c1), rgb(c2), t));
+
+// Pick a few blocks per course without changing the city's random sequence.
+function masonry(wall, base, height, large = false, recess = 0) {
+  const [x, , z] = wall.at(0, 0);
+  const step = large ? 0.8 : 0.6,
+    width = step * 2.2;
+  const limit = large ? height : Math.min(height, 12);
+  for (let row = 0; (row + 1) * step <= limit; row++) {
+    const y = row * step;
+    for (
+      let u = 0.08 + ((row % 2) * width) / 2;
+      u + width < wall.length;
+      u += width
+    ) {
+      const seed =
+        Math.sin(x * 12.9898 + z * 78.233 + row * 37.11 + u * 19.73) *
+        43758.5453;
+      const t = (seed - Math.floor(seed)) / (large ? 0.23 : 0.12);
+      if (t >= 1) continue;
+      if (
+        recess &&
+        Math.abs(u + width / 2 - wall.length / 2) < recess + width / 2
+      )
+        continue;
+      const color = mix(base, t < 0.5 ? 0x323951 : 0xc4cbd9, 0.14);
+      onWall(
+        wall,
+        color,
+        rect(u, u + width - 0.035, y + 0.02, y + step - 0.02),
+        0,
+        0,
+        0.008,
+      );
+    }
+  }
+}
 
 // A box in a frame: u0..u1 along it, v0..v1 across, open below.
 function cube(f, u0, u1, y0, y1, v0, v1, color, top = color, open = [0]) {
@@ -835,7 +817,7 @@ function niche(wall, u, y, k = 1) {
     y,
     0.85 * k,
     1,
-    0xd8d4cc,
+    0x888591,
   );
 }
 
@@ -867,19 +849,17 @@ function lantern(p, h = 3.4) {
     iron,
     true,
   );
-  glowing(() =>
-    block(
-      x - 0.17,
-      x + 0.17,
-      y + h + 0.08,
-      y + h + 0.55,
-      z - 0.17,
-      z + 0.17,
-      lamp,
-      lamp,
-      false,
-      false,
-    ),
+  block(
+    x - 0.17,
+    x + 0.17,
+    y + h + 0.08,
+    y + h + 0.55,
+    z - 0.17,
+    z + 0.17,
+    lamp,
+    lamp,
+    false,
+    false,
   );
   loft(
     [ring(x, y + h + 0.55, z, 0.3, 4, Math.PI / 4), [[x, y + h + 0.85, z]]],
@@ -1925,6 +1905,7 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
 
   // The front: porch, rose and gallery.
   const face0 = wallAt(-8, front, 8, front);
+  masonry(face0, stone, 24, true, 4.6);
   extrude(
     across,
     [
@@ -1988,6 +1969,7 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
           ? wallAt(x1, towerFront, x1, aisleStart)
           : wallAt(x0, aisleStart, x0, towerFront);
     for (const w of [tf, side]) {
+      masonry(w, warmStone, 32, true);
       for (const u of [3.25, 8.75]) {
         tracery(w, u, 13, 1.5, 5.5);
         tracery(w, u, 22.5, 1.5, 5.5);
@@ -2214,8 +2196,8 @@ function spire(cx, cz, y, r, h) {
 // square or to the street. Each one is placed only where its footprint,
 // eaves included, keeps clear of the others and of the open spaces.
 const facades = [
-    0xd9d4cc, 0xcfc7bd, 0xc5bfb7, 0xd6dae2, 0xc8cfdb, 0xb8c1cf, 0xe3e5ea,
-    0xa9b0bd, 0xb3aca4, 0x9da3ad,
+    0x898591, 0x807980, 0x78717b, 0x8490a9, 0x77839d, 0x687694, 0x96a0b5,
+    0x636e88, 0x706972, 0x606981,
   ],
   slates = [0x48536b, 0x3f4960, 0x515b72, 0x56566a, 0x434d5e],
   warms = [0xf2c477, 0xe9ad62, 0xf6d592],
@@ -2298,7 +2280,7 @@ function paneOn(wall, u, y, ww, hh, trim, chanceLit = 0.18, sill = true) {
     );
   if (random() < chanceLit) {
     const light = pick(warms);
-    glowing(() => window(wall, u, y, ww, hh, light, mix(light, trim, 0.5)));
+    window(wall, u, y, ww, hh, light, mix(light, trim, 0.5));
   } else window(wall, u, y, ww, hh, glass, trim);
 }
 
@@ -2313,7 +2295,7 @@ function towerHouse(x, z, dir, name, w) {
   if (!s) return false;
   const { f, a, fr } = s,
     wallColor = pick(facades),
-    trim = mix(wallColor, 0xf2f4f8, 0.45),
+    trim = mix(wallColor, 0xb8c3d6, 0.45),
     course = mix(wallColor, 0x5f6678, 0.3),
     roofColor = pick(slates),
     hw = w / 2,
@@ -2349,6 +2331,7 @@ function towerHouse(x, z, dir, name, w) {
     pinnacle(c[0], h + 0.3, c[2], 0.17, 2.4, a, course);
   }
   sides(fr, f, hw, hw).forEach((wall, i) => {
+    masonry(wall, wallColor, h);
     onWall(
       wall,
       mix(wallColor, moss, 0.45),
@@ -2386,7 +2369,7 @@ function palazzo(x, z, dir, name, w, d) {
   if (!s) return false;
   const { f, a, fr } = s,
     wallColor = pick(facades.slice(0, 7)),
-    trim = mix(wallColor, 0xf2f4f8, 0.5),
+    trim = mix(wallColor, 0xb8c3d6, 0.5),
     course = mix(wallColor, 0x5f6678, 0.3),
     plinth = mix(wallColor, moss, 0.45),
     hw = w / 2,
@@ -2404,6 +2387,8 @@ function palazzo(x, z, dir, name, w, d) {
       W: wall.n,
       at: (u, y, v) => add(wall.at(u, y), scale(wall.n, v)),
     });
+
+  for (const wall of walls) masonry(wall, wallColor, h);
 
   // The parapet and its merlons, clear of each other at the corners.
   const top = h,
@@ -2451,15 +2436,13 @@ function palazzo(x, z, dir, name, w, d) {
     for (let i = 0; i < 8; i += 2) {
       const wall = wallFrame(base[i], base[(i + 1) % 8]);
       if (random() < 0.3)
-        glowing(() =>
-          onWall(
-            wall,
-            pick(warms),
-            lancet(0.35, 1.1, 2),
-            wall.length / 2,
-            1.6,
-            0.04,
-          ),
+        onWall(
+          wall,
+          pick(warms),
+          lancet(0.35, 1.1, 2),
+          wall.length / 2,
+          1.6,
+          0.04,
         );
       else
         onWall(wall, glass, lancet(0.35, 1.1, 2), wall.length / 2, 1.6, 0.04);
@@ -2474,10 +2457,7 @@ function palazzo(x, z, dir, name, w, d) {
     const u = (b + 0.5) * bay,
       lit = random() < 0.4;
     onWall(front, trim, lancet(bay - 0.5, 2.0), u, 0.02, 0.04);
-    if (lit)
-      glowing(() =>
-        onWall(front, pick(warms), lancet(bay - 0.9, 1.9), u, 0.02, 0.08),
-      );
+    if (lit) onWall(front, pick(warms), lancet(bay - 0.9, 1.9), u, 0.02, 0.08);
     else onWall(front, 0x252a38, lancet(bay - 0.9, 1.9), u, 0.02, 0.08);
     for (let k = 1; k < n; k++) {
       const y = 0.8 + k * storey + 0.8;
@@ -2520,9 +2500,9 @@ function chapel(x, z, dir, name, w, d) {
     site0 = site(x, z, dir, w / 2 + 1.2, d / 2 + 0.45);
   if (!site0) return false;
   const { f, a, fr } = site0,
-    wallColor = pick([0xd8d4cc, 0xd6dae2, 0xe3e5ea, 0xc8cfdb]),
+    wallColor = pick([0x888591, 0x8490a9, 0x96a0b5, 0x77839d]),
     roofColor = pick(slates),
-    trim = mix(wallColor, 0xf2f4f8, 0.5),
+    trim = mix(wallColor, 0xb8c3d6, 0.5),
     course = mix(wallColor, 0x5f6678, 0.3),
     apex = h + (w / 2) * s + t;
   extrude(
@@ -2571,6 +2551,7 @@ function chapel(x, z, dir, name, w, d) {
   }
   const walls = sides(fr, f, w / 2, d / 2),
     front = walls[0];
+  for (const wall of walls) masonry(wall, wallColor, h);
   tracery(
     front,
     w / 2,
@@ -2684,7 +2665,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
     roofColor = pick(slates),
     plinth = mix(wallColor, moss, between(0.3, 0.6)),
     course = mix(wallColor, 0x5f6678, between(0.2, 0.35)),
-    trim = mix(wallColor, 0xf2f4f8, 0.45),
+    trim = mix(wallColor, 0xb8c3d6, 0.45),
     apex = h + (w / 2) * s + t,
     roofY = (u) => h + t + (w / 2 - Math.abs(u)) * s,
     outline = [
@@ -2743,7 +2724,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
     );
     if (random() < 0.18) {
       const light = pick(warms);
-      glowing(() => window(wall, u, y, ww, hh, light, mix(light, trim, 0.5)));
+      window(wall, u, y, ww, hh, light, mix(light, trim, 0.5));
     } else window(wall, u, y, ww, hh, glass, trim);
   };
   const corner = (u, v) => fr.at(u, 0, v),
@@ -2760,6 +2741,8 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       scale(fr.U, -1),
     );
 
+  for (const wall of [backWall, left, right]) masonry(wall, wallColor, h);
+
   // A darker plinth, weathered at the foot of every wall.
   for (const wall of [frontWall, backWall, left, right])
     onWall(wall, plinth, rect(0.06, wall.length - 0.06, 0.02, 0.7), 0, 0, 0.02);
@@ -2771,6 +2754,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
     ledge(wall, 0.1, d - 0.1, h - 0.95, 0.22, 0.3, course);
   const balcony = n >= 3 && random() < 0.3,
     oriel = !balcony && n >= 3 && random() < 0.3;
+  masonry(frontWall, wallColor, h, false, oriel || balcony ? 1.8 : 0);
   const columns = Math.max(2, Math.floor((w - 1) / 2));
   for (const [wall, isFront] of [
     [frontWall, true],
@@ -2851,7 +2835,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       0.17,
       0.41,
       lamp,
-      { skip: [0, 2], capColor: lamp, glow: true },
+      { skip: [0, 2], capColor: lamp },
     );
     const c = lf.at(u, 2.7, 0.29);
     loft(
@@ -2954,7 +2938,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       0.17,
       0.41,
       lamp,
-      { skip: [0, 2], capColor: lamp, glow: true },
+      { skip: [0, 2], capColor: lamp },
     );
     const c = sf.at(u, 3.4, 0.29);
     loft(
@@ -3062,12 +3046,293 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       scale(fr.U, sd),
     );
     if (random() < 0.25)
-      glowing(() =>
-        window(dw, 0.65, roofY(uf) + 0.22, 0.55, 0.75, pick(warms), trim),
-      );
+      window(dw, 0.65, roofY(uf) + 0.22, 0.55, 0.75, pick(warms), trim);
     else window(dw, 0.65, roofY(uf) + 0.22, 0.55, 0.75, glass, trim);
   }
   return true;
+}
+
+// Two landmarks on the quays, each with a different silhouette.
+function lakeside(x, z, clock) {
+  const r = clock ? 6 : 9,
+    n = clock ? 8 : 12,
+    h = clock ? 27 : 13;
+  if (!site(x, z, [0, 0, -1], r + 0.8, r + 0.8))
+    throw Error("Quay site occupied");
+  const tier = (y, radius) => ring(x, y, z, radius, n, Math.PI / n);
+  const profile = [
+    [0, r + 0.45],
+    [1, r + 0.45],
+    [1, r],
+    [h - 1, r],
+    [h - 1, r + 0.45],
+    [h, r + 0.45],
+    [h, r],
+    [h + 6, r],
+    [h + 6, r + 0.5],
+    [h + 6.6, r + 0.5],
+  ];
+  const facade = clock ? slate : grey;
+  const colors = [
+    grey,
+    white,
+    facade,
+    stone,
+    pale,
+    white,
+    course,
+    grey,
+    white,
+    white,
+  ];
+  loft(
+    profile.map(([y, a]) => tier(y, a)),
+    (j) => colors[j],
+  );
+  const corners = tier(0, r),
+    abovePlinth = tier(1, r);
+  for (let i = 0; i < n; i++) {
+    const wall = wallFrame(corners[i], corners[(i + 1) % n]),
+      u = wall.length / 2;
+    masonry(
+      wallFrame(abovePlinth[i], abovePlinth[(i + 1) % n]),
+      facade,
+      h - 2,
+      true,
+    );
+    for (let y = 2; y + 6.8 < h - 1; y += 8)
+      tracery(wall, u, y, 2.7, 6.8, i % 3 === 0 ? lamp : glass);
+    if (clock && i % 2 === 1) dial(wall, u, h + 3);
+    else
+      for (const s of [-1, 1])
+        tracery(
+          wall,
+          u + s * 0.93,
+          h + 0.6,
+          1.5,
+          4.8,
+          clock ? glass : 0x89bcd3,
+        );
+    const [px, , pz] = corners[i];
+    pinnacle(px, h + 6.6, pz, 0.28, clock ? 5 : 3);
+  }
+  const y = h + 6.6;
+  if (clock) {
+    loft(
+      [
+        tier(y, 4.9),
+        tier(y + 3, 3.2),
+        tier(y + 4, 3.2),
+        tier(y + 4, 3.5),
+        tier(y + 4.3, 3.5),
+        tier(y + 12, 1),
+        tier(y + 12.4, 1),
+        [[x, y + 18, z]],
+      ],
+      (j) => [lead, stone, pale, white, slate, lamp, grey][j],
+    );
+  } else {
+    // Copper ribs alternate with the deep blue panels of the dome.
+    const rows = Array.from({ length: 9 }, (_, k) => {
+      const a = (k * Math.PI) / 18;
+      return Array.from({ length: 48 }, (_, i) => {
+        const b = ((Math.floor(i / 2) + (i % 2) * 0.09) * tau) / 24,
+          rr = 8 * Math.cos(a);
+        return [
+          x + rr * Math.cos(b),
+          y + 8 * Math.sin(a),
+          z + rr * Math.sin(b),
+        ];
+      });
+    });
+    loft(rows, (_, i) => (i % 2 ? 0x354b6a : 0xbca778));
+    const top = rows.at(-1)[0][1];
+    loft(
+      [
+        ring(x, top, z, 1.15, 12),
+        ring(x, top + 2, z, 1.15, 12),
+        ring(x, top + 2, z, 1.45, 12),
+        [[x, top + 5, z]],
+      ],
+      (j) => [lamp, pale, lead][j],
+    );
+  }
+}
+
+function dial(wall, u, y) {
+  const point = (a, r) => [r * Math.sin(a), r * Math.cos(a)];
+  for (const [r, color, off] of [
+    [2.22, pale, 0.04],
+    [2.08, iron, 0.06],
+    [1.69, lamp, 0.08],
+    [1.62, 0x29365a, 0.1],
+    [0.32, lamp, 0.19],
+  ])
+    onWall(
+      wall,
+      color,
+      Array.from({ length: 48 }, (_, i) => point((i * tau) / 48, r)),
+      u,
+      y,
+      off,
+    );
+  for (let i = 0; i < 24; i++) {
+    const a = (i * tau) / 24;
+    onWall(
+      wall,
+      i % 2 ? grey : lamp,
+      [
+        point(a - 0.032, 1.76),
+        point(a + 0.032, 1.76),
+        point(a, i % 2 ? 1.87 : 2.04),
+      ],
+      u,
+      y,
+      0.12,
+    );
+  }
+  for (const [a, r, off] of [
+    [-0.93, 1.15, 0.14],
+    [0.85, 1.56, 0.16],
+  ])
+    onWall(
+      wall,
+      white,
+      [point(a - 1.57, 0.11), point(a, r), point(a + 1.57, 0.11)],
+      u,
+      y,
+      off,
+    );
+}
+
+// Snow-capped lancets, with alternating voussoirs on both elevations.
+function arcade(f, count, span, spring, rise, depth, base) {
+  const half = span / 2,
+    top = spring + rise + 0.85,
+    pier = span * 0.2;
+  const curve = (u) =>
+    spring +
+    rise * Math.sqrt(1 - Math.abs(u / half) * 0.65 - (u / half) ** 2 * 0.35);
+  const us = Array.from({ length: 17 }, (_, i) => half * (i / 8 - 1));
+  for (let i = 0; i <= count; i++) {
+    const u = (i - count / 2) * (span + pier);
+    cube(f, u - pier / 2, u + pier / 2, base, top, -depth, depth, grey, white);
+    for (const s of [-1, 1]) {
+      const [x, , z] = f.at(u, 0, s * (depth + 0.43));
+      const shaft = (y, r) => ring(x, y, z, r, 8);
+      loft(
+        [
+          shaft(base, 0.4),
+          shaft(base + 0.6, 0.4),
+          shaft(base + 0.85, 0.23),
+          shaft(spring - 0.5, 0.23),
+          shaft(spring, 0.42),
+        ],
+        (j) => (j === 2 ? stone : pale),
+      );
+    }
+    if (count === 1) {
+      for (const s of [-1, 1]) {
+        const panel = wallFrame(
+          f.at(u, 0, s * depth),
+          f.at(u + 1, 0, s * depth),
+          scale(f.W, s),
+        );
+        tracery(panel, 0, spring + 0.4, 1.12, 4.1, glass, pale);
+        for (const y of [spring, top - 1, top - 0.22])
+          onWall(panel, pale, rect(-pier / 2, pier / 2, 0, 0.19), 0, y, 0.04);
+      }
+    }
+    const [x, , z] = f.at(u, 0, 0);
+    pinnacle(
+      x,
+      count === 1 ? top : top + 0.4,
+      z,
+      pier * 0.34,
+      count === 1 ? 7 : 2.6,
+    );
+    if (i === count) break;
+    const center = u + (span + pier) / 2;
+    web(
+      { ...f, at: (a, y, v) => f.at(center + a, y, v) },
+      us,
+      () => top,
+      curve,
+      -depth + 0.04,
+      depth - 0.04,
+      slate,
+      { open: [0, 1] },
+    );
+    for (const s of [-1, 1]) {
+      const wall = wallFrame(
+        f.at(center, 0, s * (depth - 0.04)),
+        f.at(center + 1, 0, s * (depth - 0.04)),
+        scale(f.W, s),
+      );
+      for (let k = 1; k < us.length; k++) {
+        const a = us[k - 1],
+          b = us[k];
+        onWall(
+          wall,
+          k % 2 ? pale : stone,
+          [
+            [a, curve(a)],
+            [b, curve(b)],
+            [b, curve(b) + 0.48],
+            [a, curve(a) + 0.48],
+          ],
+          0,
+          0,
+          0.035,
+        );
+      }
+      onWall(
+        wall,
+        lamp,
+        [
+          [0, -0.32],
+          [0.19, 0],
+          [0, 0.32],
+          [-0.19, 0],
+        ],
+        0,
+        spring + rise + 0.37,
+        0.065,
+      );
+      if (count === 1) {
+        onWall(wall, white, rect(-half, half, 0, 0.11), 0, top - 0.11, 0.02);
+        for (const sign of [-1, 1]) {
+          const u = sign * half * 0.76;
+          for (const [r, color, off] of [
+            [0.67, pale, 0.04],
+            [0.56, iron, 0.06],
+            [0.23, lamp, 0.08],
+          ])
+            onWall(
+              wall,
+              color,
+              Array.from({ length: 12 }, (_, i) => [
+                r * Math.cos((i * tau) / 12),
+                r * Math.sin((i * tau) / 12),
+              ]),
+              u,
+              top - 1,
+              off,
+            );
+        }
+      }
+    }
+  }
+}
+
+lakeside(-40, 20, true);
+lakeside(45, 21, false);
+arcade(frame([0, 0, -23], 0), 1, 7.6, 5.5, 5, 1, pave);
+if (site(-19, 3, [1, 0, 0], 11, 3.1)) {
+  const f = frame([-19, 0, 3], Math.PI / 2);
+  for (const v of [-2, 2])
+    arcade(frame(f.at(0, 0, v), Math.PI / 2), 4, 4, 3.8, 2.5, 0.5, 0);
+  cube(f, -10, 10, 7.15, 7.55, -2.6, 2.6, course, white, []);
 }
 
 {
@@ -3264,7 +3529,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
           scale(n, half + 0.6 + b.d / 2 + (b.type === "tower" ? 0.75 : 0.45)),
         );
       if (build(b, c, scale(n, -1), name, floors, false))
-        s0 += 2 * b.ex + 0.05 + random() * 0.3;
+        s0 += 2 * b.ex + (b.type === "house" ? 3.5 : 0.05) + random() * 0.3;
       else s0 += 1.2;
     }
   }
@@ -3450,7 +3715,7 @@ for (const [x, z] of [
     [oct(3.9, 0.55), oct(11.5, 0.42), oct(11.5, 0.7), oct(11.8, 0.7)],
     (j) => (j === 2 ? white : stone),
   );
-  glowing(() => loft([oct(11.8, 0.45), oct(12.7, 0.45)], lamp, { top: false }));
+  loft([oct(11.8, 0.45), oct(12.7, 0.45)], lamp, { top: false });
   loft(
     [oct(12.7, 0.75), oct(12.95, 0.75), oct(12.95, 0.6), [[x, 15.2, z]]],
     (j) => (j === 1 ? white : stone),
@@ -3719,6 +3984,7 @@ function tower(u0, u1, a, half, h, roof) {
       for (const y of [5.45, 10.35, 15.35])
         ledge(w, 0.36, w.length - 0.36, y, 0.19, 0.21, course);
       plinthOn(w, 1.6, mix(wallStone, moss, 0.5));
+      if (i % 2 === 0) masonry(w, wallStone, gh - 1, true);
       for (const y of i % 2 ? [11.5] : [6, 11])
         onWall(w, 0x232a3c, lancet(0.5, 1.4, 2), w.length / 2, y, 0.05);
       ledge(w, 0.3, w.length - 0.3, gh - 1.4, 0.55, 0.7, wallStone);
