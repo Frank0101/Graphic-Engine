@@ -178,7 +178,8 @@ kbd {
 }
 .phone #world {
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: 34px;
+  padding-block: 0;
   font-size: 17px;
 }
 .phone #touch {
@@ -270,64 +271,90 @@ kbd {
   grid-template-columns: 2fr 1fr 1fr 1fr;
   align-items: center;
 }
+
+/* A phone on its side: the scene in the middle, the commands beside it, with
+   the arrows under the thumbs. */
 @media (orientation: landscape) and (max-height: 550px) {
   .phone main {
+    display: grid;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-columns: minmax(140px, 1fr) auto minmax(140px, 1fr);
+    gap: 6px 10px;
     max-width: none;
-    padding: 4px;
+    height: 100dvh;
+    padding: 6px;
   }
-  .phone header {
-    position: absolute;
-    right: 6px;
-    top: 4px;
-    z-index: 1;
-  }
-  .phone #world {
-    font-size: 13px;
-    max-width: 145px;
+  .phone #touch,
+  .phone .pads {
+    display: contents;
   }
   .phone #subtitle,
   .phone footer {
     display: none;
   }
-  .phone #stage,
+  .phone header {
+    grid-area: 1 / 1;
+    align-self: start;
+    margin: 0;
+  }
+  .phone #world {
+    width: 100%;
+    padding: 0 30px 0 10px;
+    background-position: right 10px center;
+    font-size: 13px;
+  }
+  .phone #stage {
+    grid-area: 1 / 2 / -1 / 2;
+    align-self: center;
+    aspect-ratio: 4 / 3;
+    width: min(100vw - 312px, (100dvh - 12px) * 4 / 3);
+  }
   .phone canvas {
-    height: calc(100dvh - 110px);
+    height: 100%;
     max-height: none;
   }
+  #touch button {
+    min-height: 34px;
+    padding: 0;
+    font-size: 11px;
+  }
   .phone #fps {
-    left: 5px;
-    top: 4px;
+    left: 8px;
   }
-
-  /* The world menu takes the top right corner: go under the FPS. */
   .phone #polys {
-    right: auto;
-    left: 5px;
-    top: 30px;
+    right: 8px;
   }
-  .phone #touch {
-    max-width: none;
-    margin: 5px auto;
+  #touch .row:not([hidden]) {
+    align-self: start;
+    gap: 4px;
+  }
+  .row:first-of-type {
+    grid-area: 2 / 1;
+  }
+  #modes.row {
+    grid-area: 1 / 3 / 3 / 3;
     grid-template-columns: 1fr 1fr;
-    gap: 5px;
   }
-  .phone .pads {
-    position: absolute;
-    left: 6px;
-    right: 6px;
-    top: calc(50dvh - 38px);
-    transform: translateY(-50%);
-    pointer-events: none;
+  #modes button:last-child {
+    grid-column: span 2;
   }
-  .phone .pad {
-    --size: 44px;
-    pointer-events: auto;
+  #lighting.row {
+    grid-area: 3 / 3;
   }
-  .phone #lighting {
-    grid-column: 1/-1;
-    max-width: 360px;
-    width: 100%;
-    margin: auto;
+  .pads > div {
+    grid-area: 4 / 1;
+    align-self: end;
+    justify-self: center;
+    text-align: center;
+  }
+  .pads > div:last-child {
+    grid-area: 4 / 3;
+  }
+  .pads strong {
+    display: none;
+  }
+  .pad {
+    --size: clamp(30px, (100dvh - 182px) / 3, 44px);
   }
 }
 #worldStatus:not(:empty) {
