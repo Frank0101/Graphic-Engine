@@ -7,7 +7,7 @@ import {
   decimals,
   openings,
 } from "../../tools/shell.js";
-import { tiers } from "../fixtures/geometry.js";
+import { slabOnSeam, tiers } from "../fixtures/geometry.js";
 
 test("Only the inward shell surrounding the camera encloses the world", () => {
   const { P, F } = tiers(1, 0);
@@ -55,6 +55,15 @@ test("Only opposite walks cancel along a subdivided edge", () => {
   assert.equal(root(0), root(2));
   assert.equal(rims.get(root(0)).length, 4);
   assert.ok(topology(P, [F[0].toReversed(), ...F.slice(1)]).broken.size);
+});
+
+test("Solids touching along an edge stay apart, each closed by its own faces", () => {
+  // A slab against a turned wall, its top level with a seam of the wall.
+  const [P, F] = slabOnSeam(37);
+  const { root, rims, broken } = topology(P, F);
+  assert.equal(broken.size, 0);
+  assert.equal(rims.size, 0);
+  assert.equal(new Set(F.map((_, i) => root(i))).size, 2);
 });
 
 test("A concave cap follows the notch on tilted planes in either direction", () => {

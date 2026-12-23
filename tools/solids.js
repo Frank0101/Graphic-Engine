@@ -32,6 +32,7 @@ import {
   openings,
   point,
   precision,
+  restTolerance,
   topology,
   normal,
   dot,
@@ -44,14 +45,11 @@ import {
 const epsilon = 1e-7;
 const contactTolerance = 1e-10;
 
-// A piece and its support are both rounded when written: resting on each
-// other, they may stand apart by twice the precision.
-const restTolerance = 2 * precision;
-
 // The air inside the world is never a solid host: the sky comes out as a
 // solid seen from inside, and only what lies beyond it is solid.
 export function solids(P, F, D = [], cover = [], world = []) {
-  const { parent, root, walks, rims, joined, broken, tangled } = topology(P, F);
+  const { parent, root, walks, rims, joined, leaning, broken, tangled } =
+    topology(P, F);
   const open = new Set(rims.keys());
 
   // With Y up, the right-hand normal of a one-sided face points into its
@@ -924,30 +922,43 @@ export function solids(P, F, D = [], cover = [], world = []) {
       }
     }
 
+    // Whether the free edge a–b of face i is closed: by its own solid, by
+    // one it is sunk into or rests on, or by the support of a flat piece.
+    // turned() already verified the support using the corrected direction:
+    // keep the original normals for containment tests.
+    function closed(i, a, b) {
+      const s = solid[i];
+      if (host(s) || sunk(P[a], P[b], s)) return true;
+      if (!supports.has(s)) supports.set(s, reoriented.has(s) || laid(s));
+      if (!supports.get(s)) unsupported.add(s);
+      return supports.get(s);
+    }
+
     function check(key, list, added = []) {
       const kept = list.filter((i) => !gone.has(F[i]) && F[i][6] !== 2);
       const count = kept.length + added.length;
       if (!count) return;
       const [a, b] = key.split(" ").map(Number);
-      if (count === 1 && joined.has(key) && list.length === 1) return;
-      if (count === 1) {
-        if (added.length || list.some((i) => gone.has(F[i]))) return;
-        const s = solid[kept[0]];
-        if (host(s) || sunk(P[a], P[b], s)) return;
 
-        // turned() already verified the support using the corrected direction.
-        // Keep the original normals for containment tests. A free edge on
-        // a support is accepted without a report.
-        if (!supports.has(s)) supports.set(s, reoriented.has(s) || laid(s));
-        if (!supports.get(s)) {
-          report("aperti", P[a], P[b]);
-          unsupported.add(s);
-        }
-      } else if (count > 2)
+      // Solids touching along an edge are no error, nor is a piece leaning
+      // there, as long as something closes it.
+      const lone = added.length ? undefined : leaning.get(key);
+      if (
+        lone?.every(
+          (i) => gone.has(F[i]) || joined.has(key + " " + i) || closed(i, a, b),
+        )
+      )
+        return;
+      const single = !lone && count === 1;
+      if (single && joined.has(key) && list.length === 1) return;
+      if (single) {
+        if (added.length || list.some((i) => gone.has(F[i]))) return;
+        if (!closed(kept[0], a, b)) report("aperti", P[a], P[b]);
+      } else if (count > 2 || lone)
         reportPiece(
           "condivisi",
           [[P[a], P[b]]],
-          count + " triangoli sullo spigolo",
+          (lone ? list.length : count) + " triangoli sullo spigolo",
           kept
             .map((i) => corners[i])
             .concat(added.map((f) => f.slice(0, 3).map((i) => P[i]))),

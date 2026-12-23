@@ -67,7 +67,7 @@ export const worlds = [
     id: "flavia",
     name: "Flavia",
     subtitle: "L’anfiteatro dell’alba",
-    file: "FLAVIA.TXT?v=3",
+    file: "FLAVIA.TXT?v=4",
     spawn: { x: 0, y: -1.7, z: -168, yaw: 0, pitch: 0.15 },
   },
 ];

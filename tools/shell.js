@@ -3,6 +3,10 @@
 export const decimals = 4,
   precision = 10 ** -decimals;
 
+// Two surfaces in contact are both rounded when written: resting on each
+// other, they may stand apart by twice the precision.
+export const restTolerance = 2 * precision;
+
 // A point as reports write it, to the millimetre.
 export const point = (p) => p.map((v) => +v.toFixed(3)).join(",");
 
@@ -69,12 +73,16 @@ export function plane(points) {
 
 // Match directed edges in generator coordinates. Only unmatched edges need
 // the interval sweep, so a T-junction never changes the exported mesh.
+// Where more than two faces meet, solids touch: each face joins the one that
+// closes the same material, and those left over are rims of pieces leaning
+// there, listed in leaning by the edge they share.
 export function topology(P, F) {
   const parent = F.map((_, i) => i),
     walks = new Map(),
     invalid = new Set(),
     tangled = new Map(),
     lines = new Map(),
+    leaning = new Map(),
     free = [],
     joined = new Set();
 
@@ -94,20 +102,57 @@ export function topology(P, F) {
       const a = f[k],
         b = f[(k + 1) % 3],
         key = a < b ? a + " " + b : b + " " + a;
-      const list = walks.get(key);
-      if (!list) walks.set(key, [i]);
-      else {
-        join(i, list[0]);
-        if (list.length > 1 || forward(list[0], a, b)) invalid.add(i);
-        list.push(i);
-      }
+      if (!walks.has(key)) walks.set(key, []);
+      walks.get(key).push(i);
     }
   });
-  for (const [key, list] of walks) {
-    if (list.length !== 1) continue;
-    const i = list[0];
-    let [a, b] = key.split(" ").map(Number);
-    if (!forward(i, a, b)) [a, b] = [b, a];
+
+  // From an edge of face i, straight across to its third corner.
+  function across({ a, b, i }) {
+    const p = P[a],
+      d = P[b].map((v, k) => v - p[k]),
+      c = P[F[i].find((v) => v !== a && v !== b)].map((v, k) => v - p[k]),
+      t = dot(c, d) / dot(d, d);
+    return c.map((v, k) => v - t * d[k]);
+  }
+
+  // Edges of several faces along one line, sorted round it: a face whose
+  // material lies ahead pairs with the next one, if it closes that material.
+  // Null when two faces lie on each other, turned the same way.
+  function pair(edges) {
+    const along = ({ a, b }) => P[b].map((v, k) => v - P[a][k]),
+      d = along(edges[0]),
+      x = across(edges[0]),
+      y = cross([[0, 0, 0], d, x]).map((v) => v / Math.hypot(...d));
+    const turns = edges.map((edge) => {
+      const c = across(edge),
+        slack = restTolerance / Math.hypot(...c),
+        angle = Math.atan2(dot(c, y), dot(c, x));
+      return {
+        edge,
+        slack,
+        angle: angle < -slack ? angle + 2 * Math.PI : angle,
+        ahead: dot(along(edge), d) > 0,
+      };
+    });
+    const level = (s, t) =>
+      Math.abs(s.angle - t.angle) <= Math.max(s.slack, t.slack);
+    turns.sort((s, t) => (level(s, t) ? s.ahead - t.ahead : s.angle - t.angle));
+    const loose = new Set(edges),
+      pairs = [];
+    for (const [k, s] of turns.entries()) {
+      const t = turns[(k + 1) % turns.length];
+      if (s.ahead === t.ahead && level(s, t)) return null;
+      if (!s.ahead || t.ahead) continue;
+      pairs.push([s.edge, t.edge]);
+      loose.delete(s.edge);
+      loose.delete(t.edge);
+    }
+    return { pairs, loose: [...loose] };
+  }
+
+  // An edge no other face walks, to be matched along its line.
+  function unmatched({ a, b, i }, key) {
     const p = P[a],
       q = P[b],
       d = q.map((x, k) => x - p[k]),
@@ -115,7 +160,7 @@ export function topology(P, F) {
       axis = abs.indexOf(Math.max(...abs));
     if (!d[axis]) {
       invalid.add(i);
-      continue;
+      return;
     }
     const dir = d.map((x) => x / d[axis]),
       line = [...dir, ...p.map((x, k) => x - dir[k] * p[axis])]
@@ -125,18 +170,35 @@ export function topology(P, F) {
     lines.get(line).push({ a, b, i, key, axis });
     joined.add(key);
   }
+  for (const [key, list] of walks) {
+    const [a, b] = key.split(" ").map(Number),
+      edges = list.map((i) =>
+        forward(i, a, b) ? { a, b, i } : { a: b, b: a, i },
+      );
+    if (list.length === 1) {
+      unmatched(edges[0], key);
+      continue;
+    }
+    const met = list.length > 2 && pair(edges);
+    if (met) {
+      for (const [e, f] of met.pairs) join(e.i, f.i);
+      for (const e of met.loose) unmatched(e, key + " " + e.i);
+      leaning.set(
+        key,
+        met.loose.map(({ i }) => i),
+      );
+      continue;
+    }
+    list.forEach((i, k) => {
+      join(i, list[0]);
+      if (k > 1 || (k && edges[k].a === edges[0].a)) invalid.add(i);
+    });
+  }
 
   // Two faces walking one line the same way, both on the same side of it,
   // lie side by side, as a stone against a wall; on opposite sides, one of
   // them is turned the wrong way.
   function sideBySide(e, f) {
-    const across = ({ a, b, i }) => {
-      const p = P[a],
-        d = P[b].map((v, k) => v - p[k]),
-        c = P[F[i].find((v) => v !== a && v !== b)].map((v, k) => v - p[k]),
-        t = dot(c, d) / dot(d, d);
-      return c.map((v, k) => v - t * d[k]);
-    };
     return root(e.i) !== root(f.i) && dot(across(e), across(f)) > 0;
   }
   for (const group of lines.values()) {
@@ -157,15 +219,21 @@ export function topology(P, F) {
       if (!active.length) continue;
       const e = active[0],
         positive = (e) => P[e.a][k] < P[e.b][k];
-      if (active.length === 2 && positive(e) !== positive(active[1]))
-        join(e.i, active[1].i);
-      else if (
-        active.length === 1 ||
-        (active.length === 2 && sideBySide(active[0], active[1]))
-      ) {
-        // Two pieces side by side can run their rims along one line the
-        // same way: each keeps its own free edge.
-        for (const t of active) {
+
+      // Two pieces side by side can run their rims along one line the same
+      // way: each keeps its own free edge.
+      const met =
+        active.length > 2
+          ? pair(active)
+          : active.length === 2 && positive(e) !== positive(active[1])
+            ? { pairs: [active], loose: [] }
+            : (active.length === 1 || sideBySide(...active)) && {
+                pairs: [],
+                loose: active,
+              };
+      if (met) {
+        for (const [s, t] of met.pairs) join(s.i, t.i);
+        for (const t of met.loose) {
           joined.delete(t.key);
           free.push(positive(t) ? [t.i, a, b] : [t.i, b, a]);
         }
@@ -192,6 +260,7 @@ export function topology(P, F) {
     walks,
     rims,
     joined,
+    leaning,
     broken: new Set([...invalid].map(root)),
 
     // Pieces broken by rims that overlap along one line, where they meet.

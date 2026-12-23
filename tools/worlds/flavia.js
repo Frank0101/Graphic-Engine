@@ -939,8 +939,7 @@ ring(
   "third",
 );
 
-// The vaults over the corridors, sunk a little into the walls.
-const sink = 0.06;
+// The vaults over the corridors, from the face of one wall to the other's.
 function corridor(d0, d1, k, stands, color) {
   const [spring, floor] = [
     [7.4, 10.5],
@@ -950,8 +949,8 @@ function corridor(d0, d1, k, stands, color) {
     if (stands(i))
       vault(
         i,
-        d0 - sink,
-        d1 + sink,
+        d0,
+        d1,
         spring,
         floor,
         [!stands(wrap(i - 1)), !stands(wrap(i + 1))],

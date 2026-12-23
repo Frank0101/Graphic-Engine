@@ -134,3 +134,46 @@ export function turnedPilaster(degrees, gap = 0, open = true) {
   block([-1, -0.5], [0.5, 3], [-1.2 - gap, -1 - gap], open);
   return [P, F];
 }
+
+// A slab closed on every side, or open where it meets the wall, against a
+// wall of two storeys turned by an angle in degrees. Its top runs along the
+// seam of the storeys, on the same corners, all rounded as in the TXT.
+export function slabOnSeam(degrees, open = false) {
+  const P = [],
+    ids = new Map(),
+    F = [],
+    [c, s] = [Math.cos, Math.sin].map((f) => f((degrees * Math.PI) / 180));
+
+  function index([x, y, z]) {
+    const p = [x * c - z * s + 57.123, y, x * s + z * c].map(
+        (v) => +v.toFixed(4),
+      ),
+      key = p.join();
+    if (!ids.has(key)) ids.set(key, P.push(p) - 1);
+    return ids.get(key);
+  }
+  const quad = (...points) => {
+    const [i, j, k, l] = points.map(index);
+    F.push([i, j, k], [i, k, l]);
+  };
+
+  // The sides of a block from z0 to z1, and its ends where asked.
+  function block(z0, z1, y0, y1, { front, back, foot, head }) {
+    const [a, b, d, e, f, g, h, i] = [z0, z1].flatMap((z) => [
+      [0, y0, z],
+      [6, y0, z],
+      [6, y1, z],
+      [0, y1, z],
+    ]);
+    if (front) quad(a, b, d, e);
+    if (back) quad(g, f, i, h);
+    quad(f, a, e, i);
+    quad(b, g, h, d);
+    if (head) quad(e, d, h, i);
+    if (foot) quad(f, g, b, a);
+  }
+  block(0, 1, 0, 3, { front: true, back: true, foot: true });
+  block(0, 1, 3, 6, { front: true, back: true, head: true });
+  block(-2, 0, 2, 3, { front: true, back: !open, foot: true, head: true });
+  return [P, F];
+}

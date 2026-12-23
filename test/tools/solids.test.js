@@ -1,4 +1,9 @@
-import { closedRoom, tiers, turnedPilaster } from "../fixtures/geometry.js";
+import {
+  closedRoom,
+  slabOnSeam,
+  tiers,
+  turnedPilaster,
+} from "../fixtures/geometry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { solids } from "../../tools/solids.js";
@@ -58,6 +63,22 @@ test("Edge checks distinguish open edges, wrong winding and excess incidence", (
     "condivisi",
     "condivisi",
   ]);
+});
+
+test("A piece leaning on a seam of its support is closed by it, not an error", () => {
+  for (const open of [false, true])
+    for (const degrees of [0, 37, 71]) {
+      const [P, F] = slabOnSeam(degrees, open),
+        kinds = [],
+        report = (kind) => kinds.push(kind),
+        { checkEdges, enclosure } = solids(P, F);
+      checkEdges(new Set(), [], { report, reportPiece: report });
+      assert.deepEqual(kinds, []);
+
+      // The slab is a solid of its own: the wall hides its closed back.
+      if (!open)
+        assert.equal(F.filter((_, i) => enclosure(i) !== null).length, 2);
+    }
 });
 
 test("Double-sided components are grouped by shared edges, excluding removed faces", () => {
