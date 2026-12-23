@@ -8,6 +8,7 @@ varying mediump vec3 colour;
 void main(){
  vec2 p=(pos+vec2(0.5))/size;
  gl_Position=vec4(2.0*p.x-1.0,1.0-2.0*p.y,0.0,1.0);
+ gl_PointSize=1.0;
  colour=rgb;
 }`;
   const fragmentSource = `precision mediump float;
@@ -59,7 +60,8 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 12, 0);
     gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 12, 8);
-    let n = 0;
+    let n = 0,
+      shape = gl.TRIANGLES;
 
     function point(x, y, c) {
       if (n >= coords.length) {
@@ -81,8 +83,20 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     return {
       begin() {
         n = 0;
+        shape = gl.TRIANGLES;
       },
       point,
+
+      // A frame is made of triangles, unless points or lines are drawn.
+      pset(x, y, c) {
+        shape = gl.POINTS;
+        point(x, y, c);
+      },
+      line(x, y, u, v, c) {
+        shape = gl.LINES;
+        point(x, y, c);
+        point(u, v, c);
+      },
       flush(x, y, w, h) {
         if (surface.width !== cv.width) surface.width = cv.width;
         if (surface.height !== cv.height) surface.height = cv.height;
@@ -90,7 +104,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
         gl.viewport(x, cv.height - y - h, w, h);
         gl.uniform2f(size, w, h);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, rgba.subarray(0, n * 4));
-        gl.drawArrays(gl.TRIANGLES, 0, n / 3);
+        gl.drawArrays(shape, 0, n / 3);
       },
     };
   }
@@ -169,6 +183,12 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
   const pack = (r, g, b) => (r << 16) | (g << 8) | b;
   const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
+  // A colour as a pixel of the canvas.
+  const word = (C) =>
+    !little
+      ? ((C << 8) | 255) >>> 0
+      : (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0;
+
   function tri(x, y, u, v, a, b, C) {
     const bot = Math.min(h - 1, Math.max(y, v, b));
     const det = (u - x) * (b - y) - (v - y) * (a - x);
@@ -199,9 +219,7 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       y = v;
       v = t;
     }
-    const color = !little
-      ? ((C << 8) | 255) >>> 0
-      : (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0;
+    const color = word(C);
     for (let j = Math.max(Math.ceil(y), 0); j <= bot; j++) {
       const p = (x * (b - j) + a * (j - y)) / (b - y);
       const q =
@@ -211,6 +229,31 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       const left = Math.max(0, Math.ceil(Math.min(p, q))),
         right = Math.min(w - 1, Math.floor(Math.max(p, q)));
       if (right >= left) words.fill(color, j * w + left, j * w + right + 1);
+    }
+  }
+
+  // Cut the line to the canvas, then step along its longer side.
+  function segment(x, y, u, v, C) {
+    const dx = u - x,
+      dy = v - y;
+    let from = 0,
+      to = 1;
+    for (const [d, room] of [
+      [-dx, x],
+      [dx, w - 1 - x],
+      [-dy, y],
+      [dy, h - 1 - y],
+    ]) {
+      if (d < 0) from = Math.max(from, room / d);
+      else if (d > 0) to = Math.min(to, room / d);
+      else if (room < 0) return;
+    }
+    if (from > to) return;
+    const color = word(C),
+      steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * (to - from));
+    for (let i = 0; i <= steps; i++) {
+      const t = steps ? from + ((to - from) * i) / steps : from;
+      words[Math.round(y + t * dy) * w + Math.round(x + t * dx)] = color;
     }
   }
   return {
@@ -239,6 +282,16 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     TRIFILL(x, y, u, v, a, b, index) {
       const color = pal[index];
       TRIGOUR(x, y, u, v, a, b, color, color, color);
+    },
+    PSET(x, y, index) {
+      const color = pal[index];
+      if (gpu) device.pset(x, y, color);
+      else segment(x, y, x, y, color);
+    },
+    LINE(x, y, u, v, index) {
+      const color = pal[index];
+      if (gpu) device.line(x, y, u, v, color);
+      else segment(x, y, u, v, color);
     },
     EMSPut() {
       surface.hidden = !gpu;

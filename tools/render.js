@@ -6,7 +6,7 @@ import { Engine, Depth } from "../docs/engine/engine.js";
 import { buildBSP } from "../docs/engine/bsp.js";
 import { createFuture } from "../docs/engine/future.js";
 
-showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VSolid|VLight|VShade]
+showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade]
 Salva un fotogramma PNG con il rasterizzatore software e stampa le statistiche.
 Posizione in metri con Y verso il basso. Angoli in radianti: yaw 0 guarda verso +Z e π/2 verso +X, pitch positivo guarda in alto.
 Modalità predefinita VSolid.

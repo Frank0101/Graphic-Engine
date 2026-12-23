@@ -3,7 +3,14 @@
 // '╚═════════════════════════════════╝
 // Engine61.bas · Francesco Cossu · 2003 - 2026
 
-import { createLight, PoliNorm, variation, VLight, VShade } from "./light.js";
+import {
+  createLight,
+  isLit,
+  PoliNorm,
+  variation,
+  VLight,
+  VShade,
+} from "./light.js";
 import { cameraRotation } from "./trig.js";
 export const Depth = 60;
 
@@ -224,6 +231,15 @@ export function Engine(input, Future, walk) {
       Math.min(a.Z3D, b.Z3D, c.Z3D) > ZMax
     );
   }
+
+  function offScreen(a, b, c) {
+    return (
+      Math.max(a.X2D, b.X2D, c.X2D) < 0 ||
+      Math.max(a.Y2D, b.Y2D, c.Y2D) < 0 ||
+      Math.min(a.X2D, b.X2D, c.X2D) >= DimViewX ||
+      Math.min(a.Y2D, b.Y2D, c.Y2D) >= DimViewY
+    );
+  }
   let camera,
     cutBatch = [];
 
@@ -247,13 +263,7 @@ export function Engine(input, Future, walk) {
         r = poly[k],
         det = area2(p, q, r);
       if (!det || (det > 0 && f.Culled !== 2)) continue;
-      if (
-        Math.max(p.X2D, q.X2D, r.X2D) < 0 ||
-        Math.max(p.Y2D, q.Y2D, r.Y2D) < 0 ||
-        Math.min(p.X2D, q.X2D, r.X2D) >= DimViewX ||
-        Math.min(p.Y2D, q.Y2D, r.Y2D) >= DimViewY
-      )
-        continue;
+      if (offScreen(p, q, r)) continue;
       tree.order[NPoliBuff++] = -cutBatch.length - 1;
       cutBatch.push(f, p, q, r);
     }
@@ -413,7 +423,7 @@ export function Engine(input, Future, walk) {
   const previous = {};
 
   function updateLighting() {
-    if (light.mode === "VSolid") return;
+    if (!isLit(light)) return;
     const moved =
       light.LVettX !== previous.LVettX ||
       light.LVettY !== previous.LVettY ||
@@ -480,6 +490,87 @@ export function Engine(input, Future, walk) {
         );
       }
     }
+  }
+
+  // 'Visualizza il modello con i vertici (8 bit)
+  function VPoint() {
+    let N = 0;
+    NPoliBuff = 0;
+    for (N = 0; N <= NPoligoni - 1; N++) {
+      const drawn = [
+        PSET(Punti[Poligoni[N].Punto1], Poligoni[N].ColRGB),
+        PSET(Punti[Poligoni[N].Punto2], Poligoni[N].ColRGB),
+        PSET(Punti[Poligoni[N].Punto3], Poligoni[N].ColRGB),
+      ];
+      if (drawn.includes(true)) NPoliBuff++;
+    }
+  }
+
+  // Each vertex is kept or left out by itself, where the 2003 engine dropped
+  // the whole polygon.
+  function PSET(p, color) {
+    if (p.OutRng === 1 || offScreen(p, p, p)) return false;
+    Future.PSET(p.X2D, p.Y2D, color);
+    return true;
+  }
+
+  // 'Visualizza il modello in wireframe (8 bit)
+  function VWrFrm() {
+    let N = 0;
+    NPoliBuff = 0;
+    for (N = 0; N <= NPoligoni - 1; N++) {
+      if (Poligoni[N].OutRng === 0) {
+        if (
+          offScreen(
+            Punti[Poligoni[N].Punto1],
+            Punti[Poligoni[N].Punto2],
+            Punti[Poligoni[N].Punto3],
+          )
+        )
+          continue;
+        Future.LINE(
+          Punti[Poligoni[N].Punto1].X2D,
+          Punti[Poligoni[N].Punto1].Y2D,
+          Punti[Poligoni[N].Punto2].X2D,
+          Punti[Poligoni[N].Punto2].Y2D,
+          Poligoni[N].ColRGB,
+        );
+        Future.LINE(
+          Punti[Poligoni[N].Punto2].X2D,
+          Punti[Poligoni[N].Punto2].Y2D,
+          Punti[Poligoni[N].Punto3].X2D,
+          Punti[Poligoni[N].Punto3].Y2D,
+          Poligoni[N].ColRGB,
+        );
+        Future.LINE(
+          Punti[Poligoni[N].Punto3].X2D,
+          Punti[Poligoni[N].Punto3].Y2D,
+          Punti[Poligoni[N].Punto1].X2D,
+          Punti[Poligoni[N].Punto1].Y2D,
+          Poligoni[N].ColRGB,
+        );
+        NPoliBuff++;
+      } else cutWire(Poligoni[N]);
+    }
+  }
+
+  // The edges left of a polygon that crosses the near or the far plane.
+  function cutWire(f) {
+    const a = Punti[f.Punto1],
+      b = Punti[f.Punto2],
+      c = Punti[f.Punto3];
+    if (outside(a, b, c)) return;
+    const poly = clipDepth(a, b, c);
+    if (poly.slice(2).every((r, i) => offScreen(poly[0], poly[i + 1], r)))
+      return;
+
+    // The side made by the plane is no edge of the polygon.
+    poly.forEach((q, i) => {
+      const p = poly.at(i - 1);
+      if (p.Z3D !== q.Z3D || (q.Z3D !== ZNear - Depth && q.Z3D !== ZMax))
+        Future.LINE(p.X2D, p.Y2D, q.X2D, q.Y2D, f.ColRGB);
+    });
+    NPoliBuff++;
   }
 
   function PoliCull(Force) {
@@ -580,9 +671,15 @@ export function Engine(input, Future, walk) {
     }
   }
 
+  // Vertices and wireframe show the whole model: no culling, no BSP order.
+  const filled = () => light.mode !== "VPoint" && light.mode !== "VWrFrm";
+
   function paint() {
+    if (filled()) BSPBuffer();
     Future.CLS();
-    BSPSolid();
+    if (light.mode === "VPoint") VPoint();
+    else if (light.mode === "VWrFrm") VWrFrm();
+    else BSPSolid();
     Future.EMSPut();
   }
   Caricamento();
@@ -597,16 +694,12 @@ export function Engine(input, Future, walk) {
   return {
     light,
     cameraAngles,
-    repaint() {
-      BSPBuffer();
-      paint();
-    },
+    repaint: paint,
     frame() {
       Traslazione();
       CheckRange();
       Conversione();
-      PoliCull(0);
-      BSPBuffer();
+      if (filled()) PoliCull(0);
       paint();
     },
     state() {

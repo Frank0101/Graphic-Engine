@@ -8,20 +8,20 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 
 ## Specifiche tecniche
 
-| Caratteristica      | Graphic Engine 6.1 · 2003                                                | Graphic Engine 6.4 · 2026                                                        |
-| ------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Ambiente            | QBasic su DOS                                                            | JavaScript nel browser                                                           |
-| Risoluzione         | Selezionabile da 320 × 200 a 1280 × 1024                                 | 1024 × 768                                                                       |
-| Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato                                                                   |
-| Navigazione         | Rotazione e traslazione del modello                                      | Telecamera in prima persona                                                      |
-| Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D decimali (`SINGLE` invece di `INTEGER`)        |
-| Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati                |
-| Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato; i rami fuori vista si saltano |
-| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 640 unità dalla telecamera                                                |
-| Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                   |
-| Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Colori piatti, illuminazione per faccia e sfumature per vertice                  |
-| Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per il riempimento dei triangoli 2D, con alternativa software su Canvas    |
-| Z-buffer            | Assente                                                                  | Assente                                                                          |
+| Caratteristica      | Graphic Engine 6.1 · 2003                                                | Graphic Engine 6.4 · 2026                                                           |
+| ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Ambiente            | QBasic su DOS                                                            | JavaScript nel browser                                                              |
+| Risoluzione         | Selezionabile da 320 × 200 a 1280 × 1024                                 | 1024 × 768                                                                          |
+| Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato                                                                      |
+| Navigazione         | Rotazione e traslazione del modello                                      | Telecamera in prima persona                                                         |
+| Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D decimali (`SINGLE` invece di `INTEGER`)           |
+| Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati                   |
+| Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato; i rami fuori vista si saltano    |
+| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 640 unità dalla telecamera                                                   |
+| Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                      |
+| Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Vertici, wireframe, colori piatti, illuminazione per faccia e sfumature per vertice |
+| Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per triangoli, linee e punti 2D, con alternativa software su Canvas           |
+| Z-buffer            | Assente                                                                  | Assente                                                                             |
 
 ## Mondi
 
@@ -93,21 +93,25 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
-**V** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
+**N** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
 
 Su smartphone i comandi touch compaiono sotto la scena. Tieni premute le frecce a sinistra per muoverti e quelle a destra per guardarti intorno. Puoi usare entrambi i pollici insieme. **Corri** attiva o disattiva la corsa. Con **Luce** o **Sfumature**, **Ruota luce** assegna le frecce di destra alla luce. Toccalo di nuovo per tornare alla visuale.
 
-### Illuminazione
+### Modalità grafiche
+
+I tasti da **Z** a **B** sono quelli del motore del 2003.
 
 | Tasto    | Funzione                                                                            |
 | -------- | ----------------------------------------------------------------------------------- |
-| **Z**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
-| **X**    | `VLight` · illuminazione per faccia                                                 |
-| **C**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
+| **Z**    | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo         |
+| **X**    | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza       |
+| **C**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **V**    | `VLight` · illuminazione per faccia                                                 |
+| **B**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
 | **IJKL** | Ruota la luce in verticale (I/K) e in orizzontale (J/L)                             |
 | **U/O**  | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
-In entrambe le modalità di illuminazione (**X** e **C**), la luce è ancorata al mondo e puoi regolarne direzione e intensità.
+In entrambe le modalità di illuminazione (**V** e **B**), la luce è ancorata al mondo e puoi regolarne direzione e intensità.
 
 Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 

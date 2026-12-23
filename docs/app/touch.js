@@ -1,3 +1,5 @@
+import { isLit } from "../engine/light.js";
+
 // A narrow desktop window or a touchscreen laptop should keep the keyboard UI.
 export function phoneControls(ReadKey) {
   const phone =
@@ -85,14 +87,14 @@ export function phoneControls(ReadKey) {
     },
     sync(light, paused, renderer) {
       if (paused) clear();
-      if (light.mode === "VSolid") setAim(false);
-      panel.querySelector("#lighting").hidden = light.mode === "VSolid";
+      if (!isLit(light)) setAim(false);
+      panel.querySelector("#lighting").hidden = !isLit(light);
       panel.querySelector("#power").textContent = light.LPow;
       panel.querySelector("#stop").textContent = paused ? "Riprendi" : "Pausa";
       panel.querySelector("#renderer").textContent =
         renderer === "WebGL" ? "WebGL" : "Software";
       for (const b of panel.querySelectorAll("button")) {
-        b.disabled = paused && !["Escape", "KeyV"].includes(b.dataset.code);
+        b.disabled = paused && !["Escape", "KeyN"].includes(b.dataset.code);
         if (b.dataset.mode)
           b.setAttribute("aria-pressed", String(b.dataset.mode === light.mode));
       }

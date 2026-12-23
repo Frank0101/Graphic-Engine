@@ -56,12 +56,14 @@
         <div class="row">
           <button id="run" aria-pressed="false">Corri</button>
           <button id="stop" data-code="Escape">Pausa</button>
-          <button id="renderer" data-code="KeyV">WebGL</button>
+          <button id="renderer" data-code="KeyN">WebGL</button>
         </div>
-        <div class="row">
-          <button data-mode="VSolid" data-code="KeyZ">Colori piatti</button>
-          <button data-mode="VLight" data-code="KeyX">Luce</button>
-          <button data-mode="VShade" data-code="KeyC">Sfumature</button>
+        <div class="row" id="modes">
+          <button data-mode="VPoint" data-code="KeyZ">Vertici</button>
+          <button data-mode="VWrFrm" data-code="KeyX">Wireframe</button>
+          <button data-mode="VSolid" data-code="KeyC">Colori piatti</button>
+          <button data-mode="VLight" data-code="KeyV">Luce</button>
+          <button data-mode="VShade" data-code="KeyB">Sfumature</button>
         </div>
         <div class="row" id="lighting" hidden>
           <button id="aim" aria-pressed="false">Ruota luce</button>
@@ -83,23 +85,35 @@
           <br />
           <span class="mode">
             <b>Z</b>
+            Vertici
+            <span id="VPoint" role="img" aria-label="inattiva">☐</span>
+          </span>
+          　
+          <span class="mode">
+            <b>X</b>
+            Wireframe
+            <span id="VWrFrm" role="img" aria-label="inattiva">☐</span>
+          </span>
+          　
+          <span class="mode">
+            <b>C</b>
             Colori piatti
             <span id="VSolid" role="img" aria-label="attiva">☑</span>
           </span>
           　
           <span class="mode">
-            <b>X</b>
+            <b>V</b>
             Luce
             <span id="VLight" role="img" aria-label="inattiva">☐</span>
           </span>
           　
           <span class="mode">
-            <b>C</b>
+            <b>B</b>
             Sfumature
             <span id="VShade" role="img" aria-label="inattiva">☐</span>
           </span>
           　
-          <b>V</b>
+          <b>N</b>
           Rasterizzatore ·
           <output id="glstatus"></output>
           　

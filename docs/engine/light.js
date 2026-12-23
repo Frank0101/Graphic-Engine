@@ -7,6 +7,11 @@ export function createLight() {
   return { LVettX: 0, LVettY: 0, LVettZ: 1, LPow: 50, mode: "VSolid" };
 }
 
+// Whether the light takes part in the current rendering mode.
+export function isLit({ mode }) {
+  return mode === "VLight" || mode === "VShade";
+}
+
 export function RotateLight(light, LRotX, LRotY, LRotZ) {
   const { LVettX, LVettY, LVettZ } = light;
   const X = lightRotation(LRotX),

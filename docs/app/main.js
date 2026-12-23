@@ -1,6 +1,6 @@
 import { selectWorld } from "./worlds.js";
 import { phoneControls } from "./touch.js";
-import { RotateLight } from "../engine/light.js";
+import { isLit, RotateLight } from "../engine/light.js";
 import { Engine, Depth } from "../engine/engine.js";
 import { buildBSP } from "../engine/bsp.js";
 import { createFuture } from "../engine/future.js";
@@ -54,7 +54,7 @@ function updateWalk(now) {
   }
   const LRotX = axis("KeyK", "KeyI"),
     LRotY = axis("KeyL", "KeyJ");
-  if (engine.light.mode !== "VSolid" && (LRotX || LRotY)) {
+  if (isLit(engine.light) && (LRotX || LRotY)) {
     // RotateLight turns by whole degrees: carry the fraction to the next frame.
     w.lightTurn = (w.lightTurn ?? 0) + dt * 200;
     const angle = Math.min(45, Math.trunc(w.lightTurn));
@@ -168,7 +168,14 @@ function pause() {
   $("pause").textContent = paused ? "In pausa · Esc per riprendere" : "";
 }
 
-const modes = { KeyZ: "VSolid", KeyX: "VLight", KeyC: "VShade" };
+// The keys of the 2003 engine.
+const modes = {
+  KeyZ: "VPoint",
+  KeyX: "VWrFrm",
+  KeyC: "VSolid",
+  KeyV: "VLight",
+  KeyB: "VShade",
+};
 
 function showLight() {
   syncTouch();
@@ -178,11 +185,11 @@ function showLight() {
     $(name).textContent = active ? "☑" : "☐";
     $(name).setAttribute("aria-label", active ? "attiva" : "inattiva");
   }
-  $("light").textContent = mode === "VSolid" ? "" : " · " + LPow;
+  $("light").textContent = isLit(engine.light) ? " · " + LPow : "";
 }
 
 function ReadKey(Tasto, repeat = false) {
-  if (Tasto === "KeyV") {
+  if (Tasto === "KeyN") {
     if (!repeat) {
       future.toggleRenderer();
       resetFPS();
@@ -192,7 +199,7 @@ function ReadKey(Tasto, repeat = false) {
   } else if (!paused) {
     const light = engine.light;
     if (modes[Tasto]) light.mode = modes[Tasto];
-    else if (light.mode !== "VSolid")
+    else if (isLit(light))
       light.LPow = Math.max(
         0,
         Math.min(200, light.LPow + (Tasto === "KeyO" ? 5 : -5)),
@@ -206,7 +213,7 @@ window.onkeydown = (e) => {
     return;
   }
   if (!walk?.tree || e.ctrlKey || e.altKey || e.metaKey) return;
-  if (modes[e.code] || ["KeyV", "KeyU", "KeyO", "Escape"].includes(e.code)) {
+  if (modes[e.code] || ["KeyN", "KeyU", "KeyO", "Escape"].includes(e.code)) {
     ReadKey(e.code, e.repeat);
     return;
   }

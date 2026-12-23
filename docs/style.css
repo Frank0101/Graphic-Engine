@@ -223,6 +223,14 @@ header div {
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
+#modes.row {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+#touch #modes button {
+  padding: 0;
+  font-size: 11px;
+}
 #lighting:not([hidden]) {
   grid-template-columns: 2fr 1fr 1fr 1fr;
   align-items: center;

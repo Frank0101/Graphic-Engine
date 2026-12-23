@@ -13,12 +13,20 @@ test("QBasic rounds halfway values to the nearest even integer", () => {
 });
 
 function scene(input, mode = "VSolid") {
-  const triangles = [];
+  const triangles = [],
+    lines = [],
+    dots = [];
   const Future = {
     video() {},
     ChangePal() {},
     CLS() {
-      triangles.length = 0;
+      triangles.length = lines.length = dots.length = 0;
+    },
+    PSET(...args) {
+      dots.push(args);
+    },
+    LINE(...args) {
+      lines.push(args);
     },
     TRIGOUR(...args) {
       triangles.push(args);
@@ -41,7 +49,7 @@ function scene(input, mode = "VSolid") {
   for (const point of state.Punti.slice(0, state.NPunti))
     point.Z3D = Math.fround(point.Z3D - Depth - state.TrsZ);
   engine.frame();
-  return { triangles, engine, walk, world };
+  return { triangles, lines, dots, engine, walk, world };
 }
 
 test("Projection preserves fractional screen coordinates", () => {
@@ -203,3 +211,92 @@ for (const mode of ["VLight", "VShade"]) {
     },
   );
 }
+
+test("VWrFrm draws the edges of every polygon in file order, even turned away", () => {
+  const near = [
+      [-1, -1, 30],
+      [0, 1, 30],
+      [1, -1, 30],
+    ],
+    far = near.map(([x, y]) => [x, y, 60]),
+    aside = near.map(([x, y, z]) => [x + 100, y, z]),
+    input = modelInput(
+      [...near, ...far, ...aside],
+      [
+        [0, 1, 2, 255, 0, 0, 0],
+        [3, 4, 5, 0, 255, 0, 0],
+        [6, 7, 8, 0, 0, 255, 0],
+      ],
+    ),
+    { lines, triangles, engine } = scene(input, "VWrFrm");
+
+  // The nearest is drawn first, the one out of the screen not at all.
+  const width = (edges) => {
+    const x = edges.flatMap(([a, , b]) => [a, b]);
+    return Math.max(...x) - Math.min(...x);
+  };
+  assert.equal(triangles.length, 0);
+  assert.equal(lines.length, 6);
+  assert.equal(engine.state().NPoliBuff, 2);
+  assert.ok(width(lines.slice(0, 3)) > width(lines.slice(3)));
+  assert.notEqual(lines[0][4], lines[3][4]);
+
+  // Seen from behind, a one-sided polygon keeps its edges.
+  const state = engine.state();
+  for (const p of state.Punti.slice(0, state.NPunti)) p.X3D = -p.X3D;
+  engine.frame();
+  assert.equal(lines.length, 6);
+
+  // A filled mode culls it again.
+  engine.light.mode = "VSolid";
+  engine.frame();
+  assert.equal(lines.length, 0);
+  assert.equal(triangles.length, 0);
+});
+
+test("VWrFrm cuts edges behind the camera without drawing the cut", () => {
+  const { lines } = scene(
+    modelInput(
+      [
+        [-1, 1, 30],
+        [1, 1, 30],
+        [0, 1, -30],
+      ],
+      [[0, 1, 2, 255, 0, 0, 2]],
+    ),
+    "VWrFrm",
+  );
+  assert.equal(lines.length, 3);
+  assert.ok(lines.flat().every(Number.isFinite));
+});
+
+test("VPoint draws the vertices in sight of every polygon, in its colour", () => {
+  const { dots, engine } = scene(
+    modelInput(
+      [
+        [-1, 0, 30],
+        [1, 0, 30],
+        [0, 1, -30],
+        [100, 0, 30],
+      ],
+      [
+        [0, 1, 2, 255, 0, 0, 0],
+        [1, 0, 3, 0, 255, 0, 0],
+        [3, 3, 2, 0, 0, 255, 0],
+      ],
+    ),
+    "VPoint",
+  );
+
+  // One vertex lies behind the camera and one beside the screen: the first
+  // two polygons share the others, and the last one shows nothing.
+  const delta = 520 / 30,
+    ends = [512 - delta, 512 + delta];
+  assert.equal(dots.length, 4);
+  for (const pair of [dots.slice(0, 2), dots.slice(2)]) {
+    assert.deepEqual(pair.map(([x]) => x).sort(), ends);
+    assert.equal(pair[0][2], pair[1][2]);
+  }
+  assert.notEqual(dots[0][2], dots[2][2]);
+  assert.equal(engine.state().NPoliBuff, 2);
+});
