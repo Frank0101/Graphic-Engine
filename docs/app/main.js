@@ -167,6 +167,11 @@ function showLight() {
   $("light").textContent = lit ? " · " + LPow : "";
 }
 
+function setPower(value) {
+  engine.light.LPow = Math.max(0, Math.min(200, value));
+  showLight();
+}
+
 // 'Gestisce l'input dei comandi da tastiera
 function ReadKey(Tasto, repeat = false) {
   if (Tasto === "KeyN") {
@@ -178,13 +183,10 @@ function ReadKey(Tasto, repeat = false) {
     if (!repeat) pause();
   } else if (!paused) {
     const light = engine.light;
-    if (modes[Tasto]) light.mode = modes[Tasto];
-    else if (isLit(light))
-      light.LPow = Math.max(
-        0,
-        Math.min(200, light.LPow + (Tasto === "KeyO" ? 5 : -5)),
-      );
-    showLight();
+    if (modes[Tasto]) {
+      light.mode = modes[Tasto];
+      showLight();
+    } else if (isLit(light)) setPower(light.LPow + (Tasto === "KeyO" ? 5 : -5));
   }
 }
 window.onkeydown = (e) => {
@@ -242,7 +244,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 future = createFuture(cv, surface, statusGL, () => engine?.repaint());
-touch = phoneControls(ReadKey);
+touch = phoneControls(ReadKey, setPower);
 if (touch)
   new MutationObserver(syncTouch).observe(statusGL, { childList: true });
 $("legend").hidden = !!touch;

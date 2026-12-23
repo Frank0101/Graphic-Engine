@@ -267,9 +267,46 @@ kbd {
   padding: 0;
   font-size: 11px;
 }
+/* The light: its turning and its intensity. --at is where the slider is. */
 #lighting:not([hidden]) {
-  grid-template-columns: 2fr 1fr 1fr 1fr;
+  grid-template-columns: 2fr 3fr;
   align-items: center;
+}
+#intensity {
+  display: grid;
+  gap: 6px;
+  padding: 0 6px;
+  font: 600 12px system-ui;
+}
+#intensity span {
+  display: flex;
+  justify-content: space-between;
+}
+#intensity input {
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background:
+    linear-gradient(#ffce84 0 0) 0 / var(--at) 4px no-repeat,
+    linear-gradient(#484459 0 0) center / 100% 4px no-repeat;
+}
+#intensity input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffce84;
+}
+#intensity input::-moz-range-thumb {
+  border: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffce84;
+}
+#intensity input:disabled {
+  opacity: 0.5;
 }
 
 /* A phone on its side: the scene in the middle, the commands beside it, with
@@ -340,6 +377,11 @@ kbd {
   }
   #lighting.row {
     grid-area: 3 / 3;
+    grid-template-columns: 2fr 3fr;
+  }
+  #intensity {
+    gap: 0;
+    font-size: 11px;
   }
   .pads > div {
     grid-area: 4 / 1;

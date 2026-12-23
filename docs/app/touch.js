@@ -1,7 +1,7 @@
 import { isLit } from "../engine/light.js";
 
 // A narrow desktop window or a touchscreen laptop should keep the keyboard UI.
-export function phoneControls(ReadKey) {
+export function phoneControls(ReadKey, setPower) {
   const phone =
     navigator.userAgentData?.mobile ??
     /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
@@ -18,33 +18,10 @@ export function phoneControls(ReadKey) {
     aiming = false;
   const run = panel.querySelector("#run"),
     aim = panel.querySelector("#aim");
-  const look = panel.querySelector("#look");
+  const look = panel.querySelector("#look"),
+    slider = panel.querySelector("#intensity input");
   const keys = ["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"];
   const lamp = ["KeyI", "KeyJ", "KeyL", "KeyK"];
-
-  function release(id) {
-    const entry = pointers.get(id);
-    if (!entry) return;
-    clearInterval(entry.timer);
-    pointers.delete(id);
-    if (![...pointers.values()].some((p) => p.button === entry.button))
-      entry.button.classList.remove("held");
-  }
-
-  // A button lit while it is held: press() gives what to keep of it, its code
-  // or the timer that repeats it.
-  function holdable(button, press) {
-    button.onpointerdown = (e) => {
-      if (button.disabled || e.button !== 0) return;
-      button.setPointerCapture(e.pointerId);
-      button.classList.add("held");
-      pointers.set(e.pointerId, { button, ...press() });
-    };
-    button.onlostpointercapture =
-      button.onpointercancel =
-      button.onpointerup =
-        (e) => release(e.pointerId);
-  }
 
   function pad(id, codes) {
     const group = panel.querySelector("#" + id);
@@ -52,9 +29,23 @@ export function phoneControls(ReadKey) {
       const button = document.createElement("button");
       button.textContent = ["↑", "←", "→", "↓"][i];
       button.setAttribute("aria-label", ["Su", "Sinistra", "Destra", "Giù"][i]);
-      holdable(button, () => ({
-        code: aiming && group === look ? lamp[i] : code,
-      }));
+      button.onpointerdown = (e) => {
+        if (button.disabled || e.button !== 0) return;
+        button.setPointerCapture(e.pointerId);
+        pointers.set(e.pointerId, {
+          button,
+          code: aiming && group === look ? lamp[i] : code,
+        });
+        button.classList.add("held");
+      };
+      button.onlostpointercapture =
+        button.onpointercancel =
+        button.onpointerup =
+          (e) => {
+            pointers.delete(e.pointerId);
+            if (![...pointers.values()].some((p) => p.button === button))
+              button.classList.remove("held");
+          };
       group.append(button);
     });
   }
@@ -62,7 +53,8 @@ export function phoneControls(ReadKey) {
   pad("look", keys);
 
   function clear() {
-    for (const id of [...pointers.keys()]) release(id);
+    for (const { button } of pointers.values()) button.classList.remove("held");
+    pointers.clear();
     running = false;
     run.setAttribute("aria-pressed", "false");
   }
@@ -85,23 +77,10 @@ export function phoneControls(ReadKey) {
   aim.onclick = () => setAim(!aiming);
   for (const b of panel.querySelectorAll("[data-code]"))
     b.onclick = () => ReadKey(b.dataset.code);
+  slider.oninput = () => setPower(slider.valueAsNumber);
 
-  // The intensity goes on changing while its buttons are held, as a key
-  // does: after a pause, ten times a second.
-  for (const b of panel.querySelectorAll("[data-repeat]")) {
-    const step = b.onclick;
-    holdable(b, () => {
-      let ticks = 0;
-      step();
-      return { timer: setInterval(() => ++ticks > 3 && step(), 100) };
-    });
-
-    // Only a click without a pointer, as from a screen reader, is left.
-    b.onclick = (e) => !e.detail && step();
-  }
-
-  // The first world still has to load: sync() enables the buttons.
-  for (const b of panel.querySelectorAll("button")) b.disabled = true;
+  // The first world still has to load: sync() enables the controls.
+  for (const b of panel.querySelectorAll("button, input")) b.disabled = true;
   document.body.classList.add("phone");
   return {
     clear,
@@ -115,7 +94,9 @@ export function phoneControls(ReadKey) {
       if (paused) clear();
       if (!isLit(light)) setAim(false);
       panel.querySelector("#lighting").hidden = !isLit(light);
-      panel.querySelector("#power").textContent = light.LPow;
+      panel.querySelector("#power").textContent = slider.value = light.LPow;
+      slider.style.setProperty("--at", light.LPow / 2 + "%");
+      slider.disabled = paused;
       panel.querySelector("#stop").textContent = paused ? "Riprendi" : "Pausa";
       panel.querySelector("#renderer").textContent =
         renderer === "WebGL" ? "WebGL" : "Software";

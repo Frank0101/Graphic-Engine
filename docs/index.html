@@ -67,13 +67,10 @@
         </div>
         <div class="row" id="lighting" hidden>
           <button id="aim" aria-pressed="false">Ruota luce</button>
-          <button data-code="KeyU" data-repeat aria-label="Riduci intensità">
-            −
-          </button>
-          <output id="power"></output>
-          <button data-code="KeyO" data-repeat aria-label="Aumenta intensità">
-            +
-          </button>
+          <label id="intensity">
+            <span>Intensità <output id="power"></output></span>
+            <input type="range" min="0" max="200" step="5" value="50" />
+          </label>
         </div>
       </section>
       <footer>
