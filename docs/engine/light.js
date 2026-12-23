@@ -1,10 +1,13 @@
 // Engine61.bas · INT rounds down, INTEGER to the nearest even.
-const ZMin = -50; // Original light reference, independent of the clipping planes.
 
-// The light keeps still in front of the camera, as in 2003: LVett is its
-// direction and LVett * ZMin its place, in the coordinates of the camera.
-export function createLight() {
-  return { LVettX: 0, LVettY: 0, LVettZ: 1, LPow: 50, mode: "VSolid" };
+// The original light reference, independent of the clipping planes: the shades
+// leave a colour as it is fifty metres from the light.
+const ZMin = -50;
+
+// The light goes with the camera, as a torch: LVett is its direction, always
+// ahead, and its place is the eye, Depth behind the origin of Z3D.
+export function createLight(Depth) {
+  return { LVettX: 0, LVettY: 0, LVettZ: 1, Depth, LPow: 50, mode: "VSolid" };
 }
 
 // Whether the light takes part in the current rendering mode.
@@ -75,10 +78,6 @@ export function VLight(face, Variazione) {
 export function VShade(face, Variazione, p, light) {
   // 'Distanze dei punti dalla luce
   const Dist =
-    Math.sqrt(
-      (p.X3D - light.LVettX * ZMin) ** 2 +
-        (p.Y3D - light.LVettY * ZMin) ** 2 +
-        (p.Z3D - light.LVettZ * ZMin) ** 2,
-    ) + ZMin;
+    Math.sqrt(p.X3D ** 2 + p.Y3D ** 2 + (p.Z3D + light.Depth) ** 2) + ZMin;
   return VLight(face, Variazione + Dist * 2);
 }

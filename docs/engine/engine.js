@@ -421,7 +421,7 @@ export function Engine(input, Future, walk, far = Far) {
     if (tree.nodes) visit(0, 63);
   }
 
-  const light = createLight();
+  const light = createLight(Depth);
 
   // Turning the head turns the normals away from the light. The colours of
   // the faces last until then, or until the intensity changes.

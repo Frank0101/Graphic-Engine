@@ -110,11 +110,11 @@ I tasti da **Z** a **B** sono quelli del motore del 2003.
 | **B**   | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
 | **U/O** | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
-In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come una torcia: va sempre dove guardi. È come nel 2003, quando stava ferma davanti a te mentre il modello girava.
+In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come una torcia: sta dove sei e va dove guardi. Come nel 2003 è ferma rispetto a te, ma allora era il modello a girarle davanti.
 
 Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
-Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` la distanza si misura, come nel BASIC, da un punto dieci metri davanti alla telecamera.
+Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` conta anche la distanza da te: entro cinquanta metri schiarisce, oltre scurisce.
 
 ## Comandi
 

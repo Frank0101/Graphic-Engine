@@ -19,20 +19,22 @@ const face = {
 };
 
 test("VLight uses QBasic INT for negative angles and clamps RGB", () => {
-  const light = createLight();
+  const light = createLight(60);
   assert.equal(variation(face, light), 0);
   assert.equal(variation({ ...face, VNZ: -0.125 }, light), 43);
   assert.equal(VLight(face, 43), 0x9d3900);
   assert.equal(VLight(face, 400), 0);
 });
 
-test("VShade keeps ZMin at -50 even with a nearer clipping plane", () => {
-  const light = createLight();
-  const point = (Z3D) => ({ X3D: 0, Y3D: 0, Z3D });
-  assert.equal(VShade(face, 0, point(-50), light), 0xffc882);
-  assert.equal(VShade(face, 0, point(0), light), 0xc8641e);
-  assert.equal(VShade(face, 0, point(10), light), 0xb4500a);
-  assert.equal(VShade(face, 0, point(100), light), 0);
+test("VShade leaves a colour as it is fifty metres from the eye", () => {
+  const light = createLight(60);
+  const shade = (X3D, Y3D, metres) =>
+    VShade(face, 0, { X3D, Y3D, Z3D: metres - 60 }, light);
+  assert.equal(shade(0, 0, 0), 0xffc882);
+  assert.equal(shade(0, 0, 50), 0xc8641e);
+  assert.equal(shade(30, 0, 40), 0xc8641e);
+  assert.equal(shade(0, 0, 60), 0xb4500a);
+  assert.equal(shade(0, 0, 150), 0);
 });
 
 test("RotateNorm turns a normal with the model and leaves it in the world", () => {
