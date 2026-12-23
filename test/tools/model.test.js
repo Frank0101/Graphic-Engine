@@ -349,8 +349,9 @@ test("A tiled floor closes a world across T-junctions without extra triangles", 
   assert.equal(fixture(t, "tiledRoom").save().at(-1), 14);
 });
 
-test("An overhanging floor closes the walls only in the analysis copy", (t) => {
+test("An overhanging floor or ceiling closes the walls only in the analysis copy", (t) => {
   assert.equal(fixture(t, "overhangingRoom").save().at(-1), 12);
+  assert.equal(fixture(t, "overhangingCeiling").save().at(-1), 12);
 });
 
 test("Coplanar faces are drawn in file order: covered ones are left out", (t) => {
@@ -393,7 +394,13 @@ test("Beyond the world shell lies a solid that hides and closes", (t) => {
   );
 });
 
-for (const name of ["brokenRoom", "missingFloor", "overflowGap", "falseBottom"])
+for (const name of [
+  "brokenRoom",
+  "missingFloor",
+  "overflowGap",
+  "falseBottom",
+  "shortCeiling",
+])
   test("World validation precedes writing: " + name, (t) => {
     const { file, save } = fixture(t, name);
     writeFileSync(file, "original");

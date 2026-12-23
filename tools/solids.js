@@ -980,74 +980,83 @@ export function solids(P, F, D = [], cover = [], world = []) {
   };
 }
 
-// A planar surface can extend beyond the walls. Clip only the analysis
-// copy and prove coverage of the entire opening before accepting the cap.
 // The certified shell comes back as triangles, closed round the eye.
 export function validateWorld(P, F, eye) {
-  const mesh = topology(P, F);
-  if (!mesh.broken.size && mesh.rims.size === 2 && !F.some((f) => f[6] === 2)) {
-    for (const s of mesh.rims.keys()) {
-      const plane = [],
-        walls = [];
-      F.forEach((f, i) =>
-        (mesh.root(i) === s ? plane : walls).push(
-          f.slice(0, 3).map((j) => P[j]),
-        ),
-      );
-      const n = normal(plane[0]);
-      if (!n) continue;
-      const depth = (p) => distance(p, plane[0][0], n);
-      if (
-        depth(eye) >= 0 ||
-        plane.some(
-          (t) =>
-            t.some((p) => Math.abs(depth(p)) > epsilon) ||
-            !normal(t) ||
-            dot(normal(t), n) < 1 - epsilon,
-        )
-      )
-        continue;
-      const points = [],
-        ids = new Map(),
-        faces = [];
-
-      function index(p) {
-        const key = p.map((v) => Math.round(v * 1e8)).join();
-        if (!ids.has(key)) {
-          ids.set(key, points.length);
-          points.push(p);
-        }
-        return ids.get(key);
-      }
-      for (const t of walls) {
-        const part = split(t, depth)[1].map(index);
-        for (let j = 2; j < part.length; j++)
-          faces.push([part[0], part[j - 1], part[j]]);
-      }
-      const { rims, broken } = topology(points, faces);
-      if (broken.size || rims.size !== 1) continue;
-      const patch = cap(points, [...rims.values()][0]);
-      if (
-        !patch ||
-        patch.some(
-          (t) =>
-            t.some((p) => Math.abs(depth(p)) > epsilon) ||
-            dot(normal(t), n) < 1 - epsilon,
-        )
-      )
-        continue;
-      let rest = patch;
-      for (const t of plane)
-        rest = rest.flatMap((part) => subtract(part, t, n));
-      if (!rest.length) {
-        const closed = faces.concat(patch.map((t) => t.map(index)));
-        validateShell(points, closed, eye);
-        return closed.map((f) => f.map((j) => points[j]));
-      }
-    }
-  }
+  const trimmed = trimShell(P, F, eye);
+  if (trimmed) return trimmed;
   validateShell(P, F, eye);
   return F.map((f) => f.slice(0, 3).map((j) => P[j]));
+}
+
+// Planar surfaces, as the ground and a flat ceiling, can extend beyond the
+// walls. Clip only the analysis copy and prove coverage of each entire
+// opening before accepting its cap. Null when the shell is not of this kind.
+function trimShell(P, F, eye) {
+  const mesh = topology(P, F);
+  if (mesh.broken.size || F.some((f) => f[6] === 2)) return null;
+  const pieces = new Map(),
+    sheets = [];
+  let walls = [];
+  F.forEach((f, i) => {
+    const s = mesh.root(i);
+    if (!pieces.has(s)) pieces.set(s, []);
+    pieces.get(s).push(f.slice(0, 3).map((j) => P[j]));
+  });
+
+  // Whether triangles lie on the plane through a, on the side of its normal.
+  const flat = (triangles, a, n) =>
+    triangles.every(
+      (t) =>
+        t.every((p) => Math.abs(distance(p, a, n)) <= epsilon) &&
+        normal(t) &&
+        dot(normal(t), n) >= 1 - epsilon,
+    );
+  for (const triangles of pieces.values()) {
+    const a = triangles[0][0],
+      n = normal(triangles[0]);
+    if (n && distance(eye, a, n) < 0 && flat(triangles, a, n))
+      sheets.push({ triangles, a, n });
+    else walls.push(...triangles);
+  }
+  if (!sheets.length) return null;
+  for (const { a, n } of sheets)
+    walls = walls.flatMap((t) => {
+      const part = split(t, (p) => distance(p, a, n))[1];
+      return part.slice(2).map((p, j) => [part[0], part[j + 1], p]);
+    });
+  const points = [],
+    ids = new Map();
+
+  function index(p) {
+    const key = p.map((v) => Math.round(v * 1e8)).join();
+    if (!ids.has(key)) {
+      ids.set(key, points.length);
+      points.push(p);
+    }
+    return ids.get(key);
+  }
+  const faces = walls.map((t) => t.map(index)),
+    { rims, broken } = topology(points, faces);
+  if (broken.size || rims.size !== 1) return null;
+  const [edges] = rims.values(),
+    closed = [...faces];
+  let left = edges.length;
+  for (const { triangles, a, n } of sheets) {
+    const rim = edges.filter((edge) =>
+        edge.every((i) => Math.abs(distance(points[i], a, n)) <= epsilon),
+      ),
+      patch = cap(points, rim);
+    if (!patch || !flat(patch, a, n)) return null;
+    let rest = patch;
+    for (const t of triangles)
+      rest = rest.flatMap((part) => subtract(part, t, n));
+    if (rest.length) return null;
+    closed.push(...patch.map((t) => t.map(index)));
+    left -= rim.length;
+  }
+  if (left) return null;
+  validateShell(points, closed, eye);
+  return closed.map((f) => f.map((j) => points[j]));
 }
 
 // Coplanar triangles end up in one BSP node and are drawn in file order.

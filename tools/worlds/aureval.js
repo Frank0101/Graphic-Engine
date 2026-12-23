@@ -948,20 +948,24 @@ const skyHalf = 152;
 // The river, where the walls of the sky begin.
 const river = -3.6;
 
+// The flat top of the sky, where its walls end.
+const zenith = 125;
+
 // The sun, low in the west, far enough to light the scene as from afar.
 const sun = [-87, 85, 104];
 
-// The river, seen only from above: a square as wide as the sky, centred
-// on it.
-boundary(() =>
-  poly(
-    0x82a6af,
-    [-skyHalf, river, 30 - skyHalf],
-    [skyHalf, river, 30 - skyHalf],
-    [skyHalf, river, 30 + skyHalf],
-    [-skyHalf, river, 30 + skyHalf],
-  ),
-);
+// The river, seen only from above, and the zenith, seen only from below: two
+// squares wider than the sky and centred on it, which its walls cut.
+boundary(() => {
+  const square = (y) => [
+    [-skyHalf, y, 30 - skyHalf],
+    [skyHalf, y, 30 - skyHalf],
+    [skyHalf, y, 30 + skyHalf],
+    [-skyHalf, y, 30 + skyHalf],
+  ];
+  poly(0x82a6af, ...square(river));
+  poly(0x86abc0, ...square(zenith).reverse());
+});
 for (let i = -11; i <= 11; i++) {
   const x = i * 6;
   poly(
@@ -1051,18 +1055,6 @@ for (const s of [-1, 1]) {
   }
 }
 
-// Back the segmented vault to cover subpixel gaps between BSP fragments,
-// with the same square as the river.
-background(() =>
-  poly(
-    0x86abc0,
-    [-skyHalf, 126, 30 - skyHalf],
-    [-skyHalf, 126, 30 + skyHalf],
-    [skyHalf, 126, 30 + skyHalf],
-    [skyHalf, 126, 30 - skyHalf],
-  ),
-);
-
 // Warm horizon, blue zenith and concentric aureole.
 const bands = [
   [river, 0xffde95],
@@ -1074,7 +1066,7 @@ const bands = [
   [83, 0xd8bf9e],
   [99, 0xbabdaf],
   [113, 0x9eb7b9],
-  [125, 0x86abc0],
+  [zenith, 0x86abc0],
 ];
 boundary(() => {
   for (let i = 0; i < 24; i++)
@@ -1089,7 +1081,6 @@ boundary(() => {
           bands[j][0] - bands[j - 1][0],
           bands[j][1],
         );
-      poly(0x86abc0, [-w / 2, 125, 150], [w / 2, 125, 150], [0, 125, 0]);
     });
 });
 

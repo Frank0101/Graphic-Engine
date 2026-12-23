@@ -144,6 +144,7 @@ Raggruppa in una o più chiamate a `boundary(() => ...)` tutte le superfici che 
 - Unisci pareti del cielo, terreno e acqua. Dove la strada è più alta del canale servono le sponde, come in Neravia. Evita fondi artificiali sotto un terreno bucato.
 - Includi solo le superfici che racchiudono davvero la posizione iniziale. Non dedurre la chiusura dalla quota: un involucro aperto blocca il salvataggio.
 - Un piano può oltrepassare le pareti come la Senna in Auréval. Il controllo ritaglia una copia delle pareti e verifica che il piano copra tutta la sezione piana. Se il raccordo è più complesso, fai coincidere i bordi nel generatore.
+- Il terreno e un cielo piatto possono essere semplici quadrati più larghi delle pareti, che li tagliano: non serve seguirne il contorno. In Auréval lo sono il fiume e lo zenit. Se una superficie non arriva a tutte le pareti, l’involucro resta aperto.
 - In uno spazio senza suolo, come Umbra, la sfera celeste può costituire da sola l’involucro.
 
 Orienta il cielo verso l'interno. Per sole, stelle, nuvole, dischi e sagome all'orizzonte usa `background(() => ...)` con una sola faccia orientata verso la zona esplorabile. I bordi liberi di queste sagome sono intenzionali.

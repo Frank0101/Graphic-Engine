@@ -39,18 +39,23 @@ function room({ boundary, poly, paving }, floor) {
     [-4, y, 4],
   ];
   const bottom = ring(floor.startsWith("overflow") ? -5 : -3),
-    top = ring(3);
+    high = floor.startsWith("overflowBoth"),
+    top = ring(high ? 5 : 3);
   boundary(() => {
     bottom.forEach((p, i) => {
       const j = (i + 1) % 4;
       poly(stone, p, top[i], top[j], bottom[j]);
     });
-    poly(stone, ...top.reverse());
+    if (high) {
+      // A flat ceiling wider than the walls, or short of one of them.
+      const x = floor === "overflowBoth" ? 6 : 3;
+      poly(stone, [-6, 3, 6], [x, 3, 6], [x, 3, -6], [-6, 3, -6]);
+    } else poly(stone, ...top.reverse());
     if (floor === "tiles") {
       paving(-2, 0, 4, 8, -3, stone);
       paving(2, 0, 4, 8, -3, stone);
     }
-    if (floor === "overflow") paving(0, 0, 12, 12, -3, stone);
+    if (floor === "overflow" || high) paving(0, 0, 12, 12, -3, stone);
     if (floor === "overflowGap") {
       for (const x of [-3.001, 3.001]) paving(x, 0, 6, 12, -3, stone);
     }
@@ -140,6 +145,12 @@ const fixtures = {
   },
   overhangingRoom(model) {
     room(model, "overflow");
+  },
+  overhangingCeiling(model) {
+    room(model, "overflowBoth");
+  },
+  shortCeiling(model) {
+    room(model, "overflowBothShort");
   },
   overflowGap(model) {
     room(model, "overflowGap");
