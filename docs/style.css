@@ -28,11 +28,16 @@ header,
 footer {
   justify-content: space-between;
 }
+
+/* The browser's own arrow sits on the border, and is black on an iPhone. */
 #world {
-  background: #0e0e19;
+  appearance: none;
+  background: #0e0e19
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%23ffce84' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center / 12px 8px;
   border: 1px solid #484459;
   border-radius: 7px;
-  padding: 4px 6px;
+  padding: 4px 38px 4px 12px;
   max-width: 100%;
   text-transform: uppercase;
   cursor: pointer;
@@ -99,9 +104,6 @@ header div {
   right: calc(max(0px, 50% - 48vh) + 10px);
   padding: 3px 6px;
   font-size: 11px;
-}
-#polys:empty {
-  display: none;
 }
 
 /* The keyboard commands, one row for each subject. */
@@ -281,7 +283,7 @@ kbd {
   }
   .phone #world {
     font-size: 13px;
-    max-width: 135px;
+    max-width: 145px;
   }
   .phone #subtitle,
   .phone footer {
