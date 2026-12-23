@@ -78,6 +78,9 @@ export function phoneControls(ReadKey, setPower) {
   for (const b of panel.querySelectorAll("[data-code]"))
     b.onclick = () => ReadKey(b.dataset.code);
   slider.oninput = () => setPower(slider.valueAsNumber);
+  slider.ontouchstart = () => slider.classList.add("held");
+  slider.ontouchend = slider.ontouchcancel = () =>
+    slider.classList.remove("held");
 
   // The first world still has to load: sync() enables the controls.
   for (const b of panel.querySelectorAll("button, input")) b.disabled = true;

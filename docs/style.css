@@ -283,6 +283,8 @@ kbd {
   justify-content: space-between;
 }
 #intensity input {
+  --thumb: #211f31;
+  --rim: #6b6684;
   appearance: none;
   width: 100%;
   height: 22px;
@@ -291,19 +293,25 @@ kbd {
     linear-gradient(#ffce84 0 0) 0 / var(--at) 4px no-repeat,
     linear-gradient(#484459 0 0) center / 100% 4px no-repeat;
 }
+#intensity input.held {
+  --thumb: #ffce84;
+  --rim: #ffce84;
+}
 #intensity input::-webkit-slider-thumb {
   appearance: none;
   width: 22px;
   height: 22px;
+  border: 1px solid var(--rim);
   border-radius: 50%;
-  background: #ffce84;
+  background: var(--thumb);
 }
 #intensity input::-moz-range-thumb {
-  border: 0;
+  box-sizing: border-box;
   width: 22px;
   height: 22px;
+  border: 1px solid var(--rim);
   border-radius: 50%;
-  background: #ffce84;
+  background: var(--thumb);
 }
 #intensity input:disabled {
   opacity: 0.5;
