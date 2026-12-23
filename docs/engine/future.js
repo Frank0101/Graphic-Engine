@@ -52,7 +52,9 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     gl.clearColor(0, 0, 0, 1);
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    let bytes = new ArrayBuffer(32767 * 3 * 12),
+
+    // Room for 65536 triangles, doubled whenever a frame needs more.
+    let bytes = new ArrayBuffer(65536 * 3 * 12),
       coords = new Float32Array(bytes),
       rgba = new Uint8Array(bytes);
     gl.bufferData(gl.ARRAY_BUFFER, bytes.byteLength, gl.DYNAMIC_DRAW);

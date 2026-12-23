@@ -205,6 +205,8 @@ window.onkeydown = (e) => {
 function ShowInfo(now) {
   if (fpsStart === null) fpsStart = now;
   else Frames++;
+
+  // 'Calcolo dei frame per secondo
   if (now - fpsStart >= 500) {
     $("fps").textContent =
       Math.round((1000 * Frames) / (now - fpsStart)) + " FPS";

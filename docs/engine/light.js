@@ -29,15 +29,16 @@ export function PoliNorm(face, points) {
     V2Z = c.Z3D - a.Z3D;
 
   // 'Calcola il vett. perpendicolare
-  const x = V1Y * V2Z - V1Z * V2Y,
-    y = V1Z * V2X - V1X * V2Z,
-    z = V1X * V2Y - V1Y * V2X;
+  face.VNormX = V1Y * V2Z - V1Z * V2Y;
+  face.VNormY = -(V1X * V2Z - V1Z * V2X);
+  face.VNormZ = V1X * V2Y - V1Y * V2X;
 
   // 'Normalizza il vettore
-  const Ro = Math.sqrt(x * x + y * y + z * z) || 1;
-  face.VNormX = x / Ro;
-  face.VNormY = y / Ro;
-  face.VNormZ = z / Ro;
+  const Ro =
+    Math.sqrt(face.VNormX ** 2 + face.VNormY ** 2 + face.VNormZ ** 2) || 1;
+  face.VNormX = face.VNormX / Ro;
+  face.VNormY = face.VNormY / Ro;
+  face.VNormZ = face.VNormZ / Ro;
 }
 
 // 'Ruota i vettori normali dei poligoni

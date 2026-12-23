@@ -91,9 +91,6 @@ export function Engine(input, Future, walk, far = Far) {
     ResVideo,
     VMode,
     cursor = 0;
-  const TrsX = 0,
-    TrsY = 0,
-    TrsZ = 0.05;
 
   // 'Caricamento del modello e inizializzazione
   function Caricamento() {
@@ -280,6 +277,7 @@ export function Engine(input, Future, walk, far = Far) {
 
   let orderedBSP = null;
 
+  // 'Crea il buffer per la visualizz. solida
   function BSPBuffer() {
     const tree = walk.tree;
     const { planes, index, tri, boxes, xyz, order, xy } = tree;
@@ -401,6 +399,8 @@ export function Engine(input, Future, walk, far = Far) {
           Math.min(y, s, n) >= DimViewY
         )
           continue;
+
+        // 'Aggiunge il poligono al buffer
         order[NPoliBuff++] = i;
       }
       visit(index[k + 1 - b], mask);
@@ -454,6 +454,7 @@ export function Engine(input, Future, walk, far = Far) {
     );
   }
 
+  // 'Visualizza il modello coi poligoni (8 bit)
   function BSPSolid() {
     updateLighting();
     const { tri, order } = orderedBSP;
@@ -647,6 +648,7 @@ export function Engine(input, Future, walk, far = Far) {
   }
 
   // 'Effettua la rotazione dei punti del modello
+  // 'Esegue la traslazione dei punti del modello
   // The camera moves instead of the model: each frame starts again from the
   // vertices of the world, so that no rounding piles up.
   function Rotazione() {
@@ -663,17 +665,7 @@ export function Engine(input, Future, walk, far = Far) {
       Z2 = X2 * SinY + Z1 * CosY;
       Punti[N].X3D = X2 * CosY - Z1 * SinY;
       Punti[N].Y3D = Y2 * CosX - Z2 * SinX;
-      Punti[N].Z3D = Y2 * SinX + Z2 * CosX - (Depth + TrsZ);
-    }
-  }
-
-  // 'Esegue la traslazione dei punti del modello
-  function Traslazione() {
-    let N = 0;
-    for (N = 0; N <= NPunti - 1; N++) {
-      Punti[N].X3D = Punti[N].X3D + TrsX;
-      Punti[N].Y3D = Punti[N].Y3D + TrsY;
-      Punti[N].Z3D = Punti[N].Z3D + TrsZ;
+      Punti[N].Z3D = Y2 * SinX + Z2 * CosX - Depth;
     }
   }
 
@@ -691,15 +683,17 @@ export function Engine(input, Future, walk, far = Far) {
   Caricamento();
   SetVideoMode();
 
+  // 'Inizializzazione delle normali
   // PoliCull has fixed the winding. Camera motion will overwrite Punti each frame.
   for (let i = 0; i < NPoligoni; i++) PoliNorm(Poligoni[i], Punti);
   return {
     light,
     cameraAngles,
     repaint: paint,
+
+    // 'Ciclo di visualizzazione
     frame() {
       Rotazione();
-      Traslazione();
       CheckRange();
       Conversione();
       if (filled()) PoliCull(0);

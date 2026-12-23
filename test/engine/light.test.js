@@ -60,7 +60,7 @@ test("PoliNorm normalizes the cross product and respects winding", () => {
   function normal(Punto2, Punto3) {
     const f = { Punto1: 0, Punto2, Punto3 };
     PoliNorm(f, points);
-    return [f.VNormX, f.VNormY, f.VNormZ];
+    return [f.VNormX, f.VNormY, f.VNormZ].map((v) => v + 0);
   }
   assert.deepEqual(normal(1, 2), [0, -0.8, 0.6]);
   assert.deepEqual(normal(2, 1), [0, 0.8, -0.6]);
