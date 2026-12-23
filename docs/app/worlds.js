@@ -11,14 +11,14 @@ export const worlds = [
     id: "vespro",
     name: "Vespro",
     subtitle: "Il borgo dell’albero luminoso",
-    file: "VESPRO.TXT?v=18",
+    file: "VESPRO.TXT?v=19",
     spawn: { x: 0, y: -1.706, z: -18, yaw: 0, pitch: 0.17 },
   },
   {
     id: "nuraxi",
     name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "NURAXI.TXT?v=42",
+    file: "NURAXI.TXT?v=43",
     spawn: { x: -1.65, y: -1.712, z: 9, yaw: 0.035, pitch: 0.16 },
   },
   {
@@ -39,7 +39,7 @@ export const worlds = [
     id: "ninfea",
     name: "Ninfea",
     subtitle: "Lo stagno delle lucciole",
-    file: "NINFEA.TXT?v=6",
+    file: "NINFEA.TXT?v=7",
     spawn: { x: 0, y: -1.6676, z: -4, yaw: 0, pitch: -0.09 },
   },
   {
@@ -53,7 +53,7 @@ export const worlds = [
     id: "brumalia",
     name: "Brumalia",
     subtitle: "Il mercatino degli gnomi",
-    file: "BRUMALIA.TXT?v=6",
+    file: "BRUMALIA.TXT?v=7",
     spawn: { x: 0, y: -1.7, z: -66, yaw: 0, pitch: 0.1 },
   },
   {
@@ -67,7 +67,7 @@ export const worlds = [
     id: "flavia",
     name: "Flavia",
     subtitle: "L’anfiteatro dell’alba",
-    file: "FLAVIA.TXT?v=2",
+    file: "FLAVIA.TXT?v=3",
     spawn: { x: 0, y: -1.7, z: -168, yaw: 0, pitch: 0.15 },
   },
 ];

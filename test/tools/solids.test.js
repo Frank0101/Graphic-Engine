@@ -1,4 +1,4 @@
-import { tiers } from "../fixtures/geometry.js";
+import { closedRoom, tiers, turnedPilaster } from "../fixtures/geometry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { solids } from "../../tools/solids.js";
@@ -82,10 +82,26 @@ test("A nearby support identifies the visible side of a flat piece", () => {
   }
 });
 
-test("Even a tiny exposed tip keeps the entire triangle", () => {
-  const P = [...points, [1, 1, 1], [2, 1, 1], [1, 8.001, 1]];
-  const { enclosure } = solids(P, [...faces, [4, 5, 6]]);
-  assert.equal(enclosure(4), null);
+test("Even a small exposed tip keeps the entire triangle, unless it is rounding", () => {
+  for (const [y, hidden] of [
+    [8.02, false],
+    [8.0001, true],
+  ]) {
+    const P = [...points, [1, 1, 1], [2, 1, 1], [1, y, 1]];
+    const { enclosure } = solids(P, [...faces, [4, 5, 6]]);
+    assert.equal(enclosure(4) !== null, hidden);
+  }
+});
+
+test("A triangle thinner than the rounding stays unless wholly inside", () => {
+  for (const [z, hidden] of [
+    [-0.01, false],
+    [0.01, true],
+  ]) {
+    const P = [...points, [1, 1, z], [3, 1, z], [1, 1.0001, z]];
+    const { enclosure } = solids(P, [...faces, [4, 5, 6]]);
+    assert.equal(enclosure(4) !== null, hidden);
+  }
 });
 
 test("An interior face may touch its host at a vertex or along one edge", () => {
@@ -218,7 +234,7 @@ test("A supported chain closes in either traversal order at any height", () => {
       const { P, F, world } = tiers(6, base, reverse);
       const { sunk } = solids(P, F, [], [], world);
       assert.ok(sunk([0, base + 5.1, 0.1], [0, base + 5.9, 0.1], -1));
-      assert.ok(!sunk([0, base - 1, 0.1], [0, base - 0.5, 0.1], -1));
+      assert.ok(!sunk([0, base + 6.1, 0.1], [0, base + 6.9, 0.1], -1));
     }
 });
 
@@ -270,7 +286,7 @@ test("Only a fully supported concave footprint can hide a chimney base", () => {
     const j = (i + 1) % 6;
     F.push([i, j, j + 6], [i, j + 6, i + 6]);
   }
-  const world = F.slice(0, 4).map((t) => t.map((i) => P[i - 6]));
+  const world = closedRoom(5, 0, 5);
   const inside = [
     [0.2, 2, 2],
     [0.8, 2, 2],
@@ -307,5 +323,43 @@ test("A tip out of a solid by less than the written precision is no warning", ()
       kinds.push(kind),
     );
     assert.equal(kinds.includes("quasi sepolti"), warned);
+  }
+});
+
+test("A piece open on a turned wall closes after rounding, but not across a gap", () => {
+  for (const [gap, closed] of [
+    [0, true],
+    [0.001, false],
+  ])
+    for (let degrees = 0; degrees < 90; degrees += 5) {
+      const kinds = [];
+      const report = (kind) => kinds.push(kind);
+      solids(...turnedPilaster(degrees, gap)).checkEdges(new Set(), [], {
+        report,
+        reportPiece: report,
+      });
+      assert.equal(kinds.length === 0, closed, `${degrees}° at ${gap} m`);
+    }
+});
+
+test("The back of a piece resting on a turned wall is hidden, not its front", () => {
+  for (let degrees = 0; degrees < 90; degrees += 5) {
+    const [P, F] = turnedPilaster(degrees, 0, false);
+    const { enclosure } = solids(P, F);
+    assert.deepEqual(
+      F.flatMap((_, i) => (enclosure(i) === null ? [] : [i])),
+      [22, 23],
+    );
+  }
+});
+
+test("A face inside its host stays hidden when pushing it would bring an edge out", () => {
+  const P = [...points, [1, 0, 1], [2, 0, 1], [1.5, 0.02, 2]];
+  for (const f of [
+    [4, 5, 6],
+    [4, 6, 5],
+  ]) {
+    const { enclosure, root } = solids(P, [...faces, f]);
+    assert.equal(enclosure(4), root(0));
   }
 });

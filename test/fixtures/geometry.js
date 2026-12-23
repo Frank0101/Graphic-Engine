@@ -74,18 +74,63 @@ export function tiers(count, base, reverse = false) {
     F.push([lo + 4, lo + 5, lo + 6], [lo + 4, lo + 6, lo + 7]);
   }
   if (reverse) F.reverse();
-  const surface = [
-    [-count, base, -count],
-    [count, base, -count],
-    [count, base, count],
-    [-count, base, count],
+  return { P, F, world: closedRoom(count + 1, base, base + count + 1) };
+}
+
+// The shell of a square world, its normals pointing out: the floor first.
+export function closedRoom(r, bottom, top) {
+  const ring = (y) => [
+    [-r, y, -r],
+    [r, y, -r],
+    [r, y, r],
+    [-r, y, r],
   ];
-  return {
-    P,
-    F,
-    world: [
-      [surface[0], surface[1], surface[2]],
-      [surface[0], surface[2], surface[3]],
-    ],
-  };
+  const a = ring(bottom),
+    b = ring(top),
+    quads = [a, b.toReversed()];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    quads.push([a[j], a[i], b[i], b[j]]);
+  }
+  return quads.flatMap(([a, b, c, d]) => [
+    [a, b, c],
+    [a, c, d],
+  ]);
+}
+
+// A pilaster, open at the back or not, at a given gap from a wall turned by
+// an angle in degrees, with every corner rounded as in the TXT.
+export function turnedPilaster(degrees, gap = 0, open = true) {
+  const P = [],
+    F = [],
+    [c, s] = [Math.cos, Math.sin].map((f) => f((degrees * Math.PI) / 180));
+
+  function block([x0, x1], [y0, y1], [z0, z1], open) {
+    const first = P.length;
+    for (const z of [z0, z1])
+      for (const [x, y] of [
+        [x0, y0],
+        [x1, y0],
+        [x1, y1],
+        [x0, y1],
+      ])
+        P.push(
+          [x * c - z * s + 7.123, y, x * s + z * c].map((v) => +v.toFixed(4)),
+        );
+    const sides = [
+      [0, 1, 2, 3],
+      [4, 0, 3, 7],
+      [1, 5, 6, 2],
+      [3, 2, 6, 7],
+      [4, 5, 1, 0],
+    ];
+    if (!open) sides.push([5, 4, 7, 6]);
+    for (const side of sides) {
+      const [i, j, k, l] = side.map((v) => v + first);
+      F.push([i, j, k], [i, k, l]);
+    }
+  }
+  block([-5, 5], [0, 4], [-1, 1]);
+  block([-1, -0.5], [0.5, 3], [-1.2 - gap, -1 - gap], open);
+  return [P, F];
 }
