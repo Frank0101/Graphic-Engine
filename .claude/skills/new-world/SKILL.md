@@ -255,7 +255,7 @@ Pubblica solo quando Francesco ha visto e approvato il lavoro finito oppure quan
 Controlla prima gli strumenti esistenti. Salva gli script generici riutilizzabili in `tools/` e aggiungili a questo elenco. I generatori dei mondi vanno in `tools/worlds/`.
 
 - `tools/model.js` — primitive neutre e salvataggio del TXT con i flag di culling.
-- `tools/render.js` — un fotogramma con il rasterizzatore software, più le statistiche del modello.
+- `tools/render.js` — un fotogramma con il rasterizzatore software, in tutte le modalità del motore e fino alla distanza richiesta, più le statistiche del modello.
 - `tools/compare.js` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione. Una superficie piana divisa con altre diagonali risulta uguale.
 - `tools/analyze.js` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/part.js` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.

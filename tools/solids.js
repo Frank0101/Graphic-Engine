@@ -549,12 +549,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
       a = corners[list[0]][0];
     return list.every(
       (i) =>
-        n.reduce((sum, v, k) => sum + v * normals[i][k], 0) > 0.9999 &&
-        corners[i].every(
-          (p) =>
-            Math.abs(n.reduce((sum, v, k) => sum + v * (p[k] - a[k]), 0)) <
-            0.001,
-        ),
+        dot(n, normals[i]) > 0.9999 &&
+        corners[i].every((p) => Math.abs(distance(p, a, n)) < 0.001),
     );
   }
 
@@ -614,15 +610,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
             return (
               !n ||
               (Math.abs(dot(n, n0)) > 0.9999 &&
-                triangles[i].every(
-                  (p) =>
-                    Math.abs(
-                      dot(
-                        p.map((v, k) => v - a[k]),
-                        n0,
-                      ),
-                    ) < 0.001,
-                ))
+                triangles[i].every((p) => Math.abs(distance(p, a, n0)) < 0.001))
             );
           });
       let support = null,

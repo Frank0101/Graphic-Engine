@@ -185,9 +185,9 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
 
   // A colour as a pixel of the canvas.
   const word = (C) =>
-    !little
-      ? ((C << 8) | 255) >>> 0
-      : (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0;
+    little
+      ? (0xff000000 | ((C & 255) << 16) | (C & 65280) | (C >>> 16)) >>> 0
+      : ((C << 8) | 255) >>> 0;
 
   function tri(x, y, u, v, a, b, C) {
     const bot = Math.min(h - 1, Math.max(y, v, b));

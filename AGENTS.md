@@ -15,7 +15,7 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 
 - Nessun motore grafico esterno né libreria 3D. Nessuna dipendenza npm.
 - Niente Z-buffer, niente texture, niente algoritmi di illuminazione moderni (Phong e Z-buffer sono stati provati e scartati apposta).
-- Geometria, proiezione, visibilità e illuminazione si calcolano sulla CPU. La GPU riempie solo triangoli 2D già ordinati e colorati.
+- Geometria, proiezione, visibilità e illuminazione si calcolano sulla CPU. La GPU disegna solo triangoli, linee e punti 2D già proiettati e colorati, nell'ordine deciso dalla CPU.
 - Precalcola tutto ciò che è ragionevole, come le tabelle di seni e coseni del 2003.
 - Il formato TXT dei modelli resta compatibile con quello originale.
 - Conserva gli algoritmi originali (`Conversione`, `PoliCull`, `CheckRange`, `PoliNorm`, `VLight`, `VShade`…) e, quando una routine resta la stessa, il suo stile e i suoi commenti. Precisione `SINGLE` con `Math.fround`, interi con le regole di QBasic.

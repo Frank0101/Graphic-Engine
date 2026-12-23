@@ -20,9 +20,9 @@ if (!file || !out || rest.length < 5) {
   );
   process.exit(1);
 }
-const [x, y, z, yaw, pitch] = rest.slice(0, 5).map(Number);
-const mode = rest[5] ?? "VSolid",
-  far = rest[6] === undefined ? undefined : Number(rest[6]);
+const [x, y, z, yaw, pitch] = rest.slice(0, 5).map(Number),
+  [mode = "VSolid", distance] = rest.slice(5),
+  far = distance && Number(distance);
 if (far !== undefined && !(far > 0)) {
   console.error("La distanza deve essere un numero di metri maggiore di zero");
   process.exit(1);

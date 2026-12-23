@@ -532,7 +532,6 @@ export function cap(P, edges) {
   return tris;
 }
 
-// The unit right-hand normal of a triangle, or null when it is degenerate.
 // The right-hand normal of a triangle, as long as twice its area.
 export function cross([a, b, c]) {
   const u = b.map((v, k) => v - a[k]),
@@ -544,6 +543,7 @@ export function cross([a, b, c]) {
   ];
 }
 
+// The unit right-hand normal of a triangle, or null when it is degenerate.
 export function normal(t) {
   const n = cross(t),
     l = Math.hypot(...n);

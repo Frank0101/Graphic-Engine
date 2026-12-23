@@ -17,7 +17,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con coordinate 2D decimali (`SINGLE` invece di `INTEGER`)           |
 | Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati                   |
 | Ordine di disegno   | Algoritmo del pittore con insertion sort per profondità media            | Algoritmo del pittore con albero BSP precalcolato; i rami fuori vista si saltano    |
-| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 1 a 640 unità dalla telecamera                                                   |
+| Profondità visibile | Da 10 a 160 unità dalla telecamera                                       | Da 0,1 a 640 unità dalla telecamera                                                 |
 | Clipping            | Scarto dell’intero triangolo se un vertice supera i limiti di profondità | Ritaglio geometrico sui piani vicino e lontano                                      |
 | Rendering           | Vertici, wireframe, colori piatti, illuminazione dinamica e sfumature    | Vertici, wireframe, colori piatti, illuminazione per faccia e sfumature per vertice |
 | Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per triangoli, linee e punti 2D, con alternativa software su Canvas           |
