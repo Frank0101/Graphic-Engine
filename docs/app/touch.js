@@ -22,29 +22,39 @@ export function phoneControls(ReadKey) {
   const keys = ["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"];
   const lamp = ["KeyI", "KeyJ", "KeyL", "KeyK"];
 
+  function release(id) {
+    const entry = pointers.get(id);
+    if (!entry) return;
+    clearInterval(entry.timer);
+    pointers.delete(id);
+    if (![...pointers.values()].some((p) => p.button === entry.button))
+      entry.button.classList.remove("held");
+  }
+
+  // A button lit while it is held: press() gives what to keep of it, its code
+  // or the timer that repeats it.
+  function holdable(button, press) {
+    button.onpointerdown = (e) => {
+      if (button.disabled || e.button !== 0) return;
+      button.setPointerCapture(e.pointerId);
+      button.classList.add("held");
+      pointers.set(e.pointerId, { button, ...press() });
+    };
+    button.onlostpointercapture =
+      button.onpointercancel =
+      button.onpointerup =
+        (e) => release(e.pointerId);
+  }
+
   function pad(id, codes) {
     const group = panel.querySelector("#" + id);
     codes.forEach((code, i) => {
       const button = document.createElement("button");
       button.textContent = ["↑", "←", "→", "↓"][i];
       button.setAttribute("aria-label", ["Su", "Sinistra", "Destra", "Giù"][i]);
-      button.onpointerdown = (e) => {
-        if (button.disabled || e.button !== 0) return;
-        button.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, {
-          button,
-          code: aiming && group === look ? lamp[i] : code,
-        });
-        button.classList.add("held");
-      };
-      button.onlostpointercapture =
-        button.onpointercancel =
-        button.onpointerup =
-          (e) => {
-            pointers.delete(e.pointerId);
-            if (![...pointers.values()].some((p) => p.button === button))
-              button.classList.remove("held");
-          };
+      holdable(button, () => ({
+        code: aiming && group === look ? lamp[i] : code,
+      }));
       group.append(button);
     });
   }
@@ -52,8 +62,7 @@ export function phoneControls(ReadKey) {
   pad("look", keys);
 
   function clear() {
-    for (const { button } of pointers.values()) button.classList.remove("held");
-    pointers.clear();
+    for (const id of [...pointers.keys()]) release(id);
     running = false;
     run.setAttribute("aria-pressed", "false");
   }
@@ -76,6 +85,20 @@ export function phoneControls(ReadKey) {
   aim.onclick = () => setAim(!aiming);
   for (const b of panel.querySelectorAll("[data-code]"))
     b.onclick = () => ReadKey(b.dataset.code);
+
+  // The intensity goes on changing while its buttons are held, as a key
+  // does: after a pause, ten times a second.
+  for (const b of panel.querySelectorAll("[data-repeat]")) {
+    const step = b.onclick;
+    holdable(b, () => {
+      let ticks = 0;
+      step();
+      return { timer: setInterval(() => ++ticks > 3 && step(), 100) };
+    });
+
+    // Only a click without a pointer, as from a screen reader, is left.
+    b.onclick = (e) => !e.detail && step();
+  }
 
   // The first world still has to load: sync() enables the buttons.
   for (const b of panel.querySelectorAll("button")) b.disabled = true;
