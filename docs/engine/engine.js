@@ -298,9 +298,7 @@ export function Engine(input, Future, walk, far = Far) {
     cutBatch.length = 0;
     if (!camera) {
       camera = Punti.slice(0, NPunti);
-      while (camera.length < xyz.length / 3) {
-        camera.push(TPunto());
-      }
+      while (camera.length < xyz.length / 3) camera.push(TPunto());
     }
     NPoliBuff = 0;
     orderedBSP = tree;
@@ -316,6 +314,9 @@ export function Engine(input, Future, walk, far = Far) {
       xy[2 * i] = Punti[i].X2D;
       xy[2 * i + 1] = Punti[i].Y2D;
     }
+
+    // The vertices cut by the BSP, several times those of the model: Rotazione
+    // and Conversione in a single pass, as one pass each would be slower.
     for (let j = NPunti * 3, k = NPunti * 2; j < xyz.length; j += 3, k += 2) {
       const x = xyz[j] - X,
         y = xyz[j + 1] - Y,
@@ -327,8 +328,6 @@ export function Engine(input, Future, walk, far = Far) {
       p.Y3D = y * u + d * v;
       p.Z3D = depth - Depth;
       if (depth < ZNear || depth > ZMax + Depth) continue;
-
-      // Same projection as Conversione.
       p.X2D = xy[k] = Zoom * (p.X3D / depth) + CentroX;
       p.Y2D = xy[k + 1] = Zoom * (p.Y3D / depth) + CentroY;
     }
