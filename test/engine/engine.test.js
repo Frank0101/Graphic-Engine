@@ -148,14 +148,14 @@ test("A triangle crossing a depth plane is trimmed and triangulated", () => {
   assert.equal(draw(800), 2);
 });
 
-test("Clipping preserves the original normal and shades the new vertices", () => {
+test("Clipping keeps the normal of the face and shades the new vertices", () => {
   const header = [3, 1024, 768, 520, 2, 3, 1];
   const points = [-12, 0, 2, 12, 0, 2, 0, 1, 0];
   const face = [0, 1, 2, 150, 0, 0, 2];
   const input = [...header, ...points, ...face];
   const { triangles } = scene(input, "VLight");
   assert.equal(triangles.length, 2);
-  const delta = 50 / Math.sqrt(5) + 50;
+  const delta = 50 - 50 / Math.sqrt(5);
   for (const t of triangles)
     assert.deepEqual(t.slice(6), [Math.round(150 - delta) << 16]);
   const shaded = scene(input, "VShade").triangles;
@@ -198,6 +198,35 @@ for (const mode of ["VLight", "VShade"])
     engine.light.LPow = 50;
     assert.deepEqual(render(), base);
   });
+
+test("A double-sided face is lit alike from either side", () => {
+  const { engine, triangles, walk } = scene(
+    modelInput(
+      [
+        [-5, -5, 50],
+        [0, 5, 50],
+        [5, -5, 50],
+      ],
+      [[0, 1, 2, 160, 120, 80, 2]],
+    ),
+    "VLight",
+  );
+  const [front] = triangles[0].slice(6);
+  assert.equal(front, (160 << 16) | (120 << 8) | 80);
+  walk.z = 100;
+  walk.yaw = Math.PI;
+  engine.frame();
+  assert.deepEqual(triangles[0].slice(6), [front]);
+
+  // Walking past it without turning the head shows its other side, which
+  // looks away from the light where the first looked towards it.
+  const aside = (z) => {
+    Object.assign(walk, { x: -20, z, yaw: 1.2 });
+    engine.frame();
+    return triangles[0][6];
+  };
+  assert.ok(aside(49) > aside(51));
+});
 
 test("VWrFrm draws the edges of every polygon in file order, even turned away", () => {
   const near = [

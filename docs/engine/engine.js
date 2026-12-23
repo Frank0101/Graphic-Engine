@@ -429,10 +429,22 @@ export function Engine(input, Future, walk, far = Far) {
     }
   }
 
+  // A double-sided face takes the light on the side it shows: from behind, its
+  // only normal is turned round. p is one of its points.
+  function facingNorm(face, p) {
+    const { VNX, VNY, VNZ } = RotateNorm(face, previous),
+      behind =
+        face.Culled === 2 &&
+        VNX * p.X3D + VNY * p.Y3D + VNZ * (p.Z3D + Depth) > 0;
+    return behind ? { VNX: -VNX, VNY: -VNY, VNZ: -VNZ } : { VNX, VNY, VNZ };
+  }
+
   function draw(face, a, b, c) {
     const lit = light.mode !== "VSolid";
-    if (lit && face.lightingId !== lightingId) {
-      face.variation = variation(RotateNorm(face, previous), light);
+
+    // The side a double-sided face shows can change with every step.
+    if (lit && (face.lightingId !== lightingId || face.Culled === 2)) {
+      face.variation = variation(facingNorm(face, a), light);
       face.color = VLight(face, face.variation);
       face.lightingId = lightingId;
     }
