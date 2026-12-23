@@ -2,7 +2,7 @@
 import { readModel, showHelp } from "./cli.js";
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { Engine, Depth } from "../docs/engine/engine.js";
+import { Engine } from "../docs/engine/engine.js";
 import { buildBSP } from "../docs/engine/bsp.js";
 import { createFuture } from "../docs/engine/future.js";
 
@@ -57,19 +57,6 @@ walk.world = state.Punti.slice(0, state.NPunti).map((p) => [
 ]);
 walk.tree = buildBSP(walk.world, state);
 
-// The same camera transform as updateWalk in main.js.
-const {
-  horizontal: { cos: c, sin: t },
-  vertical: { cos: u, sin: v },
-} = engine.cameraAngles();
-for (let i = 0; i < state.NPunti; i++) {
-  const p = state.Punti[i],
-    [X, Y, Z] = walk.world[i].map((n, k) => n - [x, y, z][k]),
-    d = X * t + Z * c;
-  p.X3D = Math.fround(X * c - Z * t);
-  p.Y3D = Math.fround(Y * u + d * v);
-  p.Z3D = Math.fround(d * u - Y * v - Depth - state.TrsZ);
-}
 engine.frame();
 
 const w = 1024,

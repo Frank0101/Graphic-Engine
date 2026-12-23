@@ -1188,12 +1188,8 @@ function closedShell(triangles) {
 }
 
 // Whether the BSP puts two triangles in one node: each lies on the plane of
-// the other as bsp.js measures it, with the TXT coordinates (Y down) in
-// SINGLE precision, the plane through the three corners and 1e-6.
+// the other as bsp.js measures it, through the three corners and by 1e-6.
 function sameNode(t, u) {
-  const engine = (q) =>
-    q.map(([x, y, z]) => [Math.fround(x), Math.fround(-y), Math.fround(z)]);
-
   function on(t, u) {
     const [a, b, c] = t,
       x = b[0] - a[0],
@@ -1213,9 +1209,7 @@ function sameNode(t, u) {
         Math.abs((A / D) * p[0] + (B / D) * p[1] + (C / D) * p[2] + d) <= 1e-6,
     );
   }
-  const a = engine(t),
-    b = engine(u);
-  return on(a, b) && on(b, a);
+  return on(t, u) && on(u, t);
 }
 
 // A triangle moved by the resting tolerance towards one side.

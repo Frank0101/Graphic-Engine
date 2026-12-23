@@ -38,8 +38,8 @@ test("VShade keeps ZMin at -50 even with a nearer clipping plane", () => {
 test("RotateLight uses the original signed 0.005 radian steps", () => {
   const light = createLight();
   RotateLight(light, 0, -20, 0);
-  assert.equal(light.LVettX, Math.fround(Math.sin(0.1)));
-  assert.equal(light.LVettZ, Math.fround(Math.cos(0.1)));
+  assert.equal(light.LVettX, Math.sin(0.1));
+  assert.equal(light.LVettZ, Math.cos(0.1));
 });
 
 test("PoliNorm normalizes the cross product and respects winding", () => {
@@ -54,8 +54,8 @@ test("PoliNorm normalizes the cross product and respects winding", () => {
     PoliNorm(f, points);
     return [f.VNormX, f.VNormY, f.VNormZ];
   }
-  assert.deepEqual(normal(1, 2), [0, Math.fround(-0.8), Math.fround(0.6)]);
-  assert.deepEqual(normal(2, 1), [0, Math.fround(0.8), Math.fround(-0.6)]);
+  assert.deepEqual(normal(1, 2), [0, -0.8, 0.6]);
+  assert.deepEqual(normal(2, 1), [0, 0.8, -0.6]);
   assert.deepEqual(normal(1, 1), [0, 0, 0]);
 });
 

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { modelInput, wideStrip } from "../fixtures/geometry.js";
-import { Engine, roundEven, Depth } from "../../docs/engine/engine.js";
+import { Engine, roundEven } from "../../docs/engine/engine.js";
 import { RotateLight } from "../../docs/engine/light.js";
 import { buildBSP } from "../../docs/engine/bsp.js";
 
@@ -45,11 +45,10 @@ function scene(input, mode = "VSolid") {
     p.Y3D,
     p.Z3D,
   ]);
+  walk.world = world;
   walk.tree = buildBSP(world, state);
-  for (const point of state.Punti.slice(0, state.NPunti))
-    point.Z3D = Math.fround(point.Z3D - Depth - state.TrsZ);
   engine.frame();
-  return { triangles, lines, dots, engine, walk, world };
+  return { triangles, lines, dots, engine, walk };
 }
 
 test("Projection preserves fractional screen coordinates", () => {
@@ -173,22 +172,12 @@ for (const mode of ["VLight", "VShade"]) {
       const header = [3, 1024, 768, 520, 2, 3, 1];
       const points = [-5, -5, 50, 0, 5, 50, 5, -5, 50];
       const face = [0, 1, 2, 160, 120, 80, 2];
-      const { engine, triangles, walk, world } = scene(
+      const { engine, triangles, walk } = scene(
         [...header, ...points, ...face],
         mode,
       );
-      const { Punti, TrsZ } = engine.state();
 
       function render() {
-        const c = Math.cos(walk.yaw),
-          s = Math.sin(walk.yaw);
-        world.forEach(([x, y, z], i) => {
-          x -= walk.x;
-          z -= walk.z;
-          Punti[i].X3D = x * c - z * s;
-          Punti[i].Y3D = y;
-          Punti[i].Z3D = x * s + z * c - Depth - TrsZ;
-        });
         engine.frame();
         assert.equal(triangles.length, 1);
         return triangles[0].slice(6);
@@ -228,7 +217,7 @@ test("VWrFrm draws the edges of every polygon in file order, even turned away", 
         [6, 7, 8, 0, 0, 255, 0],
       ],
     ),
-    { lines, triangles, engine } = scene(input, "VWrFrm");
+    { lines, triangles, engine, walk } = scene(input, "VWrFrm");
 
   // The nearest is drawn first, the one out of the screen not at all.
   const width = (edges) => {
@@ -242,8 +231,8 @@ test("VWrFrm draws the edges of every polygon in file order, even turned away", 
   assert.notEqual(lines[0][4], lines[3][4]);
 
   // Seen from behind, a one-sided polygon keeps its edges.
-  const state = engine.state();
-  for (const p of state.Punti.slice(0, state.NPunti)) p.X3D = -p.X3D;
+  walk.z = 90;
+  walk.yaw = Math.PI;
   engine.frame();
   assert.equal(lines.length, 6);
 

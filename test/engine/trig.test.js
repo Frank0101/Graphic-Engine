@@ -23,10 +23,10 @@ test("Camera interpolates between samples, including the short interval before 2
   }
 });
 
-test("All signed light steps preserve the original SINGLE samples", () => {
+test("All signed light steps follow the original table of 0.005 radians", () => {
   for (let i = -45; i <= 45; i++) {
     const { sin, cos } = lightRotation(i);
-    assert.equal(sin, Math.fround(Math.sin(i * 0.005)));
-    assert.equal(cos, Math.fround(Math.cos(i * 0.005)));
+    assert.ok(Math.abs(sin - Math.sin(i * 0.005)) < 1e-15);
+    assert.ok(Math.abs(cos - Math.cos(i * 0.005)) < 1e-15);
   }
 });

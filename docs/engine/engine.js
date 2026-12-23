@@ -12,7 +12,7 @@ import {
   VShade,
 } from "./light.js";
 import { cameraRotation } from "./trig.js";
-export const Depth = 60;
+const Depth = 60;
 
 // Nearest depth drawn: at human scale a doorway jamb passes within a metre.
 const ZNear = 0.1;
@@ -73,11 +73,13 @@ export function Engine(input, Future, walk, far = Far) {
     cursor = 0;
   const TrsX = 0,
     TrsY = 0,
-    TrsZ = Math.fround(0.05);
+    TrsZ = 0.05;
 
   // 'Caricamento del modello e inizializzazione
   function Caricamento() {
     let N = 0;
+
+    // 'Caricamento dell'intestazione
     ResVideo = integer(input[cursor++]);
     DimViewX = integer(input[cursor++]);
     DimViewY = integer(input[cursor++]);
@@ -87,6 +89,8 @@ export function Engine(input, Future, walk, far = Far) {
     NPoligoni = modelIndex(input[cursor++], 2 ** 31);
     if (cursor + NPunti * 3 + NPoligoni * 7 > input.length)
       throw Error("Modello incompleto");
+
+    // 'Dimensionamento dei vettori
     Punti = Array.from({ length: NPunti + 1 }, () => ({
       X3D: 0,
       Y3D: 0,
@@ -109,11 +113,15 @@ export function Engine(input, Future, walk, far = Far) {
 
     if (ResVideo !== 3 || VMode !== 2 || DimViewX !== 1024 || DimViewY !== 768)
       throw Error("Formato video non supportato");
+
+    // 'Caricamento dei punti
     for (N = 0; N <= NPunti - 1; N++) {
-      Punti[N].X3D = Math.fround(input[cursor++]);
-      Punti[N].Y3D = Math.fround(input[cursor++]);
-      Punti[N].Z3D = Math.fround(input[cursor++]);
+      Punti[N].X3D = input[cursor++];
+      Punti[N].Y3D = input[cursor++];
+      Punti[N].Z3D = input[cursor++];
     }
+
+    // 'Caricamento dei poligoni
     for (N = 0; N <= NPoligoni - 1; N++) {
       Poligoni[N].Punto1 = modelIndex(input[cursor++], NPunti);
       Poligoni[N].Punto2 = modelIndex(input[cursor++], NPunti);
@@ -124,6 +132,7 @@ export function Engine(input, Future, walk, far = Far) {
       Poligoni[N].Culled = integer(input[cursor++]);
     }
 
+    // 'Orientamento dei poligoni
     // As in the BAS, the viewport centre is set later by SetVideoMode.
     Conversione();
     PoliCull(1);
@@ -135,6 +144,8 @@ export function Engine(input, Future, walk, far = Far) {
     let OutRng = 0,
       Flag = 0,
       N = 0;
+
+    // 'Controllo dei punti
     for (N = 0; N <= NPunti - 1; N++) {
       if (Punti[N].Z3D + Depth < ZNear || Punti[N].Z3D > ZMax) {
         if (Punti[N].OutRng === 0) {
@@ -151,6 +162,8 @@ export function Engine(input, Future, walk, far = Far) {
     if (Flag === 0) {
       return;
     }
+
+    // 'Controllo dei poligoni
     for (N = 0; N <= NPoligoni - 1; N++) {
       OutRng = integer(0);
       if (
@@ -497,24 +510,24 @@ export function Engine(input, Future, walk, far = Far) {
 
   // 'Visualizza il modello con i vertici (8 bit)
   function VPoint() {
-    let N = 0;
+    let Flag = 0,
+      N = 0;
+
+    // Each vertex is kept or left out by itself, where the 2003 engine
+    // dropped the whole polygon.
+    function PSET(p, color) {
+      if (p.OutRng === 1 || offScreen(p, p, p)) return;
+      Future.PSET(p.X2D, p.Y2D, color);
+      Flag = 1;
+    }
     NPoliBuff = 0;
     for (N = 0; N <= NPoligoni - 1; N++) {
-      const drawn = [
-        PSET(Punti[Poligoni[N].Punto1], Poligoni[N].ColRGB),
-        PSET(Punti[Poligoni[N].Punto2], Poligoni[N].ColRGB),
-        PSET(Punti[Poligoni[N].Punto3], Poligoni[N].ColRGB),
-      ];
-      if (drawn.includes(true)) NPoliBuff++;
+      Flag = 0;
+      PSET(Punti[Poligoni[N].Punto1], Poligoni[N].ColRGB);
+      PSET(Punti[Poligoni[N].Punto2], Poligoni[N].ColRGB);
+      PSET(Punti[Poligoni[N].Punto3], Poligoni[N].ColRGB);
+      NPoliBuff += Flag;
     }
-  }
-
-  // Each vertex is kept or left out by itself, where the 2003 engine dropped
-  // the whole polygon.
-  function PSET(p, color) {
-    if (p.OutRng === 1 || offScreen(p, p, p)) return false;
-    Future.PSET(p.X2D, p.Y2D, color);
-    return true;
   }
 
   // 'Visualizza il modello in wireframe (8 bit)
@@ -576,6 +589,7 @@ export function Engine(input, Future, walk, far = Far) {
     NPoliBuff++;
   }
 
+  // 'Gestisce il backface culling dei poligoni
   function PoliCull(Force) {
     let Culled = 0,
       X1 = 0,
@@ -603,12 +617,12 @@ export function Engine(input, Future, walk, far = Far) {
           Y3 = Punti[Poligoni[N].Punto3].Y2D;
 
           // 'Rileva la faccia mostrata
-          DX = Math.fround(X2 - X1);
-          DY = Math.fround(Y2 - Y1);
+          DX = X2 - X1;
+          DY = Y2 - Y1;
           if (DX !== 0 || DY !== 0) {
             if (Math.abs(DY) < Math.abs(DX)) {
-              Fz = Math.fround(DY / DX);
-              Pr = Math.fround(Y1 + Fz * (X3 - X1));
+              Fz = DY / DX;
+              Pr = Y1 + Fz * (X3 - X1);
               if (Pr > Y3) {
                 Culled = integer(1);
               }
@@ -616,8 +630,8 @@ export function Engine(input, Future, walk, far = Far) {
                 Culled = integer(1 - Culled);
               }
             } else {
-              Fz = Math.fround(DX / DY);
-              Pr = Math.fround(X1 + Fz * (Y3 - Y1));
+              Fz = DX / DY;
+              Pr = X1 + Fz * (Y3 - Y1);
               if (Pr < X3) {
                 Culled = integer(1);
               }
@@ -643,6 +657,7 @@ export function Engine(input, Future, walk, far = Far) {
     }
   }
 
+  // 'Gestisce le impostazioni di visualizzazione
   function SetVideoMode() {
     Future.video(DimViewX, DimViewY);
     CentroX = integer(DimViewX / 2);
@@ -664,13 +679,37 @@ export function Engine(input, Future, walk, far = Far) {
     }
   }
 
+  // 'Effettua la rotazione dei punti del modello
+  // The camera moves instead of the model: each frame starts again from the
+  // vertices of the world, so that no rounding piles up.
+  function Rotazione() {
+    let X2 = 0,
+      Y2 = 0,
+      Z1 = 0,
+      Z2 = 0,
+      N = 0;
+    const { horizontal, vertical } = cameraAngles(),
+      { cos: CosY, sin: SinY } = horizontal,
+      CosX = vertical.cos,
+      SinX = -vertical.sin;
+    for (N = 0; N <= NPunti - 1; N++) {
+      X2 = walk.world[N][0] - walk.x;
+      Y2 = walk.world[N][1] - walk.y;
+      Z1 = walk.world[N][2] - walk.z;
+      Z2 = X2 * SinY + Z1 * CosY;
+      Punti[N].X3D = X2 * CosY - Z1 * SinY;
+      Punti[N].Y3D = Y2 * CosX - Z2 * SinX;
+      Punti[N].Z3D = Y2 * SinX + Z2 * CosX - (Depth + TrsZ);
+    }
+  }
+
   // 'Esegue la traslazione dei punti del modello
   function Traslazione() {
     let N = 0;
     for (N = 0; N <= NPunti - 1; N++) {
-      Punti[N].X3D = Math.fround(Punti[N].X3D + TrsX);
-      Punti[N].Y3D = Math.fround(Punti[N].Y3D + TrsY);
-      Punti[N].Z3D = Math.fround(Punti[N].Z3D + TrsZ);
+      Punti[N].X3D = Punti[N].X3D + TrsX;
+      Punti[N].Y3D = Punti[N].Y3D + TrsY;
+      Punti[N].Z3D = Punti[N].Z3D + TrsZ;
     }
   }
 
@@ -699,6 +738,7 @@ export function Engine(input, Future, walk, far = Far) {
     cameraAngles,
     repaint: paint,
     frame() {
+      Rotazione();
       Traslazione();
       CheckRange();
       Conversione();
@@ -706,7 +746,7 @@ export function Engine(input, Future, walk, far = Far) {
       paint();
     },
     state() {
-      return { Punti, Poligoni, NPunti, NPoligoni, TrsZ, NPoliBuff };
+      return { Punti, Poligoni, NPunti, NPoligoni, NPoliBuff };
     },
   };
 }

@@ -1,9 +1,9 @@
-// Five samples per original QBasic step, with SINGLE precision.
+// Five samples per original QBasic step.
 const turn = 2 * Math.PI;
 const samplesPerRadian = 1000;
 const last = Math.floor(turn * samplesPerRadian);
-const SinTab = new Float32Array(last + 1);
-const CosTab = new Float32Array(last + 1);
+const SinTab = new Float64Array(last + 1);
+const CosTab = new Float64Array(last + 1);
 for (let i = 0; i <= last; i++) {
   const angle = i / samplesPerRadian;
   SinTab[i] = Math.sin(angle);

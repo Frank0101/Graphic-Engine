@@ -1,7 +1,7 @@
 import { selectWorld } from "./worlds.js";
 import { phoneControls } from "./touch.js";
 import { isLit, RotateLight } from "../engine/light.js";
-import { Engine, Depth } from "../engine/engine.js";
+import { Engine } from "../engine/engine.js";
 import { buildBSP } from "../engine/bsp.js";
 import { createFuture } from "../engine/future.js";
 const $ = (id) => document.getElementById(id),
@@ -18,7 +18,6 @@ const pressed = (code) => held.has(code) || !!touch?.has(code);
 
 function updateWalk(now) {
   const w = walk,
-    s = engine.state(),
     // Real time, whatever the frame rate. Only a stall, such as a hidden
     // tab, is cut short, so that the camera does not jump.
     dt = w.time ? Math.max(0, Math.min(0.25, (now - w.time) / 1000)) : 0;
@@ -29,10 +28,7 @@ function updateWalk(now) {
     -1.45,
     Math.min(1.45, w.pitch + axis("ArrowUp", "ArrowDown") * dt * 1.2),
   );
-  const {
-    horizontal: { cos: c, sin: t },
-    vertical: { cos: u, sin: v },
-  } = engine.cameraAngles();
+  const { cos: c, sin: t } = engine.cameraAngles().horizontal;
   const f = axis("KeyW", "KeyS"),
     r = axis("KeyD", "KeyA"),
     step =
@@ -40,18 +36,6 @@ function updateWalk(now) {
       Math.max(1, Math.hypot(f, r));
   w.x += (c * r + t * f) * step;
   w.z += (c * f - t * r) * step;
-  const offset = Depth + s.TrsZ;
-  for (let i = 0; i < s.NPunti; i++) {
-    const p = s.Punti[i],
-      a = w.world[i],
-      x = a[0] - w.x,
-      y = a[1] - w.y,
-      z = a[2] - w.z,
-      d = x * t + z * c;
-    p.X3D = Math.fround(x * c - z * t);
-    p.Y3D = Math.fround(y * u + d * v);
-    p.Z3D = Math.fround(d * u - y * v - offset);
-  }
   const LRotX = axis("KeyK", "KeyI"),
     LRotY = axis("KeyL", "KeyJ");
   if (isLit(engine.light) && (LRotX || LRotY)) {
@@ -188,6 +172,7 @@ function showLight() {
   $("light").textContent = isLit(engine.light) ? " · " + LPow : "";
 }
 
+// 'Gestisce l'input dei comandi da tastiera
 function ReadKey(Tasto, repeat = false) {
   if (Tasto === "KeyN") {
     if (!repeat) {
@@ -240,6 +225,7 @@ window.onkeydown = (e) => {
   }
 };
 
+// 'Stampa i frame/secondo e altre informazioni
 // Frames per second, over half a second, and the triangles drawn.
 function ShowInfo(now) {
   if (fpsStart === null) fpsStart = now;
