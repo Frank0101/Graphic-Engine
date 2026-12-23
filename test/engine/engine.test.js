@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { modelInput, wideStrip } from "../fixtures/geometry.js";
 import { Engine, roundEven } from "../../docs/engine/engine.js";
-import { RotateLight } from "../../docs/engine/light.js";
 import { buildBSP } from "../../docs/engine/bsp.js";
 
 test("QBasic rounds halfway values to the nearest even integer", () => {
@@ -165,41 +164,41 @@ test("Clipping preserves the original normal and shades the new vertices", () =>
   assert.ok(new Set(shaded.flatMap((t) => t.slice(6))).size > 1);
 });
 
-for (const mode of ["VLight", "VShade"]) {
-  test(
-    mode + " frame cache survives camera motion and updates for light changes",
-    () => {
-      const header = [3, 1024, 768, 520, 2, 3, 1];
-      const points = [-5, -5, 50, 0, 5, 50, 5, -5, 50];
-      const face = [0, 1, 2, 160, 120, 80, 2];
-      const { engine, triangles, walk } = scene(
-        [...header, ...points, ...face],
-        mode,
-      );
+for (const mode of ["VLight", "VShade"])
+  test(mode + " keeps the light in front of the camera", () => {
+    const { engine, triangles, walk } = scene(
+      modelInput(
+        [
+          [-5, -5, 50],
+          [0, 5, 50],
+          [5, -5, 50],
+        ],
+        [[0, 1, 2, 160, 120, 80, 2]],
+      ),
+      mode,
+    );
 
-      function render() {
-        engine.frame();
-        assert.equal(triangles.length, 1);
-        return triangles[0].slice(6);
-      }
-      const base = render();
-      walk.z = 5;
-      walk.x = 2;
-      walk.yaw = 0.35;
-      assert.deepEqual(render(), base);
-      RotateLight(engine.light, 0, 45, 0);
-      const rotated = render();
-      assert.notDeepEqual(rotated, base);
-      engine.light.LPow = 150;
-      assert.notDeepEqual(render(), rotated);
-      walk.z = 0;
-      walk.x = 0;
-      walk.yaw = 0;
-      engine.light.LPow = 50;
-      assert.deepEqual(render(), rotated);
-    },
-  );
-}
+    function render(place) {
+      Object.assign(walk, { x: 0, z: 0, yaw: 0 }, place);
+      engine.frame();
+      assert.equal(triangles.length, 1);
+      return triangles[0].slice(6);
+    }
+    const base = render();
+
+    // Walking closer changes only the shades of the distance.
+    const closer = render({ z: 20 });
+    if (mode === "VLight") assert.deepEqual(closer, base);
+    else assert.ok(closer[0] > base[0]);
+
+    // Turning the head turns the light away from the face.
+    const turned = render({ yaw: 0.35 });
+    assert.notDeepEqual(turned, base);
+    engine.light.LPow = 150;
+    assert.notDeepEqual(render({ yaw: 0.35 }), turned);
+    engine.light.LPow = 50;
+    assert.deepEqual(render(), base);
+  });
 
 test("VWrFrm draws the edges of every polygon in file order, even turned away", () => {
   const near = [

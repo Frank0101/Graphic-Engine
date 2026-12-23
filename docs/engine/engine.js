@@ -7,6 +7,7 @@ import {
   createLight,
   isLit,
   PoliNorm,
+  RotateNorm,
   variation,
   VLight,
   VShade,
@@ -39,6 +40,37 @@ function integer(v) {
     throw Error("Overflow INTEGER");
   return n;
 }
+
+// 'Dichiarazione strutture dati
+// Every field is there from the start: JavaScript reads objects of a single
+// shape much faster than those that grow on the way.
+const TPunto = () => ({
+  X3D: 0,
+  Y3D: 0,
+  Z3D: 0,
+  X2D: 0,
+  Y2D: 0,
+  OutRng: 0,
+});
+const TPoligono = () => ({
+  Punto1: 0,
+  Punto2: 0,
+  Punto3: 0,
+  ColorR: 0,
+  ColorG: 0,
+  ColorB: 0,
+  ColRGB: 0,
+  VNormX: 0,
+  VNormY: 0,
+  VNormZ: 0,
+  Culled: 0,
+  OutRng: 0,
+
+  // What the light makes of the face, and when it was worked out.
+  variation: 0,
+  color: 0,
+  lightingId: 0,
+});
 
 // far can bring the end of the view closer, to look at a detail by itself.
 export function Engine(input, Future, walk, far = Far) {
@@ -91,25 +123,8 @@ export function Engine(input, Future, walk, far = Far) {
       throw Error("Modello incompleto");
 
     // 'Dimensionamento dei vettori
-    Punti = Array.from({ length: NPunti + 1 }, () => ({
-      X3D: 0,
-      Y3D: 0,
-      Z3D: 0,
-      X2D: 0,
-      Y2D: 0,
-      OutRng: 0,
-    }));
-    Poligoni = Array.from({ length: NPoligoni + 1 }, () => ({
-      Punto1: 0,
-      Punto2: 0,
-      Punto3: 0,
-      ColorR: 0,
-      ColorG: 0,
-      ColorB: 0,
-      ColRGB: 0,
-      Culled: 0,
-      OutRng: 0,
-    }));
+    Punti = Array.from({ length: NPunti + 1 }, TPunto);
+    Poligoni = Array.from({ length: NPoligoni + 1 }, TPoligono);
 
     if (ResVideo !== 3 || VMode !== 2 || DimViewX !== 1024 || DimViewY !== 768)
       throw Error("Formato video non supportato");
@@ -208,16 +223,6 @@ export function Engine(input, Future, walk, far = Far) {
             X3D: lo.X3D + r * (hi.X3D - lo.X3D),
             Y3D: lo.Y3D + r * (hi.Y3D - lo.Y3D),
             Z3D: limit,
-
-            // The same edge parameter applies before the camera transform.
-            source:
-              light.mode === "VShade"
-                ? {
-                    X3D: lo.source.X3D + r * (hi.source.X3D - lo.source.X3D),
-                    Y3D: lo.source.Y3D + r * (hi.source.Y3D - lo.source.Y3D),
-                    Z3D: lo.source.Z3D + r * (hi.source.Z3D - lo.source.Z3D),
-                  }
-                : null,
           });
         }
         if (e >= 0) out.push(p);
@@ -294,15 +299,7 @@ export function Engine(input, Future, walk, far = Far) {
     if (!camera) {
       camera = Punti.slice(0, NPunti);
       while (camera.length < xyz.length / 3) {
-        const j = camera.length * 3;
-        camera.push({
-          X3D: 0,
-          Y3D: 0,
-          Z3D: 0,
-          X2D: 0,
-          Y2D: 0,
-          source: lightPoint(xyz[j], xyz[j + 1], xyz[j + 2]),
-        });
+        camera.push(TPunto());
       }
     }
     NPoliBuff = 0;
@@ -426,28 +423,22 @@ export function Engine(input, Future, walk, far = Far) {
 
   const light = createLight();
 
-  // Freeze the BASIC coordinate origin at spawn, with axes aligned to the world.
-  // The perspective offset belongs to the old ZMin distance formula.
-  const origin = { x: walk.x, y: walk.y, z: walk.z + Depth };
-
-  function lightPoint(x, y, z) {
-    return { X3D: x - origin.x, Y3D: y - origin.y, Z3D: z - origin.z };
-  }
-
-  let directionId = 0,
-    lightingId = 0;
+  // Turning the head turns the normals away from the light. The colours of
+  // the faces last until then, or until the intensity changes.
+  let lightingId = 0;
   const previous = {};
 
   function updateLighting() {
     if (!isLit(light)) return;
-    const moved =
-      light.LVettX !== previous.LVettX ||
-      light.LVettY !== previous.LVettY ||
-      light.LVettZ !== previous.LVettZ;
-    if (moved) directionId++;
-    if (moved || light.LPow !== previous.LPow) {
+    const { yaw, pitch } = walk,
+      { LPow } = light;
+    if (
+      yaw !== previous.yaw ||
+      pitch !== previous.pitch ||
+      LPow !== previous.LPow
+    ) {
       lightingId++;
-      Object.assign(previous, light);
+      Object.assign(previous, { yaw, pitch, LPow }, modelRotation());
     }
   }
 
@@ -457,7 +448,7 @@ export function Engine(input, Future, walk, far = Far) {
       return;
     }
     if (face.lightingId !== lightingId) {
-      face.variation = variation(face, light);
+      face.variation = variation(RotateNorm(face, previous), light);
       face.color = VLight(face, face.variation);
       face.lightingId = lightingId;
     }
@@ -482,9 +473,9 @@ export function Engine(input, Future, walk, far = Far) {
         b.Y2D,
         c.X2D,
         c.Y2D,
-        VShade(face, face.variation, a.source, light, directionId),
-        VShade(face, face.variation, b.source, light, directionId),
-        VShade(face, face.variation, c.source, light, directionId),
+        VShade(face, face.variation, a, light),
+        VShade(face, face.variation, b, light),
+        VShade(face, face.variation, c, light),
       );
     }
   }
@@ -679,6 +670,17 @@ export function Engine(input, Future, walk, far = Far) {
     }
   }
 
+  // The model turns the opposite way to the camera.
+  function modelRotation() {
+    const { horizontal, vertical } = cameraAngles();
+    return {
+      CosX: vertical.cos,
+      SinX: -vertical.sin,
+      CosY: horizontal.cos,
+      SinY: horizontal.sin,
+    };
+  }
+
   // 'Effettua la rotazione dei punti del modello
   // The camera moves instead of the model: each frame starts again from the
   // vertices of the world, so that no rounding piles up.
@@ -688,10 +690,7 @@ export function Engine(input, Future, walk, far = Far) {
       Z1 = 0,
       Z2 = 0,
       N = 0;
-    const { horizontal, vertical } = cameraAngles(),
-      { cos: CosY, sin: SinY } = horizontal,
-      CosX = vertical.cos,
-      SinX = -vertical.sin;
+    const { CosX, SinX, CosY, SinY } = modelRotation();
     for (N = 0; N <= NPunti - 1; N++) {
       X2 = walk.world[N][0] - walk.x;
       Y2 = walk.world[N][1] - walk.y;
@@ -729,10 +728,6 @@ export function Engine(input, Future, walk, far = Far) {
 
   // PoliCull has fixed the winding. Camera motion will overwrite Punti each frame.
   for (let i = 0; i < NPoligoni; i++) PoliNorm(Poligoni[i], Punti);
-  for (let i = 0; i < NPunti; i++) {
-    const p = Punti[i];
-    p.source = lightPoint(p.X3D, p.Y3D, p.Z3D);
-  }
   return {
     light,
     cameraAngles,

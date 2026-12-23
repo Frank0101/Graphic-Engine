@@ -44,13 +44,8 @@
             ></div>
           </div>
           <div>
-            <strong id="lookTitle">Guarda</strong>
-            <div
-              class="pad"
-              id="look"
-              role="group"
-              aria-labelledby="lookTitle"
-            ></div>
+            <strong>Guarda</strong>
+            <div class="pad" id="look" role="group" aria-label="Sguardo"></div>
           </div>
         </div>
         <div class="row">
@@ -66,7 +61,6 @@
           <button data-mode="VShade" data-code="KeyB">Sfumature</button>
         </div>
         <div class="row" id="lighting" hidden>
-          <button id="aim" aria-pressed="false">Ruota luce</button>
           <label id="intensity">
             <span>Intensità <output id="power"></output></span>
             <input type="range" min="0" max="200" step="5" value="50" />
@@ -95,7 +89,6 @@
           </dd>
           <dt>Luce</dt>
           <dd id="lightKeys">
-            <span><kbd>IJKL</kbd>Ruota</span>
             <span><kbd>U/O</kbd>Intensità<output id="light"></output></span>
           </dd>
         </dl>

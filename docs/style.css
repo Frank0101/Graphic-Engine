@@ -267,9 +267,9 @@ kbd {
   padding: 0;
   font-size: 11px;
 }
-/* The light: its turning and its intensity. --at is where the slider is. */
+/* The intensity of the light. --at is where the slider is. */
 #lighting:not([hidden]) {
-  grid-template-columns: 2fr 3fr;
+  grid-template-columns: 1fr;
   align-items: center;
 }
 #intensity {
@@ -385,7 +385,6 @@ kbd {
   }
   #lighting.row {
     grid-area: 3 / 3;
-    grid-template-columns: 2fr 3fr;
   }
   #intensity {
     gap: 0;

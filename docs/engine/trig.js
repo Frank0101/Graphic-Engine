@@ -10,12 +10,6 @@ for (let i = 0; i <= last; i++) {
   CosTab[i] = Math.cos(angle);
 }
 
-// RotateLight uses signed integer increments of 0.005 radians.
-export function lightRotation(steps) {
-  const i = Math.abs(steps) * 5;
-  return { sin: steps < 0 ? -SinTab[i] : SinTab[i], cos: CosTab[i] };
-}
-
 export function cameraRotation(angle) {
   const position = (Math.abs(angle) % turn) * samplesPerRadian;
   const i = Math.floor(position);

@@ -1,7 +1,8 @@
 // Engine61.bas · INT rounds down, INTEGER to the nearest even.
-import { lightRotation } from "./trig.js";
 const ZMin = -50; // Original light reference, independent of the clipping planes.
 
+// The light keeps still in front of the camera, as in 2003: LVett is its
+// direction and LVett * ZMin its place, in the coordinates of the camera.
 export function createLight() {
   return { LVettX: 0, LVettY: 0, LVettZ: 1, LPow: 50, mode: "VSolid" };
 }
@@ -9,20 +10,6 @@ export function createLight() {
 // Whether the light takes part in the current rendering mode.
 export function isLit({ mode }) {
   return mode === "VLight" || mode === "VShade";
-}
-
-// 'Ruota il vettore di orientamento della luce
-export function RotateLight(light, LRotX, LRotY, LRotZ) {
-  const { LVettX, LVettY, LVettZ } = light;
-  const X = lightRotation(LRotX),
-    Y = lightRotation(LRotY),
-    Z = lightRotation(LRotZ);
-  const X2 = LVettX * Z.cos - LVettY * Z.sin;
-  const Y2 = LVettX * Z.sin + LVettY * Z.cos;
-  const Z2 = X2 * Y.sin + LVettZ * Y.cos;
-  light.LVettX = X2 * Y.cos - LVettZ * Y.sin;
-  light.LVettY = Y2 * X.cos - Z2 * X.sin;
-  light.LVettZ = Y2 * X.sin + Z2 * X.cos;
 }
 
 // 'Calcola il vettore normale del poligono
@@ -50,11 +37,21 @@ export function PoliNorm(face, points) {
   face.VNormZ = z / Ro;
 }
 
-export function variation(face, light) {
-  const Angolo =
-    light.LVettX * face.VNormX +
-    light.LVettY * face.VNormY +
-    light.LVettZ * face.VNormZ;
+// 'Ruota i vettori normali dei poligoni
+// PoliNorm leaves the normal in the world: each turn starts again from there.
+export function RotateNorm(face, { CosX, SinX, CosY, SinY }) {
+  const X2 = face.VNormX;
+  const Y2 = face.VNormY;
+  const Z2 = X2 * SinY + face.VNormZ * CosY;
+  return {
+    VNX: X2 * CosY - face.VNormZ * SinY,
+    VNY: Y2 * CosX - Z2 * SinX,
+    VNZ: Y2 * SinX + Z2 * CosX,
+  };
+}
+
+export function variation({ VNX, VNY, VNZ }, light) {
+  const Angolo = light.LVettX * VNX + light.LVettY * VNY + light.LVettZ * VNZ;
   return Math.floor(Angolo * light.LPow) + light.LPow;
 }
 
@@ -74,24 +71,14 @@ export function VLight(face, Variazione) {
   );
 }
 
-function distanceTerm(p, light) {
-  // 'Distanze dei punti dalla luce
-  const x = p.X3D - light.LVettX * ZMin,
-    y = p.Y3D - light.LVettY * ZMin,
-    z = p.Z3D - light.LVettZ * ZMin;
-  const Dist = Math.sqrt(x * x + y * y + z * z) + ZMin;
-  return Dist * 2;
-}
-
 // 'VLight + sfumatura dei poligoni (16/32 bit)
-// Shared world vertices keep their distance across frames. A new clipping
-// intersection gets a fresh point, even when the light has not moved.
-export function VShade(face, Variazione, p, light, directionId) {
-  if (directionId === undefined)
-    return VLight(face, Variazione + distanceTerm(p, light));
-  if (p.directionId !== directionId) {
-    p.distance = distanceTerm(p, light);
-    p.directionId = directionId;
-  }
-  return VLight(face, Variazione + p.distance);
+export function VShade(face, Variazione, p, light) {
+  // 'Distanze dei punti dalla luce
+  const Dist =
+    Math.sqrt(
+      (p.X3D - light.LVettX * ZMin) ** 2 +
+        (p.Y3D - light.LVettY * ZMin) ** 2 +
+        (p.Z3D - light.LVettZ * ZMin) ** 2,
+    ) + ZMin;
+  return VLight(face, Variazione + Dist * 2);
 }

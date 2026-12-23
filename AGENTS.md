@@ -7,7 +7,7 @@ Porting ed evoluzione del motore 3D che Francesco ha scritto in QBasic nel 2003 
 - Rispondi sempre in italiano.
 - README e testi della demo in italiano. Commenti nel nuovo codice e messaggi di commit in inglese.
 - I commenti originali del BASIC (`' ...`) restano in italiano, con i nomi originali di variabili e routine.
-- Nomi di file e cartelle in inglese. Nel codice, dove un concetto corrisponde a una routine o a una variabile di `Engine61.bas`, usa il suo nome originale con le maiuscole originali (`Punti`, `ColorR`, `LVettX`, `RotateLight`, `ReadKey`, `ShowInfo`), come tributo al motore del 2003; il resto è in inglese.
+- Nomi di file e cartelle in inglese. Nel codice, dove un concetto corrisponde a una routine o a una variabile di `Engine61.bas`, usa il suo nome originale con le maiuscole originali (`Punti`, `ColorR`, `LVettX`, `RotateNorm`, `ReadKey`, `ShowInfo`), come tributo al motore del 2003; il resto è in inglese.
 
 ## Filosofia
 

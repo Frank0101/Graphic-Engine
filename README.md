@@ -95,27 +95,26 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 **N** alterna WebGL (predefinito) e il rasterizzatore software su Canvas. Funziona anche in pausa, così puoi confrontare lo stesso fotogramma. La legenda mostra il rasterizzatore attivo. Se WebGL non è disponibile, la demo continua su Canvas.
 
-Su smartphone i comandi touch compaiono sotto la scena, oppure ai suoi lati con il telefono in orizzontale. Tieni premute le frecce a sinistra per muoverti e quelle a destra per guardarti intorno. Puoi usare entrambi i pollici insieme. **Corri** attiva o disattiva la corsa. Con **Luce** o **Sfumature**, **Ruota luce** assegna le frecce di destra alla luce. Toccalo di nuovo per tornare alla visuale. Lo slider **Intensità** regola `LPow`.
+Su smartphone i comandi touch compaiono sotto la scena, oppure ai suoi lati con il telefono in orizzontale. Tieni premute le frecce a sinistra per muoverti e quelle a destra per guardarti intorno. Puoi usare entrambi i pollici insieme. **Corri** attiva o disattiva la corsa. Con **Luce** o **Sfumature**, lo slider **Intensità** regola `LPow`.
 
 ### Modalità grafiche
 
 I tasti da **Z** a **B** sono quelli del motore del 2003.
 
-| Tasto    | Funzione                                                                            |
-| -------- | ----------------------------------------------------------------------------------- |
-| **Z**    | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo         |
-| **X**    | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza       |
-| **C**    | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
-| **V**    | `VLight` · illuminazione per faccia                                                 |
-| **B**    | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
-| **IJKL** | Ruota la luce in verticale (I/K) e in orizzontale (J/L)                             |
-| **U/O**  | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
+| Tasto   | Funzione                                                                            |
+| ------- | ----------------------------------------------------------------------------------- |
+| **Z**   | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo         |
+| **X**   | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza       |
+| **C**   | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **V**   | `VLight` · illuminazione per faccia                                                 |
+| **B**   | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
+| **U/O** | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
 
-In entrambe le modalità di illuminazione (**V** e **B**), la luce è ancorata al mondo e puoi regolarne direzione e intensità.
+In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come una torcia: va sempre dove guardi. È come nel 2003, quando stava ferma davanti a te mentre il modello girava.
 
 Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
-Il motore calcola le normali al caricamento. Riutilizza i colori per faccia finché direzione e intensità restano invariate. Per `VShade` memorizza anche le distanze dei vertici dalla luce e le aggiorna quando la luce ruota. I nuovi vertici generati dal clipping ricevono la loro posizione nel mondo per interpolazione lungo lo spigolo.
+Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` la distanza si misura, come nel BASIC, da un punto dieci metri davanti alla telecamera.
 
 ## Comandi
 

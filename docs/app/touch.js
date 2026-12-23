@@ -14,14 +14,9 @@ export function phoneControls(ReadKey, setPower) {
 
   const panel = document.getElementById("touch");
   const pointers = new Map();
-  let running = false,
-    aiming = false;
+  let running = false;
   const run = panel.querySelector("#run"),
-    aim = panel.querySelector("#aim");
-  const look = panel.querySelector("#look"),
     slider = panel.querySelector("#intensity input");
-  const keys = ["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"];
-  const lamp = ["KeyI", "KeyJ", "KeyL", "KeyK"];
 
   function pad(id, codes) {
     const group = panel.querySelector("#" + id);
@@ -32,10 +27,7 @@ export function phoneControls(ReadKey, setPower) {
       button.onpointerdown = (e) => {
         if (button.disabled || e.button !== 0) return;
         button.setPointerCapture(e.pointerId);
-        pointers.set(e.pointerId, {
-          button,
-          code: aiming && group === look ? lamp[i] : code,
-        });
+        pointers.set(e.pointerId, { button, code });
         button.classList.add("held");
       };
       button.onlostpointercapture =
@@ -50,7 +42,7 @@ export function phoneControls(ReadKey, setPower) {
     });
   }
   pad("move", ["KeyW", "KeyA", "KeyD", "KeyS"]);
-  pad("look", keys);
+  pad("look", ["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"]);
 
   function clear() {
     for (const { button } of pointers.values()) button.classList.remove("held");
@@ -67,14 +59,6 @@ export function phoneControls(ReadKey, setPower) {
     run.setAttribute("aria-pressed", String(running));
   };
 
-  function setAim(value) {
-    aiming = value;
-    aim.setAttribute("aria-pressed", String(value));
-    document.getElementById("lookTitle").textContent = value
-      ? "Ruota luce"
-      : "Guarda";
-  }
-  aim.onclick = () => setAim(!aiming);
   for (const b of panel.querySelectorAll("[data-code]"))
     b.onclick = () => ReadKey(b.dataset.code);
   slider.oninput = () => setPower(slider.valueAsNumber);
@@ -95,7 +79,6 @@ export function phoneControls(ReadKey, setPower) {
     },
     sync(light, paused, renderer) {
       if (paused) clear();
-      if (!isLit(light)) setAim(false);
       panel.querySelector("#lighting").hidden = !isLit(light);
       panel.querySelector("#power").textContent = slider.value = light.LPow;
       slider.style.setProperty("--at", light.LPow / 2 + "%");

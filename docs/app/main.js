@@ -1,6 +1,6 @@
 import { selectWorld } from "./worlds.js";
 import { phoneControls } from "./touch.js";
-import { isLit, RotateLight } from "../engine/light.js";
+import { isLit } from "../engine/light.js";
 import { Engine } from "../engine/engine.js";
 import { buildBSP } from "../engine/bsp.js";
 import { createFuture } from "../engine/future.js";
@@ -36,15 +36,6 @@ function updateWalk(now) {
       Math.max(1, Math.hypot(f, r));
   w.x += (c * r + t * f) * step;
   w.z += (c * f - t * r) * step;
-  const LRotX = axis("KeyK", "KeyI"),
-    LRotY = axis("KeyL", "KeyJ");
-  if (isLit(engine.light) && (LRotX || LRotY)) {
-    // RotateLight turns by whole degrees: carry the fraction to the next frame.
-    w.lightTurn = (w.lightTurn ?? 0) + dt * 200;
-    const angle = Math.min(45, Math.trunc(w.lightTurn));
-    w.lightTurn -= angle;
-    RotateLight(engine.light, angle * LRotX, angle * LRotY, 0);
-  }
   engine.frame();
 }
 
@@ -201,10 +192,6 @@ window.onkeydown = (e) => {
   }
   if (
     [
-      "KeyI",
-      "KeyK",
-      "KeyJ",
-      "KeyL",
       "KeyW",
       "KeyA",
       "KeyS",
