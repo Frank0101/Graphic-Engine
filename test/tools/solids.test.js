@@ -65,19 +65,42 @@ test("Edge checks distinguish open edges, wrong winding and excess incidence", (
   ]);
 });
 
-test("A piece leaning on a seam of its support is closed by it, not an error", () => {
-  for (const open of [false, true])
-    for (const degrees of [0, 37, 71]) {
-      const [P, F] = slabOnSeam(degrees, open),
-        kinds = [],
-        report = (kind) => kinds.push(kind),
-        { checkEdges, enclosure } = solids(P, F);
-      checkEdges(new Set(), [], { report, reportPiece: report });
-      assert.deepEqual(kinds, []);
+test("A piece on a seam of its support is an error only where nothing closes it", () => {
+  // What is reported, and the faces hidden between the slab and the wall.
+  const cases = [
+    [{}, {}, 2],
+    [{ span: [1, 4] }, {}, 2],
+    [{ split: true }, {}, 2],
+    [{ missing: ["back"] }, {}, 0],
+    [{ missing: ["back"], span: [1, 4] }, {}, 0],
+    [{ missing: ["back"], split: true }, {}, 0],
+    [{ missing: ["front"] }, { aperti: 4 }, 0],
+    [{ missing: ["top"] }, { aperti: 3 }, 0],
+    [{ missing: ["back", "front"] }, { aperti: 4 }, 0],
+    [{ missing: ["back", "bottom"] }, { aperti: 3 }, 0],
+    [{ missing: ["back", "left"] }, { aperti: 3 }, 0],
 
-      // The slab is a solid of its own: the wall hides its closed back.
-      if (!open)
-        assert.equal(F.filter((_, i) => enclosure(i) !== null).length, 2);
+    // A sheet level with the seam, one slanting from it, and a face left
+    // inside the wall.
+    [sheet([0, 3, -2], [6, 3, -2]), { aperti: 3 }, 0],
+    [sheet([0, 4, -2], [6, 4, -2]), { aperti: 3 }, 0],
+    [sheet([0, 3, 1], [6, 3, 1]), {}, 2],
+  ];
+
+  function sheet(far, near) {
+    return { sheet: [[0, 3, 0], [6, 3, 0], near, far] };
+  }
+  for (const degrees of [0, 37, 71])
+    for (const [options, expected, hidden] of cases) {
+      const [P, F] = slabOnSeam(degrees, options),
+        { checkEdges, enclosure } = solids(P, F),
+        gone = new Set(F.filter((_, i) => enclosure(i) !== null)),
+        found = {},
+        report = (kind) => (found[kind] = (found[kind] ?? 0) + 1),
+        name = degrees + "° " + JSON.stringify(options);
+      checkEdges(gone, [], { report, reportPiece: report });
+      assert.deepEqual(found, expected, name);
+      assert.equal(gone.size, hidden, name);
     }
 });
 

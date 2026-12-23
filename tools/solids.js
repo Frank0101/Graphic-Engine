@@ -943,31 +943,31 @@ export function solids(P, F, D = [], cover = [], world = []) {
       // Solids touching along an edge are no error, nor is a piece leaning
       // there, as long as something closes it.
       const lone = added.length ? undefined : leaning.get(key);
-      if (
-        lone?.every(
-          (i) => gone.has(F[i]) || joined.has(key + " " + i) || closed(i, a, b),
-        )
-      )
-        return;
-      const single = !lone && count === 1;
-      if (single && joined.has(key) && list.length === 1) return;
-      if (single) {
+      if (lone) {
+        const held = (i) =>
+          gone.has(F[i]) || joined.has(key + " " + i) || closed(i, a, b);
+        if (lone.every(held)) return;
+      } else if (count === 1) {
         if (added.length || list.some((i) => gone.has(F[i]))) return;
-        if (!closed(kept[0], a, b)) report("aperti", P[a], P[b]);
-      } else if (count > 2 || lone)
+        if (!joined.has(key) && !closed(kept[0], a, b))
+          report("aperti", P[a], P[b]);
+        return;
+      }
+      const faces = lone ? list.length : count;
+      if (faces > 2) {
         reportPiece(
           "condivisi",
           [[P[a], P[b]]],
-          (lone ? list.length : count) + " triangoli sullo spigolo",
+          faces + " triangoli sullo spigolo",
           kept
             .map((i) => corners[i])
             .concat(added.map((f) => f.slice(0, 3).map((i) => P[i]))),
         );
-      else {
-        const [f, g] = kept.map((i) => F[i]).concat(added);
-        const forward = (t) => t[(t.indexOf(a) + 1) % 3] === b;
-        if (forward(f) === forward(g)) report("invertiti", P[a], P[b]);
+        return;
       }
+      const [f, g] = kept.map((i) => F[i]).concat(added);
+      const forward = (t) => t[(t.indexOf(a) + 1) % 3] === b;
+      if (lone || forward(f) === forward(g)) report("invertiti", P[a], P[b]);
     }
     const supports = new Map();
     for (const [key, list] of walks) check(key, list, extra.get(key));

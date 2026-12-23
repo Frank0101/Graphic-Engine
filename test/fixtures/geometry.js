@@ -135,10 +135,16 @@ export function turnedPilaster(degrees, gap = 0, open = true) {
   return [P, F];
 }
 
-// A slab closed on every side, or open where it meets the wall, against a
-// wall of two storeys turned by an angle in degrees. Its top runs along the
-// seam of the storeys, on the same corners, all rounded as in the TXT.
-export function slabOnSeam(degrees, open = false) {
+// A slab against a wall of two storeys turned by an angle in degrees, its top
+// along the seam of the storeys, every corner rounded as in the TXT.
+//   missing: the sides the slab lacks, "back" being the one on the wall
+//   span: where the slab starts and ends along the wall, 6 m long
+//   split: the upper storey is in two parts, with a corner the lower lacks
+//   sheet: the points of a quad to draw in place of the slab
+export function slabOnSeam(
+  degrees,
+  { missing = [], span = [0, 6], split = false, sheet } = {},
+) {
   const P = [],
     ids = new Map(),
     F = [],
@@ -152,28 +158,36 @@ export function slabOnSeam(degrees, open = false) {
     if (!ids.has(key)) ids.set(key, P.push(p) - 1);
     return ids.get(key);
   }
-  const quad = (...points) => {
+
+  function quad(...points) {
     const [i, j, k, l] = points.map(index);
     F.push([i, j, k], [i, k, l]);
-  };
-
-  // The sides of a block from z0 to z1, and its ends where asked.
-  function block(z0, z1, y0, y1, { front, back, foot, head }) {
-    const [a, b, d, e, f, g, h, i] = [z0, z1].flatMap((z) => [
-      [0, y0, z],
-      [6, y0, z],
-      [6, y1, z],
-      [0, y1, z],
-    ]);
-    if (front) quad(a, b, d, e);
-    if (back) quad(g, f, i, h);
-    quad(f, a, e, i);
-    quad(b, g, h, d);
-    if (head) quad(e, d, h, i);
-    if (foot) quad(f, g, b, a);
   }
-  block(0, 1, 0, 3, { front: true, back: true, foot: true });
-  block(0, 1, 3, 6, { front: true, back: true, head: true });
-  block(-2, 0, 2, 3, { front: true, back: !open, foot: true, head: true });
+
+  function block([x0, x1], [y0, y1], [z0, z1], missing) {
+    const [a, b, d, e, f, g, h, i] = [z0, z1].flatMap((z) => [
+        [x0, y0, z],
+        [x1, y0, z],
+        [x1, y1, z],
+        [x0, y1, z],
+      ]),
+      sides = {
+        front: [a, b, d, e],
+        back: [g, f, i, h],
+        left: [f, a, e, i],
+        right: [b, g, h, d],
+        top: [e, d, h, i],
+        bottom: [f, g, b, a],
+      };
+    for (const [name, points] of Object.entries(sides))
+      if (!missing.includes(name)) quad(...points);
+  }
+  block([0, 6], [0, 3], [0, 1], ["top"]);
+  if (split) {
+    block([0, 2.5], [3, 6], [0, 1], ["bottom", "right"]);
+    block([2.5, 6], [3, 6], [0, 1], ["bottom", "left"]);
+  } else block([0, 6], [3, 6], [0, 1], ["bottom"]);
+  if (sheet) quad(...sheet);
+  else block(span, [2, 3], [-2, 0], missing);
   return [P, F];
 }

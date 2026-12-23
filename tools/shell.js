@@ -71,6 +71,72 @@ export function plane(points) {
   return { base, n: tilted.map((v) => v / l) };
 }
 
+// The axis along which two points lie farthest apart.
+function longest(p, q) {
+  const d = p.map((v, k) => Math.abs(q[k] - v));
+  return d.indexOf(Math.max(...d));
+}
+
+// Edges { a, b } grouped by the line they run along. A corner that splits an
+// edge strays from its line once rounded: edges that lead from one end of a
+// longer one to the other, no farther from it than that, go with it.
+function alongLines(P, edges) {
+  const parent = edges.map((_, i) => i),
+    top = (i) => (parent[i] === i ? i : (parent[i] = top(parent[i]))),
+    lines = new Map(),
+    ends = new Map();
+  edges.forEach(({ a, b }, i) => {
+    const p = P[a],
+      axis = longest(p, P[b]),
+      d = P[b].map((v, k) => v - p[k]),
+      dir = d.map((v) => v / d[axis]),
+      line = [...dir, ...p.map((v, k) => v - dir[k] * p[axis])]
+        .map((v) => Math.round(v * 1e8))
+        .join();
+    if (lines.has(line)) parent[i] = top(lines.get(line));
+    else lines.set(line, i);
+    for (const [v, w] of [
+      [a, b],
+      [b, a],
+    ]) {
+      if (!ends.has(v)) ends.set(v, []);
+      ends.get(v).push({ i, w });
+    }
+  });
+  edges.forEach(({ a, b }, i) => {
+    const p = P[a],
+      d = P[b].map((v, k) => v - p[k]),
+      size = Math.hypot(...d);
+
+    // Whether edges lead on from corner v, so far along, to b.
+    function chain(v, along) {
+      let found = false;
+      for (const { i: j, w } of ends.get(v)) {
+        if (j === i) continue;
+        const c = P[w].map((x, k) => x - p[k]),
+          t = dot(c, d) / size;
+        if (
+          t <= along ||
+          Math.hypot(...c.map((x, k) => x - (t * d[k]) / size)) > restTolerance
+        )
+          continue;
+        if (w === b || (t < size && chain(w, t))) {
+          parent[top(j)] = top(i);
+          found = true;
+        }
+      }
+      return found;
+    }
+    chain(a, 0);
+  });
+  const groups = new Map();
+  edges.forEach((edge, i) => {
+    if (!groups.has(top(i))) groups.set(top(i), []);
+    groups.get(top(i)).push(edge);
+  });
+  return groups.values();
+}
+
 // Match directed edges in generator coordinates. Only unmatched edges need
 // the interval sweep, so a T-junction never changes the exported mesh.
 // Where more than two faces meet, solids touch: each face joins the one that
@@ -81,10 +147,9 @@ export function topology(P, F) {
     walks = new Map(),
     invalid = new Set(),
     tangled = new Map(),
-    lines = new Map(),
+    unmatched = [],
     leaning = new Map(),
-    free = [],
-    joined = new Set();
+    free = [];
 
   function root(i) {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]];
@@ -151,58 +216,58 @@ export function topology(P, F) {
     return { pairs, loose: [...loose] };
   }
 
-  // An edge no other face walks, to be matched along its line.
-  function unmatched({ a, b, i }, key) {
-    const p = P[a],
-      q = P[b],
-      d = q.map((x, k) => x - p[k]),
-      abs = d.map(Math.abs),
-      axis = abs.indexOf(Math.max(...abs));
-    if (!d[axis]) {
-      invalid.add(i);
-      return;
-    }
-    const dir = d.map((x) => x / d[axis]),
-      line = [...dir, ...p.map((x, k) => x - dir[k] * p[axis])]
-        .map((x) => Math.round(x * 1e8))
-        .join();
-    if (!lines.has(line)) lines.set(line, []);
-    lines.get(line).push({ a, b, i, key, axis });
-    joined.add(key);
-  }
   for (const [key, list] of walks) {
     const [a, b] = key.split(" ").map(Number),
       edges = list.map((i) =>
         forward(i, a, b) ? { a, b, i } : { a: b, b: a, i },
       );
+    if (P[a].every((v, k) => v === P[b][k])) {
+      for (const i of list) invalid.add(i);
+      continue;
+    }
     if (list.length === 1) {
-      unmatched(edges[0], key);
+      unmatched.push({ ...edges[0], key });
       continue;
     }
-    const met = list.length > 2 && pair(edges);
-    if (met) {
-      for (const [e, f] of met.pairs) join(e.i, f.i);
-      for (const e of met.loose) unmatched(e, key + " " + e.i);
-      leaning.set(
-        key,
-        met.loose.map(({ i }) => i),
-      );
+
+    if (list.length === 2 && edges[0].a !== edges[1].a) {
+      join(...list);
       continue;
     }
-    list.forEach((i, k) => {
-      join(i, list[0]);
-      if (k > 1 || (k && edges[k].a === edges[0].a)) invalid.add(i);
-    });
+
+    // Two faces walking an edge the same way may still meet others that
+    // walk only a part of it.
+    const met = list.length > 2 ? pair(edges) : { pairs: [], loose: edges };
+    if (!met) {
+      for (const i of list) {
+        join(i, list[0]);
+        invalid.add(i);
+      }
+      continue;
+    }
+    for (const [e, f] of met.pairs) join(e.i, f.i);
+    for (const e of met.loose)
+      unmatched.push({ ...e, key: key + " " + e.i, shared: key });
+    leaning.set(
+      key,
+      met.loose.map(({ i }) => i),
+    );
   }
 
   // Two faces walking one line the same way, both on the same side of it,
-  // lie side by side, as a stone against a wall; on opposite sides, one of
-  // them is turned the wrong way.
+  // lie side by side, as a stone against a wall; on opposite sides, or along
+  // the very same edge, one of them is turned the wrong way.
   function sideBySide(e, f) {
-    return root(e.i) !== root(f.i) && dot(across(e), across(f)) > 0;
+    return (
+      root(e.i) !== root(f.i) &&
+      (e.a !== f.a || e.b !== f.b) &&
+      dot(across(e), across(f)) > 0
+    );
   }
-  for (const group of lines.values()) {
-    const k = group[0].axis;
+  const joined = new Set(unmatched.map(({ key }) => key));
+  for (const group of alongLines(P, unmatched)) {
+    const [{ a, b }] = group,
+      k = longest(P[a], P[b]);
     const ids = [...new Set(group.flatMap((e) => [e.a, e.b]))].sort(
       (a, b) => P[a][k] - P[b][k],
     );
@@ -241,6 +306,8 @@ export function topology(P, F) {
         for (const t of active) {
           invalid.add(t.i);
           joined.delete(t.key);
+          if (t.shared && leaning.delete(t.shared))
+            for (const i of walks.get(t.shared)) join(t.i, i);
           tangled.set(
             t.i,
             P[a].map((v, n) => (v + P[b][n]) / 2),
