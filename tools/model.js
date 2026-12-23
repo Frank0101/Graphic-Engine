@@ -746,11 +746,7 @@ export function createModel({ eye, shadePolygon } = {}) {
       points.join(",").split(",").map(Number),
       faces.flat(),
     );
-    const { Poligoni } = Engine(
-      input,
-      { video() {}, ChangePal() {} },
-      {},
-    ).state();
+    const { Poligoni } = Engine(input, { video() {} }, {}).state();
     faces.forEach((f, i) => {
       if (f[6] !== 2 && f[0] !== Poligoni[i].Punto1) f[6] = 1;
     });

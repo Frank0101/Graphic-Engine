@@ -1,15 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { modelInput, wideStrip } from "../fixtures/geometry.js";
-import { Engine, roundEven } from "../../docs/engine/engine.js";
+import { Engine } from "../../docs/engine/engine.js";
 import { buildBSP } from "../../docs/engine/bsp.js";
-
-test("QBasic rounds halfway values to the nearest even integer", () => {
-  assert.deepEqual(
-    [-2.5, -1.5, 0.5, 1.5, 2.5].map(roundEven),
-    [-2, -2, 0, 2, 2],
-  );
-});
 
 function scene(input, mode = "VSolid") {
   const triangles = [],
@@ -17,7 +10,6 @@ function scene(input, mode = "VSolid") {
     dots = [];
   const Future = {
     video() {},
-    ChangePal() {},
     CLS() {
       triangles.length = lines.length = dots.length = 0;
     },
@@ -106,7 +98,7 @@ test("The painter draws distant faces first regardless of input order", () => {
   );
 });
 
-test("Every BSP fragment is drawn with the source face palette entry", () => {
+test("Every BSP fragment is drawn in the colour of its face", () => {
   const input = modelInput(
     [
       [-2, -2, 10],
@@ -135,6 +127,13 @@ test("Reject invalid geometry before allocation or projection", () => {
     () => scene([...header, 1, 1, 0, 0, 5, 0, 0, 1, 255, 255, 255, 0]),
     /Indice/,
   );
+  for (const face of [
+    [0, 0, 0.5, 255, 255, 255, 0],
+    [0, 0, 0, 256, 255, 255, 0],
+    [0, 0, 0, 255, 25.5, 255, 0],
+    [0, 0, 0, 255, 255, 255, 3],
+  ])
+    assert.throws(() => scene([...header, 1, 1, 0, 0, 5, ...face]), /colore/);
 });
 
 test("A triangle crossing a depth plane is trimmed and triangulated", () => {
@@ -156,9 +155,9 @@ test("Clipping preserves the original normal and shades the new vertices", () =>
   const input = [...header, ...points, ...face];
   const { triangles } = scene(input, "VLight");
   assert.equal(triangles.length, 2);
-  const delta = Math.floor(50 / Math.sqrt(5)) + 50;
+  const delta = 50 / Math.sqrt(5) + 50;
   for (const t of triangles)
-    assert.deepEqual(t.slice(6), Array(3).fill((150 - delta) << 16));
+    assert.deepEqual(t.slice(6), [Math.round(150 - delta) << 16]);
   const shaded = scene(input, "VShade").triangles;
   assert.equal(shaded.length, 2);
   assert.ok(new Set(shaded.flatMap((t) => t.slice(6))).size > 1);

@@ -21,24 +21,12 @@ const ZNear = 0.1;
 // The 2003 engine saw 320 units ahead; the larger worlds need twice as far.
 const Far = 640;
 
-export function roundEven(v) {
-  if (typeof v === "boolean") return v ? -1 : 0;
-  const n = Math.floor(v);
-  return v - n === 0.5 ? n + (n & 1) : Math.round(v);
-}
-
-function modelIndex(value, limit) {
-  const n = roundEven(value);
-  if (!Number.isSafeInteger(n) || n < 0 || n >= limit)
-    throw Error("Indice o dimensione del modello non validi");
-  return n;
-}
-
-function integer(v) {
-  const n = roundEven(v);
-  if (!Number.isFinite(n) || n < -32768 || n > 32767)
-    throw Error("Overflow INTEGER");
-  return n;
+// A whole number of the TXT, from 0 up to a limit left out. | 0 hands it on as
+// a true integer: indices kept as decimals would slow every frame.
+function whole(value, limit) {
+  if (!Number.isInteger(value) || value < 0 || value >= limit)
+    throw Error("Indice, colore o dimensione del modello non validi");
+  return value | 0;
 }
 
 // 'Dichiarazione strutture dati
@@ -112,19 +100,19 @@ export function Engine(input, Future, walk, far = Far) {
     let N = 0;
 
     // 'Caricamento dell'intestazione
-    ResVideo = integer(input[cursor++]);
-    DimViewX = integer(input[cursor++]);
-    DimViewY = integer(input[cursor++]);
-    Zoom = integer(input[cursor++]);
-    VMode = integer(input[cursor++]);
-    NPunti = modelIndex(input[cursor++], 2 ** 31);
-    NPoligoni = modelIndex(input[cursor++], 2 ** 31);
+    ResVideo = input[cursor++];
+    DimViewX = input[cursor++];
+    DimViewY = input[cursor++];
+    Zoom = input[cursor++];
+    VMode = input[cursor++];
+    NPunti = whole(input[cursor++], 2 ** 31);
+    NPoligoni = whole(input[cursor++], 2 ** 31);
     if (cursor + NPunti * 3 + NPoligoni * 7 > input.length)
       throw Error("Modello incompleto");
 
     // 'Dimensionamento dei vettori
-    Punti = Array.from({ length: NPunti + 1 }, TPunto);
-    Poligoni = Array.from({ length: NPoligoni + 1 }, TPoligono);
+    Punti = Array.from({ length: NPunti }, TPunto);
+    Poligoni = Array.from({ length: NPoligoni }, TPoligono);
 
     if (ResVideo !== 3 || VMode !== 2 || DimViewX !== 1024 || DimViewY !== 768)
       throw Error("Formato video non supportato");
@@ -138,13 +126,13 @@ export function Engine(input, Future, walk, far = Far) {
 
     // 'Caricamento dei poligoni
     for (N = 0; N <= NPoligoni - 1; N++) {
-      Poligoni[N].Punto1 = modelIndex(input[cursor++], NPunti);
-      Poligoni[N].Punto2 = modelIndex(input[cursor++], NPunti);
-      Poligoni[N].Punto3 = modelIndex(input[cursor++], NPunti);
-      Poligoni[N].ColorR = integer(input[cursor++]);
-      Poligoni[N].ColorG = integer(input[cursor++]);
-      Poligoni[N].ColorB = integer(input[cursor++]);
-      Poligoni[N].Culled = integer(input[cursor++]);
+      Poligoni[N].Punto1 = whole(input[cursor++], NPunti);
+      Poligoni[N].Punto2 = whole(input[cursor++], NPunti);
+      Poligoni[N].Punto3 = whole(input[cursor++], NPunti);
+      Poligoni[N].ColorR = whole(input[cursor++], 256);
+      Poligoni[N].ColorG = whole(input[cursor++], 256);
+      Poligoni[N].ColorB = whole(input[cursor++], 256);
+      Poligoni[N].Culled = whole(input[cursor++], 3);
     }
 
     // 'Orientamento dei poligoni
@@ -164,13 +152,13 @@ export function Engine(input, Future, walk, far = Far) {
     for (N = 0; N <= NPunti - 1; N++) {
       if (Punti[N].Z3D + Depth < ZNear || Punti[N].Z3D > ZMax) {
         if (Punti[N].OutRng === 0) {
-          Punti[N].OutRng = integer(1);
-          Flag = integer(1);
+          Punti[N].OutRng = 1;
+          Flag = 1;
         }
       } else {
         if (Punti[N].OutRng === 1) {
-          Punti[N].OutRng = integer(0);
-          Flag = integer(1);
+          Punti[N].OutRng = 0;
+          Flag = 1;
         }
       }
     }
@@ -180,16 +168,16 @@ export function Engine(input, Future, walk, far = Far) {
 
     // 'Controllo dei poligoni
     for (N = 0; N <= NPoligoni - 1; N++) {
-      OutRng = integer(0);
+      OutRng = 0;
       if (
         Punti[Poligoni[N].Punto1].OutRng === 1 ||
         Punti[Poligoni[N].Punto2].OutRng === 1 ||
         Punti[Poligoni[N].Punto3].OutRng === 1
       ) {
-        OutRng = integer(1);
+        OutRng = 1;
       }
       if (Poligoni[N].OutRng !== OutRng) {
-        Poligoni[N].OutRng = integer(OutRng);
+        Poligoni[N].OutRng = OutRng;
       }
     }
   }
@@ -315,7 +303,7 @@ export function Engine(input, Future, walk, far = Far) {
       xy[2 * i + 1] = Punti[i].Y2D;
     }
 
-    // The vertices cut by the BSP, several times those of the model: Rotazione
+    // The vertices cut by the BSP, often more than those of the model: Rotazione
     // and Conversione in a single pass, as one pass each would be slower.
     for (let j = NPunti * 3, k = NPunti * 2; j < xyz.length; j += 3, k += 2) {
       const x = xyz[j] - X,
@@ -442,41 +430,28 @@ export function Engine(input, Future, walk, far = Far) {
   }
 
   function draw(face, a, b, c) {
-    if (light.mode === "VSolid") {
-      Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, face.ColRGB);
-      return;
-    }
-    if (face.lightingId !== lightingId) {
+    const lit = light.mode !== "VSolid";
+    if (lit && face.lightingId !== lightingId) {
       face.variation = variation(RotateNorm(face, previous), light);
       face.color = VLight(face, face.variation);
       face.lightingId = lightingId;
     }
-    if (light.mode === "VLight") {
-      const color = face.color;
-      Future.TRIGOUR(
-        a.X2D,
-        a.Y2D,
-        b.X2D,
-        b.Y2D,
-        c.X2D,
-        c.Y2D,
-        color,
-        color,
-        color,
-      );
-    } else {
-      Future.TRIGOUR(
-        a.X2D,
-        a.Y2D,
-        b.X2D,
-        b.Y2D,
-        c.X2D,
-        c.Y2D,
-        VShade(face, face.variation, a, light),
-        VShade(face, face.variation, b, light),
-        VShade(face, face.variation, c, light),
-      );
+    if (light.mode !== "VShade") {
+      const color = lit ? face.color : face.ColRGB;
+      Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, color);
+      return;
     }
+    Future.TRIGOUR(
+      a.X2D,
+      a.Y2D,
+      b.X2D,
+      b.Y2D,
+      c.X2D,
+      c.Y2D,
+      VShade(face, face.variation, a, light),
+      VShade(face, face.variation, b, light),
+      VShade(face, face.variation, c, light),
+    );
   }
 
   function BSPSolid() {
@@ -596,7 +571,7 @@ export function Engine(input, Future, walk, far = Far) {
     for (N = 0; N <= NPoligoni - 1; N++) {
       if (Poligoni[N].OutRng === 0) {
         if (Poligoni[N].Culled < 2) {
-          Culled = integer(0);
+          Culled = 0;
 
           // 'Assegna i riferimenti
           X1 = Punti[Poligoni[N].Punto1].X2D;
@@ -614,26 +589,26 @@ export function Engine(input, Future, walk, far = Far) {
               Fz = DY / DX;
               Pr = Y1 + Fz * (X3 - X1);
               if (Pr > Y3) {
-                Culled = integer(1);
+                Culled = 1;
               }
               if (DX > 0) {
-                Culled = integer(1 - Culled);
+                Culled = 1 - Culled;
               }
             } else {
               Fz = DX / DY;
               Pr = X1 + Fz * (Y3 - Y1);
               if (Pr < X3) {
-                Culled = integer(1);
+                Culled = 1;
               }
               if (DY > 0) {
-                Culled = integer(1 - Culled);
+                Culled = 1 - Culled;
               }
             }
 
             // 'Aggiorna il poligono
             if (Culled !== Poligoni[N].Culled) {
               if (Force === 0) {
-                Poligoni[N].Culled = integer(Culled);
+                Poligoni[N].Culled = Culled;
               } else {
                 [Poligoni[N].Punto1, Poligoni[N].Punto2] = [
                   Poligoni[N].Punto2,
@@ -650,22 +625,13 @@ export function Engine(input, Future, walk, far = Far) {
   // 'Gestisce le impostazioni di visualizzazione
   function SetVideoMode() {
     Future.video(DimViewX, DimViewY);
-    CentroX = integer(DimViewX / 2);
-    CentroY = integer(DimViewY / 2);
+    CentroX = DimViewX / 2;
+    CentroY = DimViewY / 2;
     Conversione();
 
-    // Reserve the first 16 entries and retain the six-bit VGA channels.
-    const palette = new Map();
-    for (let i = 0; i < NPoligoni; i++) {
-      const p = Poligoni[i],
-        { ColorR: r, ColorG: g, ColorB: b } = p;
-      const key = (r << 16) | (g << 8) | b;
-      if (!palette.has(key)) {
-        const index = 16 + palette.size;
-        palette.set(key, index);
-        Future.ChangePal(index, r >> 2, g >> 2, b >> 2);
-      }
-      p.ColRGB = palette.get(key);
+    for (let N = 0; N <= NPoligoni - 1; N++) {
+      const { ColorR, ColorG, ColorB } = Poligoni[N];
+      Poligoni[N].ColRGB = (ColorR << 16) | (ColorG << 8) | ColorB;
     }
   }
 

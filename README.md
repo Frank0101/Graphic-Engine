@@ -105,7 +105,7 @@ I tasti da **Z** a **B** sono quelli del motore del 2003.
 | ------- | ----------------------------------------------------------------------------------- |
 | **Z**   | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo         |
 | **X**   | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza       |
-| **C**   | `VSolid` · colori piatti con palette a 8 bit, attivi all’avvio                      |
+| **C**   | `VSolid` · colori piatti, attivi all’avvio                                          |
 | **V**   | `VLight` · illuminazione per faccia                                                 |
 | **B**   | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
 | **U/O** | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |

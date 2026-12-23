@@ -1,4 +1,4 @@
-// Engine61.bas · INT rounds down, INTEGER to the nearest even.
+// Engine61.bas · Colours are rounded once, when they become RGB.
 
 // The original light reference, independent of the clipping planes: the shades
 // leave a colour as it is fifty metres from the light.
@@ -55,13 +55,11 @@ export function RotateNorm(face, { CosX, SinX, CosY, SinY }) {
 
 export function variation({ VNX, VNY, VNZ }, light) {
   const Angolo = light.LVettX * VNX + light.LVettY * VNY + light.LVettZ * VNZ;
-  return Math.floor(Angolo * light.LPow) + light.LPow;
+  return Angolo * light.LPow + light.LPow;
 }
 
 function channel(value) {
-  const n = Math.floor(value);
-  const rounded = value - n === 0.5 ? n + (n & 1) : Math.round(value);
-  return Math.min(255, Math.max(0, rounded));
+  return Math.min(255, Math.max(0, Math.round(value)));
 }
 
 // 'VSolid + illuminazione dinamica (16/32 bit)

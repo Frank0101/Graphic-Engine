@@ -22,7 +22,7 @@ function triangles(file) {
   // The engine settles the visible side from the culling flags.
   const { Poligoni, NPoligoni } = Engine(
     text.split(/[\s,]+/).map(Number),
-    { video() {}, ChangePal() {} },
+    { video() {} },
     {},
   ).state();
   const list = new Map();

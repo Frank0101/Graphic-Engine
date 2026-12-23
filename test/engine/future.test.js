@@ -45,11 +45,10 @@ test("Software triangles cover a shared diagonal at fractional coordinates", () 
   }
 });
 
-test("Palette fills clip to the canvas and CLS clears the previous frame", () => {
+test("Flat fills clip to the canvas and CLS clears the previous frame", () => {
   const { future, pixel } = software();
-  future.ChangePal(7, 63, 20, 5);
   future.CLS();
-  future.TRIFILL(-2, -2, 6, -2, -2, 6, 7);
+  future.TRIFILL(-2, -2, 6, -2, -2, 6, 0xfc5014);
   future.EMSPut();
   assert.deepEqual(pixel(0, 0), [252, 80, 20, 255]);
   assert.deepEqual(pixel(4, 4), [0, 0, 0, 255]);
@@ -67,13 +66,12 @@ test("Gouraud interpolation uses screen-space weights and ignores zero area", ()
   assert.deepEqual(pixel(1, 1), [128, 64, 64, 255]);
 });
 
-test("Lines are cut to the canvas and join their ends in the palette colour", () => {
+test("Lines are cut to the canvas and join their ends in one colour", () => {
   const { future, pixel } = software();
-  future.ChangePal(7, 63, 20, 5);
 
   function drawn(...line) {
     future.CLS();
-    future.LINE(...line, 7);
+    future.LINE(...line, 0xfc5014);
     future.EMSPut();
     const points = [];
     for (let y = 0; y < 5; y++)
@@ -94,11 +92,10 @@ test("Lines are cut to the canvas and join their ends in the palette colour", ()
 
 test("A point fills the nearest pixel, none out of the canvas", () => {
   const { future, pixel } = software();
-  future.ChangePal(7, 63, 20, 5);
   future.CLS();
-  future.PSET(1.4, 2.6, 7);
-  future.PSET(-1, 2, 7);
-  future.PSET(5, 0, 7);
+  future.PSET(1.4, 2.6, 0xfc5014);
+  future.PSET(-1, 2, 0xfc5014);
+  future.PSET(5, 0, 0xfc5014);
   future.EMSPut();
   for (let y = 0; y < 5; y++)
     for (let x = 0; x < 5; x++)

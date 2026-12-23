@@ -143,7 +143,6 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
     h,
     img,
     words;
-  const pal = [];
 
   function TRIGOUR(x, y, u, v, a, b, A, B, C) {
     if (gpu) {
@@ -180,7 +179,6 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       }
     }
   }
-  const pack = (r, g, b) => (r << 16) | (g << 8) | b;
   const little = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
   // A colour as a pixel of the canvas.
@@ -269,27 +267,20 @@ void main(){gl_FragColor=vec4(colour,1.0);}`;
       img = ctx.createImageData(w, h);
       words = new Uint32Array(img.data.buffer);
     },
-    ChangePal(i, r, g, b) {
-      pal[i] = pack(r * 4, g * 4, b * 4);
-    },
-
     CLS() {
       gpu = preferGL && !!device;
       if (gpu) device.begin();
       else words.fill(little ? 0xff000000 : 255);
     },
     TRIGOUR,
-    TRIFILL(x, y, u, v, a, b, index) {
-      const color = pal[index];
+    TRIFILL(x, y, u, v, a, b, color) {
       TRIGOUR(x, y, u, v, a, b, color, color, color);
     },
-    PSET(x, y, index) {
-      const color = pal[index];
+    PSET(x, y, color) {
       if (gpu) device.pset(x, y, color);
       else segment(x, y, x, y, color);
     },
-    LINE(x, y, u, v, index) {
-      const color = pal[index];
+    LINE(x, y, u, v, color) {
       if (gpu) device.line(x, y, u, v, color);
       else segment(x, y, u, v, color);
     },

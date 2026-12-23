@@ -18,10 +18,11 @@ const face = {
   VNZ: -1,
 };
 
-test("VLight uses QBasic INT for negative angles and clamps RGB", () => {
+test("VLight darkens by the angle, rounds once and clamps RGB", () => {
   const light = createLight(60);
   assert.equal(variation(face, light), 0);
-  assert.equal(variation({ ...face, VNZ: -0.125 }, light), 43);
+  assert.equal(variation({ ...face, VNZ: -0.125 }, light), 43.75);
+  assert.equal(VLight(face, 43.75), 0x9c3800);
   assert.equal(VLight(face, 43), 0x9d3900);
   assert.equal(VLight(face, 400), 0);
 });

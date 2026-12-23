@@ -39,11 +39,7 @@ test("Generated models share vertices and keep double-sided faces", (t) => {
     .join("\n")
     .split(/[\s,]+/)
     .map(Number);
-  const { Poligoni } = Engine(
-    input,
-    { video() {}, ChangePal() {} },
-    {},
-  ).state();
+  const { Poligoni } = Engine(input, { video() {} }, {}).state();
   lines.slice(2 + 12).forEach((l, i) => {
     assert.equal(Poligoni[i].Punto1, +l.split(",")[0]);
   });

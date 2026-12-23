@@ -79,14 +79,9 @@ async function loadWorld(selected, signal) {
     .map(Number);
   const nextWalk = { ...selected.spawn, time: 0 };
 
-  // Stage video settings and palette without touching the visible frame.
-  const palette = [];
-  let size;
+  // Preparing another world must not clear the frame of this one.
   const video = Object.create(future);
-  video.video = (...args) => {
-    size = args;
-  };
-  video.ChangePal = (...args) => palette.push(args);
+  if (engine) video.video = () => {};
   const next = Engine(input, video, nextWalk);
   const state = next.state();
   nextWalk.world = state.Punti.slice(0, state.NPunti).map((p) => [
@@ -99,11 +94,7 @@ async function loadWorld(selected, signal) {
 
   // Commit in one turn. The canvases, renderer and animation loop survive.
   const first = !engine;
-  if (first) future.video(...size);
-  else Object.assign(next.light, engine.light);
-  for (const args of palette) future.ChangePal(...args);
-  delete video.video;
-  delete video.ChangePal;
+  if (!first) Object.assign(next.light, engine.light);
   walk = nextWalk;
   engine = next;
   held.clear();
