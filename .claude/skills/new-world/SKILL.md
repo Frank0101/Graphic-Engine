@@ -214,13 +214,14 @@ node tools/diagnostics.js aryan --groups --bounds -20 20 40 80
 Usa `tools/render.js`, che disegna un fotogramma con il rasterizzatore software senza browser. Mentre lavori, disegna il TXT temporaneo generato per la prova; il TXT in `docs/worlds` serve per confrontare con il mondo pubblicato.
 
 ```bash
-node tools/render.js /tmp/<FILE>.TXT /percorso/scratchpad/vista.png x y z yaw pitch [VSolid|VLight|VShade]
+node tools/render.js /tmp/<FILE>.TXT /percorso/scratchpad/vista.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade] [distanza]
 ```
 
 - Le coordinate sono nello spazio del motore. La Y è verso il basso, quindi `y = -10` significa 10 metri d'altezza. `yaw = 0` guarda verso +Z e `yaw = π` verso −Z.
 - Lo script stampa vertici, triangoli, percentuale double-sided e pixel neri, insieme ad alcuni dati interni del motore.
 - Riprendi almeno il punto di partenza, gli interni principali, il retro e una vista dall'alto. Aggiungi una vista ravvicinata di ogni elemento appena costruito. Guarda davvero le immagini.
 - I **pixel neri** contano solo dove il cielo dovrebbe coprire tutto. Nei mondi notturni come Neravia il cielo è scuro per scelta.
+- Se un avviso di `save()` non è chiaro, disegna quel punto da vicino in `VWrFrm` con una distanza di pochi metri: si vede attraverso le superfici, senza ciò che sta dietro. In Flavia, con 4 metri, una volta che entrava di 6 cm nel muro si riconosceva da due linee parallele vicine, invisibili a colori.
 - Quando correggi qualcosa, salva la stessa inquadratura prima e dopo e confrontale.
 
 ### Test

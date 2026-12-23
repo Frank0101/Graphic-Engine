@@ -18,7 +18,7 @@ export const Depth = 60;
 const ZNear = 0.1;
 
 // The 2003 engine saw 320 units ahead; the larger worlds need twice as far.
-const ZMax = 640 - Depth;
+const Far = 640;
 
 export function roundEven(v) {
   if (typeof v === "boolean") return v ? -1 : 0;
@@ -40,7 +40,10 @@ function integer(v) {
   return n;
 }
 
-export function Engine(input, Future, walk) {
+// far can bring the end of the view closer, to look at a detail by itself.
+export function Engine(input, Future, walk, far = Far) {
+  const ZMax = far - Depth;
+
   // Movement, original vertices and BSP fragments share the same rotation.
   const rotation = {};
 

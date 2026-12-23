@@ -6,21 +6,27 @@ import { Engine, Depth } from "../docs/engine/engine.js";
 import { buildBSP } from "../docs/engine/bsp.js";
 import { createFuture } from "../docs/engine/future.js";
 
-showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade]
+showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade] [distanza]
 Salva un fotogramma PNG con il rasterizzatore software e stampa le statistiche.
 Posizione in metri con Y verso il basso. Angoli in radianti: yaw 0 guarda verso +Z e π/2 verso +X, pitch positivo guarda in alto.
-Modalità predefinita VSolid.
-Esempio: node tools/render.js docs/worlds/ARYAN.TXT /tmp/vista.png 0 0 0 0 0 VSolid`);
+Modalità predefinita VSolid. La distanza, in metri, toglie tutto ciò che è più lontano: con VWrFrm isola una giunzione da ciò che le sta dietro.
+Esempio: node tools/render.js docs/worlds/ARYAN.TXT /tmp/vista.png 0 0 0 0 0 VSolid
+         node tools/render.js docs/worlds/FLAVIA.TXT /tmp/volta.png -9.3 -9.1 -90.2 -2.6 0 VWrFrm 4`);
 
 const [file, out, ...rest] = process.argv.slice(2);
 if (!file || !out || rest.length < 5) {
   console.error(
-    "Uso: node tools/render.js MODEL.TXT out.png x y z yaw pitch [modo]",
+    "Uso: node tools/render.js MODEL.TXT out.png x y z yaw pitch [modo] [distanza]",
   );
   process.exit(1);
 }
 const [x, y, z, yaw, pitch] = rest.slice(0, 5).map(Number);
-const mode = rest[5] ?? "VSolid";
+const mode = rest[5] ?? "VSolid",
+  far = rest[6] === undefined ? undefined : Number(rest[6]);
+if (far !== undefined && !(far > 0)) {
+  console.error("La distanza deve essere un numero di metri maggiore di zero");
+  process.exit(1);
+}
 
 let pixels;
 const ctx = {
@@ -41,7 +47,7 @@ const input = readModel(file)
   .text.split(/[\s,]+/)
   .map(Number);
 const walk = { x, y, z, yaw, pitch };
-const engine = Engine(input, future, walk);
+const engine = Engine(input, future, walk, far);
 engine.light.mode = mode;
 const state = engine.state();
 walk.world = state.Punti.slice(0, state.NPunti).map((p) => [

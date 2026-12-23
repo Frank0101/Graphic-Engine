@@ -45,3 +45,31 @@ test("Render writes the projected triangle to a PNG and applies camera translati
   assert.equal(moved(512, 384), 0);
   assert.equal(moved(304, 384), 0xfc0000);
 });
+
+test("Render leaves out what lies beyond the distance asked", (t) => {
+  const { model, run, file } = command(t, "render");
+  const triangle = (z) => [
+    [-2, -2, z],
+    [0, 2, z],
+    [2, -2, z],
+  ];
+  const input = model(
+    [...triangle(10), ...triangle(20)],
+    [
+      [0, 1, 2, 252, 0, 0, 2],
+      [3, 4, 5, 0, 252, 0, 2],
+    ],
+  );
+  const drawn = (...rest) =>
+    +run(input, file("frame.png"), 0, 0, 0, 0, 0, ...rest).match(
+      /disegnati (\d+)/,
+    )[1];
+  for (const mode of ["VSolid", "VWrFrm", "VPoint"]) {
+    assert.equal(drawn(mode), 2);
+    assert.equal(drawn(mode, 15), 1);
+    assert.equal(drawn(mode, 5), 0);
+  }
+  assert.throws(() =>
+    run(input, file("frame.png"), 0, 0, 0, 0, 0, "VSolid", 0),
+  );
+});
