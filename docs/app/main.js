@@ -116,11 +116,7 @@ async function loadWorld(selected, signal) {
   walk = nextWalk;
   engine = next;
   held.clear();
-  if (first) {
-    touch = phoneControls(ReadKey);
-    if (touch)
-      new MutationObserver(syncTouch).observe(statusGL, { childList: true });
-  } else touch?.clear();
+  touch?.clear();
   showLight();
   updateWalk(performance.now());
   if (first) requestAnimationFrame(frame);
@@ -140,7 +136,7 @@ function resetFPS() {
 document.addEventListener("visibilitychange", resetFPS);
 
 function syncTouch() {
-  touch?.sync(engine.light, paused, statusGL.textContent);
+  if (engine) touch?.sync(engine.light, paused, statusGL.textContent);
 }
 
 function pause() {
@@ -164,12 +160,11 @@ const modes = {
 function showLight() {
   syncTouch();
   const { mode, LPow } = engine.light;
-  for (const name of Object.values(modes)) {
-    const active = name === mode;
-    $(name).textContent = active ? "☑" : "☐";
-    $(name).setAttribute("aria-label", active ? "attiva" : "inattiva");
-  }
-  $("light").textContent = isLit(engine.light) ? " · " + LPow : "";
+  for (const name of Object.values(modes))
+    $(name).setAttribute("aria-current", name === mode);
+  const lit = isLit(engine.light);
+  $("lightKeys").setAttribute("aria-disabled", !lit);
+  $("light").textContent = lit ? " · " + LPow : "";
 }
 
 // 'Gestisce l'input dei comandi da tastiera
@@ -247,5 +242,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 future = createFuture(cv, surface, statusGL, () => engine?.repaint());
+touch = phoneControls(ReadKey);
+if (touch)
+  new MutationObserver(syncTouch).observe(statusGL, { childList: true });
+$("legend").hidden = !!touch;
 $("world").onfocus = () => held.clear();
 selectWorld($("world"), loadWorld);

@@ -69,14 +69,10 @@ canvas {
   position: relative;
 }
 footer {
+  position: relative;
+  margin-top: 12px;
   font-size: 13px;
   color: #b9b5cf;
-}
-b {
-  color: #f3ce8d;
-}
-#glstatus {
-  color: #fc9;
 }
 header div {
   display: flex;
@@ -107,24 +103,61 @@ header div {
 #polys:empty {
   display: none;
 }
-.mode {
+
+/* The keyboard commands, one row for each subject. */
+#legend:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 18px;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+}
+#legend dt {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #9a95b2;
+}
+#legend dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+}
+#legend span {
   white-space: nowrap;
 }
-.mode [role="img"] {
-  display: inline-block;
-  width: 1em;
-  font:
-    16px/1 "DejaVu Sans",
-    "Apple Symbols",
-    sans-serif;
-  vertical-align: middle;
+#legend [aria-disabled="true"] {
+  opacity: 0.4;
 }
-.mode [aria-label="attiva"],
-#light {
-  color: #fc9;
+kbd {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border: 1px solid #484459;
+  border-radius: 4px;
+  background: #1a1828;
+  color: #f3ce8d;
+  font: 600 12px system-ui;
+}
+[aria-current="true"] {
+  color: #ffce84;
+}
+[aria-current="true"] kbd {
+  background: #ffce84;
+  color: #211626;
+  border-color: #ffce84;
+}
+
+/* The version closes the last row of the legend, where there is room. */
+@media (min-width: 700px) {
+  #legend:not([hidden]) + small {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+  }
 }
 #touch,
-.phone footer p,
 .phone #pause {
   display: none;
 }

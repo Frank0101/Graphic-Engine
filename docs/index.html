@@ -73,56 +73,31 @@
         </div>
       </section>
       <footer>
-        <p>
-          <b>WASD</b>
-          Muoviti　
-          <b>Frecce</b>
-          Guarda　
-          <b>Shift</b>
-          Corri　
-          <b>Esc</b>
-          Pausa　
-          <br />
-          <span class="mode">
-            <b>Z</b>
-            Vertici
-            <span id="VPoint" role="img" aria-label="inattiva">☐</span>
-          </span>
-          　
-          <span class="mode">
-            <b>X</b>
-            Wireframe
-            <span id="VWrFrm" role="img" aria-label="inattiva">☐</span>
-          </span>
-          　
-          <span class="mode">
-            <b>C</b>
-            Colori piatti
-            <span id="VSolid" role="img" aria-label="attiva">☑</span>
-          </span>
-          　
-          <span class="mode">
-            <b>V</b>
-            Luce
-            <span id="VLight" role="img" aria-label="inattiva">☐</span>
-          </span>
-          　
-          <span class="mode">
-            <b>B</b>
-            Sfumature
-            <span id="VShade" role="img" aria-label="inattiva">☐</span>
-          </span>
-          　
-          <b>N</b>
-          Rasterizzatore ·
-          <output id="glstatus"></output>
-          　
-          <b>IJKL</b>
-          Ruota luce　
-          <b>U/O</b>
-          Intensità luce
-          <output id="light"></output>
-        </p>
+        <dl id="legend" hidden>
+          <dt>Movimento</dt>
+          <dd>
+            <span><kbd>WASD</kbd>Muoviti</span>
+            <span><kbd>Frecce</kbd>Guarda</span>
+            <span><kbd>Shift</kbd>Corri</span>
+            <span><kbd>Esc</kbd>Pausa</span>
+          </dd>
+          <dt>Grafica</dt>
+          <dd>
+            <span id="VPoint"><kbd>Z</kbd>Vertici</span>
+            <span id="VWrFrm"><kbd>X</kbd>Wireframe</span>
+            <span id="VSolid"><kbd>C</kbd>Colori piatti</span>
+            <span id="VLight"><kbd>V</kbd>Luce</span>
+            <span id="VShade"><kbd>B</kbd>Sfumature</span>
+            <span>
+              <kbd>N</kbd>Rasterizzatore · <output id="glstatus"></output>
+            </span>
+          </dd>
+          <dt>Luce</dt>
+          <dd id="lightKeys">
+            <span><kbd>IJKL</kbd>Ruota</span>
+            <span><kbd>U/O</kbd>Intensità<output id="light"></output></span>
+          </dd>
+        </dl>
         <small>Graphic Engine 6.4 · F.C.</small>
       </footer>
     </main>

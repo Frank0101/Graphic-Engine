@@ -76,6 +76,9 @@ export function phoneControls(ReadKey) {
   aim.onclick = () => setAim(!aiming);
   for (const b of panel.querySelectorAll("[data-code]"))
     b.onclick = () => ReadKey(b.dataset.code);
+
+  // The first world still has to load: sync() enables the buttons.
+  for (const b of panel.querySelectorAll("button")) b.disabled = true;
   document.body.classList.add("phone");
   return {
     clear,
