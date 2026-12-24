@@ -114,7 +114,7 @@ In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come 
 
 Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
-Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Un triangolo a due facce prende la luce dal lato che mostra. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` conta anche la distanza da te: entro cinquanta metri schiarisce, oltre scurisce.
+Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Un triangolo a due facce prende la luce dal lato che mostra. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` conta anche la distanza da te: entro quaranta metri schiarisce, oltre scurisce sempre più piano, letta da una tabella precalcolata. Una luce ambientale lascia a ogni colore almeno un quarto.
 
 ## Comandi
 

@@ -1,8 +1,19 @@
 // Engine61.bas · Colours are rounded once, when they become RGB.
 
-// The original light reference, independent of the clipping planes: the shades
-// leave a colour as it is fifty metres from the light.
-const ZMin = -50;
+// How the shades fall with the distance: a colour stays as it is at Neutral
+// metres, and loses Fall each time the distance, plus Neutral, doubles. Closer
+// than that it is lit up. The Ambient light leaves every colour a share.
+const Neutral = 40,
+  Fall = 60,
+  Ambient = 0.25;
+
+// What the distance takes from a colour, eight samples a metre up to the last.
+const samplesPerMetre = 8,
+  last = 1024 * samplesPerMetre;
+const DistTab = Float64Array.from(
+  { length: last + 1 },
+  (_, i) => Fall * Math.log2((i / samplesPerMetre + Neutral) / (2 * Neutral)),
+);
 
 // The light goes with the camera, as a torch: LVett is its direction, always
 // ahead, and its place is the eye, Depth behind the origin of Z3D.
@@ -59,24 +70,25 @@ export function variation({ VNX, VNY, VNZ }, light) {
   return Angolo * light.LPow + light.LPow;
 }
 
-function channel(value) {
-  return Math.min(255, Math.max(0, Math.round(value)));
+// A channel darkened by Variazione, never below its share.
+function channel(color, Variazione, share) {
+  return Math.min(255, Math.round(Math.max(color * share, color - Variazione)));
 }
 
 // 'VSolid + illuminazione dinamica (16/32 bit)
-export function VLight(face, Variazione) {
+export function VLight(face, Variazione, share = 0) {
   // 'Calcola il colore del poligono
   return (
-    (channel(face.ColorR - Variazione) << 16) |
-    (channel(face.ColorG - Variazione) << 8) |
-    channel(face.ColorB - Variazione)
+    (channel(face.ColorR, Variazione, share) << 16) |
+    (channel(face.ColorG, Variazione, share) << 8) |
+    channel(face.ColorB, Variazione, share)
   );
 }
 
 // 'VLight + sfumatura dei poligoni (16/32 bit)
 export function VShade(face, Variazione, p, light) {
   // 'Distanze dei punti dalla luce
-  const Dist =
-    Math.sqrt(p.X3D ** 2 + p.Y3D ** 2 + (p.Z3D + light.Depth) ** 2) + ZMin;
-  return VLight(face, Variazione + Dist * 2);
+  const Dist = Math.sqrt(p.X3D ** 2 + p.Y3D ** 2 + (p.Z3D + light.Depth) ** 2),
+    i = Math.min(last, Math.round(Dist * samplesPerMetre));
+  return VLight(face, Variazione + DistTab[i], Ambient);
 }

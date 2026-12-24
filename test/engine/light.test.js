@@ -27,15 +27,19 @@ test("VLight darkens by the angle, rounds once and clamps RGB", () => {
   assert.equal(VLight(face, 400), 0);
 });
 
-test("VShade leaves a colour as it is fifty metres from the eye", () => {
+test("VShade lights up what is near and fades by the doubling of the distance", () => {
   const light = createLight(60);
   const shade = (X3D, Y3D, metres) =>
     VShade(face, 0, { X3D, Y3D, Z3D: metres - 60 }, light);
-  assert.equal(shade(0, 0, 0), 0xffc882);
-  assert.equal(shade(0, 0, 50), 0xc8641e);
-  assert.equal(shade(30, 0, 40), 0xc8641e);
-  assert.equal(shade(0, 0, 60), 0xb4500a);
-  assert.equal(shade(0, 0, 150), 0);
+  assert.equal(shade(0, 0, 40), 0xc8641e);
+  assert.equal(shade(24, 0, 32), 0xc8641e);
+  assert.equal(shade(0, 0, 0), 0xffa05a);
+
+  // One doubling and then two: red loses 60 each time, green stops at the
+  // ambient light, a quarter of its colour, and so does blue.
+  assert.equal(shade(0, 0, 120), 0x8c2808);
+  assert.equal(shade(0, 0, 280), 0x501908);
+  assert.equal(shade(0, 0, 5000), 0x321908);
 });
 
 test("RotateNorm turns a normal with the model and leaves it in the world", () => {
