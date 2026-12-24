@@ -18,7 +18,7 @@ export const worlds = [
     id: "nuraxi",
     name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "NURAXI.TXT?v=45",
+    file: "NURAXI.TXT?v=46",
     spawn: { x: -1.65, y: -1.712, z: 9, yaw: 0.035, pitch: 0.16 },
   },
   {
@@ -32,14 +32,14 @@ export const worlds = [
     id: "umbra",
     name: "Umbra",
     subtitle: "L’orizzonte degli eventi",
-    file: "UMBRA.TXT?v=6",
+    file: "UMBRA.TXT?v=7",
     spawn: { x: 0, y: 0, z: -16, yaw: 0, pitch: 0 },
   },
   {
     id: "ninfea",
     name: "Ninfea",
     subtitle: "Lo stagno delle lucciole",
-    file: "NINFEA.TXT?v=8",
+    file: "NINFEA.TXT?v=9",
     spawn: { x: 0, y: -1.6676, z: -4, yaw: 0, pitch: -0.09 },
   },
   {
@@ -53,14 +53,14 @@ export const worlds = [
     id: "brumalia",
     name: "Brumalia",
     subtitle: "Il mercatino degli gnomi",
-    file: "BRUMALIA.TXT?v=8",
+    file: "BRUMALIA.TXT?v=9",
     spawn: { x: 0, y: -1.7, z: -66, yaw: 0, pitch: 0.1 },
   },
   {
     id: "aryan",
     name: "Aryan",
     subtitle: "Persepoli all’ora blu",
-    file: "ARYAN.TXT?v=55",
+    file: "ARYAN.TXT?v=56",
     spawn: { x: 35.6, y: -7.213, z: -13.1, yaw: 0, pitch: 0.13 },
   },
   {

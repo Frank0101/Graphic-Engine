@@ -221,7 +221,7 @@ doubleSided(() => {
 });
 
 // A separate, faint image of the underside appears below the shadow.
-background(() => {
+doubleSided(() => {
   const glow = [0.22, 0.76, 0.28, 0.46, 0.21, 0.09, 0.036, 0.014];
   const segments = 144;
   for (let i = 0; i < segments; i++) {

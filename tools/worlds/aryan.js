@@ -17,6 +17,16 @@ const bronze = 0x826351;
 const cedar = 0x685054;
 const ivory = 0xe0caae;
 
+// How far each kind of decoration stands off its wall, the same everywhere.
+const layer = {
+  stone: 0.002,
+  panel: 0.004,
+  field: 0.006,
+  figure: 0.008,
+  detail: 0.01,
+  top: 0.012,
+};
+
 let carvedNormal;
 const moon = [-76, 79.5, 166];
 const hallX = 35.6,
@@ -45,7 +55,7 @@ function floorLayer(draw) {
   const previous = lighting;
   lighting = false;
   try {
-    background(draw);
+    draw();
   } finally {
     lighting = previous;
   }
@@ -68,7 +78,7 @@ function shadeStone(color, points, customNormal) {
 
   // Blend indoor and outdoor light across both halves of the jamb.
   const shelter =
-    y < 19.93 && Math.abs(x) < 12.37
+    y < 19.93 && Math.abs(x) < 12.361
       ? Math.max(
           0,
           Math.min(1, (z - gateFront + 0.25) / 3, (gateRear - z + 0.25) / 3),
@@ -118,31 +128,30 @@ function block(x, y, z, w, h, d, front = stone, side = shade, top = warm) {
 
 // The joints reveal the wall behind the stone faces.
 function masonry(x, y, z, width, height, course, colors) {
-  background(() => {
-    const rows = Math.ceil(height / course);
-    const rise = height / rows;
-    const pitch = course * 2.45;
-    const edge = width / 2;
-    for (let row = 0; row < rows; row++) {
-      const bottom = y + row * rise + 0.023;
-      const top = bottom + rise - 0.046;
-      for (let col = 0; col * pitch < width + pitch / 2; col++) {
-        const from = col * pitch - ((row % 2) * pitch) / 2;
-        const left = x - edge + Math.max(0, from) + 0.027;
-        const right = x - edge + Math.min(width, from + pitch) - 0.027;
-        if (right - left < 0.05) continue;
-        const color =
-          colors[(row * 11 + col * 17 + ((row * col) % 7)) % colors.length];
-        poly(
-          color,
-          [left, bottom, z],
-          [right, bottom, z],
-          [right, top, z],
-          [left, top, z],
-        );
-      }
+  const face = z - layer.stone;
+  const rows = Math.ceil(height / course);
+  const rise = height / rows;
+  const pitch = course * 2.45;
+  const edge = width / 2;
+  for (let row = 0; row < rows; row++) {
+    const bottom = y + row * rise + 0.023;
+    const top = bottom + rise - 0.046;
+    for (let col = 0; col * pitch < width + pitch / 2; col++) {
+      const from = col * pitch - ((row % 2) * pitch) / 2;
+      const left = x - edge + Math.max(0, from) + 0.027;
+      const right = x - edge + Math.min(width, from + pitch) - 0.027;
+      if (right - left < 0.05) continue;
+      const color =
+        colors[(row * 11 + col * 17 + ((row * col) % 7)) % colors.length];
+      poly(
+        color,
+        [left, bottom, face],
+        [right, bottom, face],
+        [right, top, face],
+        [left, top, face],
+      );
     }
-  });
+  }
 }
 
 // A horizontal stack, closed unless its ends rest inside the neighbouring
@@ -289,23 +298,23 @@ function frieze(x, y, z, w, base = indigo) {
   const count = Math.floor(w / 1.25);
   for (let i = 0; i < count; i++) {
     const u = x + (i - (count - 1) / 2) * 1.25;
-    local(u, z - 0.2, 0, () => {
-      background(() => {
-        disk(0, y + 0.55, -0.014, 0.32, ochre, 12);
-        disk(0, y + 0.55, -0.025, 0.24, teal, 12);
-        for (let j = 0; j < 8; j++) {
-          const a = (j * tau) / 8;
-          disk(
-            0.13 * Math.cos(a),
-            y + 0.55 + 0.13 * Math.sin(a),
-            -0.033,
-            0.065,
-            ivory,
-            6,
-          );
-        }
-        disk(0, y + 0.55, -0.043, 0.073, red, 8);
-      });
+    local(u, z - 0.165, 0, () => {
+      disk(0, y + 0.55, -layer.panel, 0.32, ochre, 12);
+      disk(0, y + 0.55, -layer.field, 0.24, teal, 12);
+
+      // Neighbouring petals overlap, so they alternate between two layers.
+      for (let j = 0; j < 8; j++) {
+        const a = (j * tau) / 8;
+        disk(
+          0.13 * Math.cos(a),
+          y + 0.55 + 0.13 * Math.sin(a),
+          -(j % 2 ? layer.detail : layer.figure),
+          0.065,
+          ivory,
+          6,
+        );
+      }
+      disk(0, y + 0.55, -layer.top, 0.073, red, 8);
     });
   }
 }
@@ -744,12 +753,10 @@ function guardianRelief(edge, front, side, inward, human, depth, stoneBase) {
 
 // Shallow polychrome panels use the motifs of Achaemenid carved stone.
 function wingedEmblem(x, y, z, scale, carved) {
-  const mark = (color, points, inset = 0) => {
-    const rim = points.map(([u, v]) => [
-      x + u * scale,
-      y + v * scale,
-      z - inset * scale,
-    ]);
+  const relief = carved ? 0.057 * scale : 0;
+  const mark = (color, points, step = layer.figure, raised = false) => {
+    const depth = z - step - (raised ? relief : 0);
+    const rim = points.map(([u, v]) => [x + u * scale, y + v * scale, depth]);
     if (!carved) {
       poly(color, ...rim);
       return;
@@ -761,7 +768,7 @@ function wingedEmblem(x, y, z, scale, carved) {
     const crown = rim.map(([u, v]) => [
       u + (cx - u) * 0.18,
       v + (cy - v) * 0.18,
-      z - (inset + 0.057) * scale,
+      depth - relief,
     ]);
     poly(mixColor(0xc5b3a2, color, 0.23), ...crown);
     poly(0xa78e7d, rim[0], ...rim.slice(1).toReversed());
@@ -777,10 +784,11 @@ function wingedEmblem(x, y, z, scale, carved) {
     }
   };
   for (const side of [-1, 1]) {
-    const wing = (color, points) =>
+    const wing = (color, points, step) =>
       mark(
         color,
         side === 1 ? points : points.map(([u, v]) => [-u, v]).reverse(),
+        step,
       );
     for (let i = 0; i < 13; i++) {
       const u = 0.41 + i * 0.197;
@@ -804,12 +812,16 @@ function wingedEmblem(x, y, z, scale, carved) {
     }
 
     // Wound like the other marks, so the streamer faces out of the panel.
-    wing(warm, [
-      [0.23, -0.28],
-      [0.62, -0.62],
-      [0.75, -0.59],
-      [0.36, -0.24],
-    ]);
+    wing(
+      warm,
+      [
+        [0.23, -0.28],
+        [0.62, -0.62],
+        [0.75, -0.59],
+        [0.36, -0.24],
+      ],
+      layer.detail,
+    );
   }
   mark(
     ochre,
@@ -819,17 +831,17 @@ function wingedEmblem(x, y, z, scale, carved) {
       [0.41, -0.87],
       [-0.41, -0.87],
     ].reverse(),
+    layer.detail,
   );
   for (let i = 0; i < 18; i++) {
     const a = (i * tau) / 18;
     const b = ((i + (carved ? 0.987 : 1)) * tau) / 18;
     const point = (angle, r) => [Math.cos(angle) * r, Math.sin(angle) * r];
-    mark(i % 2 ? warm : ochre, [
-      point(a, 0.25),
-      point(a, 0.38),
-      point(b, 0.38),
-      point(b, 0.25),
-    ]);
+    mark(
+      i % 2 ? warm : ochre,
+      [point(a, 0.25), point(a, 0.38), point(b, 0.38), point(b, 0.25)],
+      layer.top,
+    );
   }
   mark(ivory, [
     [-0.14, 0.38],
@@ -859,7 +871,8 @@ function wingedEmblem(x, y, z, scale, carved) {
         [u + 0.029, 1.244],
         [u, 1.249],
       ],
-      0.066,
+      layer.detail,
+      true,
     );
   }
   mark(
@@ -870,7 +883,8 @@ function wingedEmblem(x, y, z, scale, carved) {
       [0.1, 0.873],
       [-0.08, 0.871],
     ],
-    0.066,
+    layer.detail,
+    true,
   );
   mark(
     shade,
@@ -880,7 +894,8 @@ function wingedEmblem(x, y, z, scale, carved) {
       [0.119, 0.985],
       [0.065, 0.988],
     ],
-    0.066,
+    layer.detail,
+    true,
   );
 
   // The fan starts from the corner that sees the whole concave outline.
@@ -895,101 +910,97 @@ function wingedEmblem(x, y, z, scale, carved) {
 }
 
 function ceremonialPanel(x, y, z, scale, carved = false) {
-  background(() => {
-    const plate = (w, h, depth, color) =>
-      poly(
-        color,
-        [x - w, y - h, depth],
-        [x + w, y - h, depth],
-        [x + w, y + h, depth],
-        [x - w, y + h, depth],
-      );
-    plate(3.46 * scale, 1.46 * scale, z, carved ? 0xa78e7d : ochre);
-    plate(3.38 * scale, 1.38 * scale, z - 0.013, carved ? stone : indigo);
-    wingedEmblem(x, y - 0.09 * scale, z - 0.024, scale, carved);
-    for (const side of [-1, 1])
-      disk(
-        x + side * 3.08 * scale,
-        y + 0.98 * scale,
-        z - 0.025,
-        0.16 * scale,
-        teal,
-        10,
-      );
-  });
+  const plate = (w, h, depth, color) =>
+    poly(
+      color,
+      [x - w, y - h, depth],
+      [x + w, y - h, depth],
+      [x + w, y + h, depth],
+      [x - w, y + h, depth],
+    );
+  plate(3.46 * scale, 1.46 * scale, z - layer.panel, carved ? 0xa78e7d : ochre);
+  plate(3.38 * scale, 1.38 * scale, z - layer.field, carved ? stone : indigo);
+  wingedEmblem(x, y - 0.09 * scale, z, scale, carved);
+  for (const side of [-1, 1])
+    disk(
+      x + side * 3.08 * scale,
+      y + 0.98 * scale,
+      z - layer.detail,
+      0.16 * scale,
+      teal,
+      10,
+    );
 }
 
 function lotusPanel(x, y, z, size) {
-  background(() => {
-    const mark = (color, points, depth = 0.018) =>
-      poly(
+  const mark = (color, points, depth = layer.figure) =>
+    poly(
+      color,
+      ...points.map(([u, v]) => [x + u * size, y + v * size, z - depth]),
+    );
+  mark(
+    ochre,
+    [
+      [-0.83, -1],
+      [0.83, -1],
+      [0.83, 1],
+      [-0.83, 1],
+    ],
+    layer.panel,
+  );
+  mark(
+    indigo,
+    [
+      [-0.77, -0.94],
+      [0.77, -0.94],
+      [0.77, 0.94],
+      [-0.77, 0.94],
+    ],
+    layer.field,
+  );
+  mark(teal, [
+    [-0.045, -0.73],
+    [0.045, -0.73],
+    [0.045, -0.12],
+    [-0.045, -0.12],
+  ]);
+  for (const side of [-1, 1]) {
+    const petal = (color, points) =>
+      mark(
         color,
-        ...points.map(([u, v]) => [x + u * size, y + v * size, z - depth]),
+        side === 1 ? points : points.map(([u, v]) => [-u, v]).reverse(),
       );
-    mark(
-      ochre,
+    petal(
+      teal,
       [
-        [-0.83, -1],
-        [0.83, -1],
-        [0.83, 1],
-        [-0.83, 1],
-      ],
-      0,
+        [0.05, -0.53],
+        [0.25, -0.31],
+        [0.52, -0.28],
+        [0.39, -0.46],
+        [0.19, -0.54],
+      ].reverse(),
     );
-    mark(
-      indigo,
-      [
-        [-0.77, -0.94],
-        [0.77, -0.94],
-        [0.77, 0.94],
-        [-0.77, 0.94],
-      ],
-      0.009,
-    );
-    mark(teal, [
-      [-0.045, -0.73],
-      [0.045, -0.73],
-      [0.045, -0.12],
-      [-0.045, -0.12],
+    petal(warm, [
+      [0.05, -0.12],
+      [0.31, -0.075],
+      [0.63, 0.31],
+      [0.37, 0.21],
+      [0.18, 0.04],
     ]);
-    for (const side of [-1, 1]) {
-      const petal = (color, points) =>
-        mark(
-          color,
-          side === 1 ? points : points.map(([u, v]) => [-u, v]).reverse(),
-        );
-      petal(
-        teal,
-        [
-          [0.05, -0.53],
-          [0.25, -0.31],
-          [0.52, -0.28],
-          [0.39, -0.46],
-          [0.19, -0.54],
-        ].reverse(),
-      );
-      petal(warm, [
-        [0.05, -0.12],
-        [0.31, -0.075],
-        [0.63, 0.31],
-        [0.37, 0.21],
-        [0.18, 0.04],
-      ]);
-      petal(ochre, [
-        [0.1, 0.05],
-        [0.3, 0.23],
-        [0.46, 0.57],
-        [0.26, 0.45],
-      ]);
-    }
-    mark(ivory, [
-      [-0.075, 0.02],
-      [0.075, 0.02],
-      [0.22, 0.42],
-      [0, 0.73],
-      [-0.22, 0.42],
+    petal(ochre, [
+      [0.1, 0.05],
+      [0.3, 0.23],
+      [0.46, 0.57],
+      [0.26, 0.45],
     ]);
-  });
+  }
+  mark(ivory, [
+    [-0.075, 0.02],
+    [0.075, 0.02],
+    [0.22, 0.42],
+    [0, 0.73],
+    [-0.22, 0.42],
+  ]);
 }
 
 function tiledFloor(left, right, front, back, y, size, colors) {
@@ -1015,6 +1026,7 @@ function tiledFloor(left, right, front, back, y, size, colors) {
 
 // A bas-relief is one shallow carving with a flat back against the parapet.
 function relief(x, y, z, color) {
+  const back = z - layer.panel;
   const profile = [
     [0.09, -0.19, 0.24, 0.08, basalt],
     [0.23, -0.17, 0.16, 0.09, shade],
@@ -1046,11 +1058,11 @@ function relief(x, y, z, color) {
       [right, -depth * 0.45],
       [right, 0],
       [left, 0],
-    ].map(([dx, dz]) => [x + dx, y + height, z + dz]);
+    ].map(([dx, dz]) => [x + dx, y + height, back + dz]);
   });
   for (const i of [0, rings.length - 1]) {
     const [height, left, right, depth] = profile[i];
-    const center = [x + (left + right) / 2, y + height, z - depth * 0.36];
+    const center = [x + (left + right) / 2, y + height, back - depth * 0.36];
     const rim = i === 0 ? rings[i].toReversed() : rings[i];
     for (let j = 0; j < rim.length; j++)
       poly(shade, center, rim[j], rim[(j + 1) % rim.length]);
@@ -1070,19 +1082,17 @@ function relief(x, y, z, color) {
 
 function brazier(x, y, z, poolRadius) {
   // Pools of warm light on the flagstones.
-  background(() => {
-    for (const [radius, height, color] of [
-      [poolRadius, 0.006, 0x9a8f85],
-      [poolRadius * 0.75, 0.01, 0xb59d82],
-      [poolRadius * 0.5, 0.014, 0xc3a483],
-    ]) {
-      const ring = Array.from({ length: 14 }, (_, i) => {
-        const a = (i * tau) / 14;
-        return [x + radius * Math.cos(a), y + height, z + radius * Math.sin(a)];
-      });
-      poly(color, ...ring);
-    }
-  });
+  for (const [radius, height, color] of [
+    [poolRadius, -0.005, 0x9a8f85],
+    [poolRadius * 0.75, -0.003, 0xb59d82],
+    [poolRadius * 0.5, -0.001, 0xc3a483],
+  ]) {
+    const ring = Array.from({ length: 14 }, (_, i) => {
+      const a = (i * tau) / 14;
+      return [x + radius * Math.cos(a), y + height, z + radius * Math.sin(a)];
+    });
+    poly(color, ...ring);
+  }
   turning(
     x,
     z,
@@ -1147,25 +1157,23 @@ function gardenFountain(x, z) {
     10,
     [shade, warm, stone],
   );
-  background(() => {
-    for (const [inner, outer, y, sides] of [
-      [0.326, 1.58, 6.08, 12],
-      [0.0, 0.55, 6.88, 10],
-    ]) {
-      const point = (i, r) => {
-        const a = (i * tau) / sides + Math.PI / 4;
-        return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
-      };
-      for (let i = 0; i < sides; i++)
-        poly(
-          i % 2 ? 0x729eaa : 0x85acb7,
-          point(i, inner),
-          point(i, outer),
-          point(i + 1, outer),
-          point(i + 1, inner),
-        );
-    }
-  });
+  for (const [inner, outer, y, sides] of [
+    [0.326, 1.58, 6.08, 12],
+    [0.0, 0.55, 6.88, 10],
+  ]) {
+    const point = (i, r) => {
+      const a = (i * tau) / sides + Math.PI / 4;
+      return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    };
+    for (let i = 0; i < sides; i++)
+      poly(
+        i % 2 ? 0x729eaa : 0x85acb7,
+        point(i, inner),
+        point(i, outer),
+        point(i + 1, outer),
+        point(i + 1, inner),
+      );
+  }
   for (const [dx, dz, h] of [
     [0, 0, 0.88],
     [-0.22, 0.08, 0.55],
@@ -2039,10 +2047,10 @@ function terrace() {
   const z = (front + back) / 2;
   block(x, 0, z, width, height, depth, 0xa49487, 0x9d8d84, courtStone);
   for (const [cx, cz, angle, span] of [
-    [x, front - 0.019, 0, width],
-    [east + 0.019, z, Math.PI / 2, depth],
-    [x, back + 0.019, Math.PI, width],
-    [west - 0.019, z, -Math.PI / 2, depth],
+    [x, front, 0, width],
+    [east, z, Math.PI / 2, depth],
+    [x, back, Math.PI, width],
+    [west, z, -Math.PI / 2, depth],
   ]) {
     local(cx, cz, angle, () =>
       masonry(
@@ -2114,16 +2122,15 @@ function terrace() {
     east - 0.72,
     front + 0.77,
     back - 0.72,
-    5.513,
+    5.51,
     3.35,
     [0xb7a89b, 0xbcae9f, 0xb2a398, 0xc0b0a2],
   );
-  background(() => {
-    // The two buildings share a straight, contrasting crosswalk.
-    paving(16, 22.5, 10.9, 4.75, 5.527, 0x937d7c);
-    for (const side of [-1, 1])
-      paving(16, 22.5 + side * 2.17, 10.9, 0.17, 5.531, warm);
-  });
+
+  // The two buildings share a straight, contrasting crosswalk.
+  paving(16, 22.5, 10.9, 4.75, 5.512, 0x937d7c);
+  for (const side of [-1, 1])
+    paving(16, 22.5 + side * 2.17, 10.9, 0.17, 5.514, warm);
 }
 
 function gate() {
@@ -2135,28 +2142,15 @@ function gate() {
   ]) {
     for (const side of sides) {
       guardianJamb(side * gateHalfOpening, z, side, direction, direction < 0);
-      local(
-        side * 9.55,
-        z - direction * 0.019,
-        direction > 0 ? 0 : Math.PI,
-        () => {
-          masonry(
-            0,
-            5.61,
-            0,
-            5.43,
-            12.66,
-            1.26,
-            [0xc0b1a2, 0xb7a998, 0xc7b6a5],
-          );
-          lotusPanel(0, 14.3, -0.045, 0.93);
-        },
-      );
+      local(side * 9.55, z, direction > 0 ? 0 : Math.PI, () => {
+        masonry(0, 5.61, 0, 5.43, 12.66, 1.26, [0xc0b1a2, 0xb7a998, 0xc7b6a5]);
+        lotusPanel(0, 14.3, 0, 0.93);
+      });
     }
     block(0, 16.38, z + direction * 1.47, 8.65, 3.42, 2.94, stone, shade);
     local(0, z - direction * 0.176, direction > 0 ? 0 : Math.PI, () => {
       frieze(0, 18.64, 0, 24.56);
-      ceremonialPanel(0, 17.54, -0.022, 0.65, direction < 0);
+      ceremonialPanel(0, 17.54, 0.176, 0.65, direction < 0);
     });
   }
   const near = gateFront + 4.81;
@@ -2176,37 +2170,35 @@ function gate() {
   for (const z of [16.83, 19.67, 22.5, 25.33, 28.17])
     block(0, 19.66, z, 21.84, 0.26, 0.28, cedar, cedar);
 
-  local(-11.0, middle, Math.PI / 2, () => {
+  local(-11.02, middle, Math.PI / 2, () => {
     masonry(0, 5.58, 0, 12.95, 12.9, 1.37, [plaster, 0xb6a9a0, 0xbdb0a1]);
-    ceremonialPanel(0, 12.6, -0.053, 1.36, true);
-    for (const x of [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5])
-      relief(x, 6.81, -0.057, warm);
+    ceremonialPanel(0, 12.6, 0, 1.36, true);
+    for (const x of [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5]) relief(x, 6.81, 0, warm);
   });
-  local(-12.38, middle, -Math.PI / 2, () => {
+  local(-12.36, middle, -Math.PI / 2, () => {
     masonry(0, 5.58, 0, 12.94, 13.95, 1.43, [stone, 0xbcac9d, 0xb6a396]);
-    frieze(0, 18.41, -0.18, 12.77);
-    for (const x of [-4, 0, 4]) lotusPanel(x, 13.75, -0.047, 0.92);
+    frieze(0, 18.41, -0.2, 12.77);
+    for (const x of [-4, 0, 4]) lotusPanel(x, 13.75, 0, 0.92);
   });
   for (const x of [-8, 8]) {
-    background(() => paving(x, middle, 0.105, 10.2, 5.525, warm));
+    paving(x, middle, 0.105, 10.2, 5.512, warm);
   }
-  background(() => {
-    // Carry the Gate inlay across the threshold in one uninterrupted strip.
-    const start = deck.front + 0.85;
-    const end = gateRear - 0.65;
-    const mid = (start + end) / 2;
-    paving(0, mid, 7.04, end - start, 5.522, 0x8e8281);
-    for (const side of sides)
-      paving(side * 3.26, mid, 0.17, end - start, 5.525, ochre);
-    for (let z = -11.3; z < 32; z += 2.8)
-      poly(
-        teal,
-        [-1.15, 5.528, z],
-        [0, 5.528, z - 0.78],
-        [1.15, 5.528, z],
-        [0, 5.528, z + 0.78],
-      );
-  });
+
+  // Carry the Gate inlay across the threshold in one uninterrupted strip.
+  const start = deck.front + 0.85;
+  const end = gateRear - 0.65;
+  const mid = (start + end) / 2;
+  paving(0, mid, 7.04, end - start, 5.512, 0x8e8281);
+  for (const side of sides)
+    paving(side * 3.26, mid, 0.17, end - start, 5.514, ochre);
+  for (let z = -11.3; z < 32; z += 2.8)
+    poly(
+      teal,
+      [-1.15, 5.514, z],
+      [0, 5.514, z - 0.78],
+      [1.15, 5.514, z],
+      [0, 5.514, z + 0.78],
+    );
 }
 
 // The portico opens directly onto the Gate's crosswalk.
@@ -2283,7 +2275,7 @@ function audienceHall() {
           masonry(
             side * 9.28,
             5.61,
-            -0.595,
+            -endWidth / 2,
             10.27,
             roof - 5.82,
             1.25,
@@ -2291,11 +2283,11 @@ function audienceHall() {
           );
         }
         if (z < 0) {
-          ceremonialPanel(0, 17.53, -0.62, 0.76);
+          ceremonialPanel(0, 17.53, -endWidth / 2, 0.76);
         } else {
-          ceremonialPanel(0, 12.68, -0.624, 1.05, true);
+          ceremonialPanel(0, 12.68, -endWidth / 2, 1.05, true);
           for (const side of [-1, 1])
-            lotusPanel(side * 8.44, 12.68, -0.631, 1.27);
+            lotusPanel(side * 8.44, 12.68, -endWidth / 2, 1.27);
         }
       });
     }
@@ -2304,27 +2296,27 @@ function audienceHall() {
       local(side * wallX, 0, (-side * Math.PI) / 2, () => {
         for (const [left, right] of sideSpans(side)) {
           const u = (left + right) / 2;
-          masonry(u, 5.59, -0.564, right - left - 0.09, 13.63, 1.43, [
+          masonry(u, 5.59, -sideWidth / 2, right - left - 0.09, 13.63, 1.43, [
             plaster,
             0xb3a5a0,
             0xbcafa3,
           ]);
           if (right - left > 4) {
-            lotusPanel(u, 13.3, -0.586, 1.04);
+            lotusPanel(u, 13.3, -sideWidth / 2, 1.04);
             for (let x = left + 1.14; x < right - 1.05; x += 2.1)
-              relief(x, 6.76, -0.583, Math.round(x) % 2 ? warm : stone);
+              relief(x, 6.76, -sideWidth / 2, Math.round(x) % 2 ? warm : stone);
           }
         }
         if (side < 0) {
-          ceremonialPanel(-5, 16.18, -0.583, 0.56);
-          local(-5, 0.583, Math.PI, () =>
+          ceremonialPanel(-5, 16.18, -sideWidth / 2, 0.56);
+          local(-5, sideWidth / 2, Math.PI, () =>
             ceremonialPanel(0, 16.18, 0, 0.56, true),
           );
         }
         frieze(0, 18.15, -0.728, 26.9);
       });
 
-    local(-15.084, 0, -Math.PI / 2, () => {
+    local(-wallX - sideWidth / 2, 0, -Math.PI / 2, () => {
       for (const [left, right] of [
         [-14, 2.55],
         [7.45, 14],
@@ -2340,10 +2332,10 @@ function audienceHall() {
           [0xb7a899, 0xbeb0a1, 0xb4a598, 0xc0b2a4],
         );
         for (let i = left + 1.18; i < right - 0.93; i += 2.47)
-          relief(i, 6.54, -0.043, warm);
-        lotusPanel(x, 12.85, -0.041, 1.12);
+          relief(i, 6.54, 0, warm);
+        lotusPanel(x, 12.85, 0, 1.12);
       }
-      frieze(0, 18.18, -0.177, 27.9);
+      frieze(0, 18.18, -0.201, 27.9);
     });
 
     for (const x of columnX) {
@@ -2362,7 +2354,7 @@ function audienceHall() {
       -2.38,
       -19.15,
       13.98,
-      5.518,
+      5.512,
       2.24,
       [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
     );
@@ -2371,51 +2363,47 @@ function audienceHall() {
       13.94,
       -19.15,
       13.98,
-      5.518,
+      5.512,
       2.24,
       [0x9e9891, 0xa9a095, 0xa29890, 0xa69e96],
     );
-    background(() => {
-      paving(0, -2.57, 4.6, 33.13, 5.523, 0x836071);
-      for (const side of [-1, 1])
-        paving(side * 2.11, -2.57, 0.105, 33.1, 5.527, warm);
-      for (let z = -17.6; z < 13; z += 3.7)
+    paving(0, -2.57, 4.6, 33.13, 5.514, 0x836071);
+    for (const side of [-1, 1])
+      paving(side * 2.11, -2.57, 0.105, 33.1, 5.516, warm);
+    for (let z = -17.6; z < 13; z += 3.7)
+      poly(
+        ochre,
+        [-0.97, 5.516, z],
+        [0, 5.516, z - 0.59],
+        [0.97, 5.516, z],
+        [0, 5.516, z + 0.59],
+      );
+    const y = ceiling - 0.01;
+    for (const x of [-9.8, 0, 9.8])
+      for (const z of [-9.45, -3.68, 2.1, 7.7, 11.95]) {
+        poly(
+          indigo,
+          [x - 2.34, y, z + 1.97],
+          [x + 2.34, y, z + 1.97],
+          [x + 2.34, y, z - 1.97],
+          [x - 2.34, y, z - 1.97],
+        );
         poly(
           ochre,
-          [-0.97, 5.528, z],
-          [0, 5.528, z - 0.59],
-          [0.97, 5.528, z],
-          [0, 5.528, z + 0.59],
+          [x - 1.48, y - 0.002, z],
+          [x, y - 0.002, z + 0.95],
+          [x + 1.48, y - 0.002, z],
+          [x, y - 0.002, z - 0.95],
         );
-      const y = roof - 0.02;
-      for (const x of [-9.8, 0, 9.8])
-        for (const z of [-9.45, -3.68, 2.1, 7.7, 11.95]) {
-          poly(
-            indigo,
-            [x - 2.34, y, z + 1.97],
-            [x + 2.34, y, z + 1.97],
-            [x + 2.34, y, z - 1.97],
-            [x - 2.34, y, z - 1.97],
-          );
-          poly(
-            ochre,
-            [x - 1.48, y - 0.014, z],
-            [x, y - 0.014, z + 0.95],
-            [x + 1.48, y - 0.014, z],
-            [x, y - 0.014, z - 0.95],
-          );
-        }
-    });
+      }
 
     for (const [x, z] of fires) brazier(x, 5.519, z, z < 0 ? 2 : 2.32);
   });
 }
 
 function garden(x, z) {
-  background(() => {
-    paving(x, z, gardenWidth, 11.5, 5.517, 0x938079);
-    paving(x, z, 13.72, 11.12, 5.521, 0xbcae9b);
-  });
+  paving(x, z, gardenWidth, 11.5, 5.512, 0x938079);
+  paving(x, z, 13.72, 11.12, 5.514, 0xbcae9b);
   gardenFountain(x, z);
   for (const side of [-1, 1]) {
     gardenTree(x + side * 5.31, z + 3.33, 4.95 + side * 0.37);
@@ -2457,28 +2445,126 @@ function garden(x, z) {
     });
 }
 
-function plain() {
-  background(() => {
-    for (const direction of [0, 1, -1]) {
-      local(10, 16, (direction * Math.PI) / 2, () => {
-        for (let row = 0; row < 3; row++) {
-          const z = 57 + row * 15;
-          for (let col = -3; col <= 3; col++) {
-            const x = col * 21 + (row % 2) * 5.8;
-            if (direction !== 0 && Math.abs(x) < 24 && z < 69) continue;
-            paving(
-              x,
-              z,
-              14.5 + ((col + 3) % 3),
-              11.8,
-              0.015,
-              [0x8e8872, 0x958775, 0x878674, 0x9a8c7e][(row * 3 + col + 4) % 4],
-            );
-          }
-        }
-      });
-    }
+// Two rings of distant mountains frame the plain: at each angle the foot,
+// the slope and the top.
+const facets = 52;
+const crest = (angle, valley, radius, phase) =>
+  radius +
+  18 * valley +
+  7 * Math.sin(angle * 5 + phase) +
+  5 * Math.cos(angle * 3);
+const nearRadius = 149;
+const nearPhase = 0.35;
+const mountains = [
+  [184, 31.5, 29, 0x797596, 0x8b829f, 1.9],
+  [nearRadius, 13.5, 19, 0x6c647e, 0x83748a, nearPhase],
+].map(([radius, baseHeight, range, shadow, light, phase]) => {
+  const points = Array.from({ length: facets }, (_, i) => {
+    const angle = (i * tau) / facets;
+    const valley = Math.max(0, -Math.cos(angle)) ** 6;
+    const r = crest(angle, valley, radius, phase);
+    const elevation = Math.max(
+      0,
+      Math.sin(angle * 5 + phase) * 0.44 +
+        Math.cos(angle * 9 - phase) * 0.31 +
+        Math.sin(angle * 17) * 0.17 +
+        0.64,
+    );
+
+    // The outer foothills start beyond the inner skyline at every shared angle.
+    const foot =
+      radius === nearRadius
+        ? r - 48 + 12 * valley - 13 * Math.sin(angle * 7 + phase)
+        : crest(angle, valley, nearRadius, nearPhase) + 5;
+    const h = baseHeight + range * elevation;
+    const point = (distance, y) => [
+      10 + Math.sin(angle) * distance,
+      y,
+      19 + Math.cos(angle) * distance,
+    ];
+    return [
+      point(foot, -0.2),
+      point((foot + r) * 0.5, h * (0.37 + 0.11 * Math.cos(angle * 6 + phase))),
+      point(r, h),
+    ];
   });
+  return { points, shadow, light };
+});
+
+// The part of a flat polygon on the side of the line from a to b where the
+// point inside lies.
+function cut(polygon, a, b, inside) {
+  const side = (p) =>
+    (b[0] - a[0]) * (p[2] - a[2]) - (b[2] - a[2]) * (p[0] - a[0]);
+  const sign = Math.sign(side(inside));
+  return polygon.flatMap((p, i) => {
+    const q = polygon[(i + 1) % polygon.length],
+      [s, t] = [sign * side(p), sign * side(q)],
+      kept = s >= 0 ? [p] : [];
+    if (s * t < 0) kept.push(p.map((v, k) => v + (s / (s - t)) * (q[k] - v)));
+    return kept;
+  });
+}
+
+const area = (polygon) =>
+  Math.abs(
+    polygon.reduce((sum, [x, , z], i) => {
+      const [u, , v] = polygon[(i + 1) % polygon.length];
+      return sum + (x * v - u * z) / 2;
+    }, 0),
+  );
+
+// A field of the plain ends where the nearer mountains rise out of it: there
+// it is drawn in slices, one for each of their facets it reaches.
+function field(color, corners) {
+  const y = corners[0][1],
+    middle = [10, y, 19];
+  const edge = mountains.at(-1).points.map(([foot, slope]) => {
+    const t = (y - foot[1]) / (slope[1] - foot[1]);
+    return foot.map((v, k) => v + t * (slope[k] - v));
+  });
+  const slices = edge
+    .map((a, i) => {
+      const b = edge[(i + 1) % facets];
+      return [
+        [middle, a, b],
+        [a, b, middle],
+        [b, middle, a],
+      ].reduce((part, side) => cut(part, ...side), corners);
+    })
+    .filter((part) => area(part) > 0.01);
+  const whole =
+    area(corners) - slices.reduce((sum, part) => sum + area(part), 0) < 0.01;
+  for (const part of whole ? [corners] : slices) poly(color, ...part);
+}
+
+function plain() {
+  for (const direction of [0, 1, -1]) {
+    const y = direction === 0 ? 0.01 : 0.012;
+    for (let row = 0; row < 3; row++) {
+      const z = 57 + row * 15;
+      for (let col = -3; col <= 3; col++) {
+        const x = col * 21 + (row % 2) * 5.8;
+        if (direction !== 0 && Math.abs(x) < 24 && z < 69) continue;
+        const w = (14.5 + ((col + 3) % 3)) / 2,
+          d = 11.8 / 2;
+        const corners = [
+          [x - w, z - d],
+          [x + w, z - d],
+          [x + w, z + d],
+          [x - w, z + d],
+        ].map(([u, v]) =>
+          direction === 0
+            ? [10 + u, y, 16 + v]
+            : [10 - direction * v, y, 16 + direction * u],
+        );
+        field(
+          [0x8e8872, 0x958775, 0x878674, 0x9a8c7e][(row * 3 + col + 4) % 4],
+          corners,
+        );
+      }
+    }
+  }
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 6; col++) {
       const x = -24 + col * 7.6 + row * 1.7;
@@ -2525,27 +2611,25 @@ function plain() {
             0x9e8a7c,
             shade,
           );
-        background(() => {
-          const front = -d / 2 - 0.022;
-          const y = 0.222;
-          const door = col % 2 ? -w * 0.12 : w * 0.15;
-          poly(
-            cedar,
-            [door - 0.34, y, front],
-            [door + 0.34, y, front],
-            [door + 0.34, y + 1.26, front],
-            [door - 0.34, y + 1.26, front],
-          );
-          const window = col % 2 ? w * 0.26 : -w * 0.22;
-          poly(
-            0x72636a,
-            [window - 0.26, y + 1.06, front],
-            [window + 0.26, y + 1.06, front],
-            [window + 0.26, y + 1.55, front],
-            [window - 0.26, y + 1.55, front],
-          );
-          paving(0, -d / 2 - 0.72, w + 1.06, 1.4, 0.02, 0xa79788);
-        });
+        const front = -d / 2 - 0.01;
+        const y = 0.222;
+        const door = col % 2 ? -w * 0.12 : w * 0.15;
+        poly(
+          cedar,
+          [door - 0.34, y, front],
+          [door + 0.34, y, front],
+          [door + 0.34, y + 1.26, front],
+          [door - 0.34, y + 1.26, front],
+        );
+        const window = col % 2 ? w * 0.26 : -w * 0.22;
+        poly(
+          0x72636a,
+          [window - 0.26, y + 1.06, front],
+          [window + 0.26, y + 1.06, front],
+          [window + 0.26, y + 1.55, front],
+          [window - 0.26, y + 1.55, front],
+        );
+        paving(0, -d / 2 - 0.72, w + 1.06, 1.4, 0.01, 0xa79788);
       });
     }
   }
@@ -2716,53 +2800,9 @@ background(() => {
       skyPoint(a, y + r, distance),
     );
   }
-  const facets = 52;
-  const crest = (angle, valley, radius, phase) =>
-    radius +
-    18 * valley +
-    7 * Math.sin(angle * 5 + phase) +
-    5 * Math.cos(angle * 3);
-  const nearRadius = 149;
-  const nearPhase = 0.35;
-  for (const [radius, baseHeight, range, shadow, light, phase] of [
-    [184, 31.5, 29, 0x797596, 0x8b829f, 1.9],
-    [nearRadius, 13.5, 19, 0x6c647e, 0x83748a, nearPhase],
-  ]) {
-    const ridge = Array.from({ length: facets }, (_, i) => {
-      const angle = (i * tau) / facets;
-      const valley = Math.max(0, -Math.cos(angle)) ** 6;
-      const r = crest(angle, valley, radius, phase);
-      const elevation = Math.max(
-        0,
-        Math.sin(angle * 5 + phase) * 0.44 +
-          Math.cos(angle * 9 - phase) * 0.31 +
-          Math.sin(angle * 17) * 0.17 +
-          0.64,
-      );
-
-      // The outer foothills start beyond the inner skyline at every shared angle.
-      const foot =
-        radius === nearRadius
-          ? r - 48 + 12 * valley - 13 * Math.sin(angle * 7 + phase)
-          : crest(angle, valley, nearRadius, nearPhase) + 5;
-      const h = baseHeight + range * elevation;
-      const point = (distance, y) => [
-        10 + Math.sin(angle) * distance,
-        y,
-        19 + Math.cos(angle) * distance,
-      ];
-      return [
-        point(foot, -0.2),
-        point(
-          (foot + r) * 0.5,
-          h * (0.37 + 0.11 * Math.cos(angle * 6 + phase)),
-        ),
-        point(r, h),
-      ];
-    });
-    for (let i = 0; i < ridge.length; i++) {
-      const [footA, slopeA, topA] = ridge[i];
-      const [footB, slopeB, topB] = ridge[(i + 1) % ridge.length];
+  for (const { points, shadow, light } of mountains)
+    points.forEach(([footA, slopeA, topA], i) => {
+      const [footB, slopeB, topB] = points[(i + 1) % facets];
       const tint = Math.max(
         0.06,
         Math.min(0.94, 0.5 + (topA[1] - topB[1]) / 43),
@@ -2770,8 +2810,7 @@ background(() => {
       const foothill = mixColor(shadow, 0x8b8186, 0.34 + tint * 0.46);
       poly(foothill, footA, footB, slopeB, slopeA);
       poly(mixColor(shadow, light, tint), slopeA, slopeB, topB, topA);
-    }
-  }
+    });
   for (const [r, z, c] of [
     [9, 166, 0x8495b0],
     [6, 165.9, 0xaeb9c5],

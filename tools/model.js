@@ -37,10 +37,14 @@ export function createWorld(id, options = {}) {
   return createModel({ ...options, eye: [spawn.x, -spawn.y, spawn.z] });
 }
 
-// A distance past laidGap, that rounding must not show as laidGap itself.
-function centimetres(d) {
+// A distance in words, in metres from one up. One just past laidGap must not
+// be rounded to laidGap itself.
+function measure(d) {
+  if (d >= 1) return +d.toFixed(2) + " m";
   const cm = +(100 * d).toFixed(2);
-  return cm > 100 * laidGap ? cm + " cm" : "poco più di " + cm + " cm";
+  return (
+    (d > laidGap && cm <= 100 * laidGap ? "poco più di " : "") + cm + " cm"
+  );
 }
 
 // shadePolygon: optional color adjustment using world coordinates before triangulation.
@@ -371,10 +375,13 @@ export function createModel({ eye, shadePolygon } = {}) {
         turned,
         pieces,
         farthest,
+        backing,
         blind,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
+
+    checkBackground(P, scenery, backing, reportPiece);
 
     // The solid holding each face left inside, the world beyond the shell
     // included, named after its face nearest to it.
@@ -628,12 +635,15 @@ export function createModel({ eye, shadePolygon } = {}) {
         reportPiece(
           "decorazioni staccate",
           [triangles[0]],
+          // Laid at the points looked at, it hangs somewhere in between.
           (by) =>
-            "a " +
-            centimetres(behind().d) +
-            " (massimo " +
-            100 * laidGap +
-            ") da " +
+            (behind().d > laidGap
+              ? "a " +
+                measure(behind().d) +
+                " (massimo " +
+                100 * laidGap +
+                ") da "
+              : "solo in parte entro " + 100 * laidGap + " cm da ") +
             (by ?? "ciò che ha dietro"),
           () => behind().u,
         );
@@ -667,10 +677,49 @@ export function createModel({ eye, shadePolygon } = {}) {
       [t],
       (by) =>
         nearest().u
-          ? "a " + centimetres(nearest().d) + " da " + (by ?? "un altro pezzo")
+          ? "a " + measure(nearest().d) + " da " + (by ?? "un altro pezzo")
           : "niente entro 1 m",
       () => nearest().u,
     );
+  }
+
+  // The background is made of open sheets, flat or bent, seen from one side.
+  // It stands at the edge of the world: behind it there may be only the sky
+  // or more of the background, however far.
+  function checkBackground(P, list, backing, reportPiece) {
+    const { root, rims } = topology(P, list),
+      pieces = new Map();
+    list.forEach((f, i) => {
+      const s = root(i);
+      if (!pieces.has(s)) pieces.set(s, []);
+      pieces.get(s).push(f);
+    });
+    const corners = (f) => f.slice(0, 3).map((i) => P[i]);
+    for (const [s, sheet] of pieces) {
+      const refuse = (f, note, other) =>
+        reportPiece("sfondi non validi", [corners(f)], note, other);
+      const double = sheet.find((f) => f[6] === 2);
+      if (double) refuse(double, "a due facce");
+      else if (!rims.has(s))
+        refuse(sheet[0], "volume chiuso di " + sheet.length + " triangoli");
+      else
+        for (const f of sheet) {
+          const t = corners(f),
+            n = normal(t),
+            behind = n && backing(t, n);
+          if (!behind) continue;
+          refuse(
+            f,
+            (by) =>
+              "ha dietro, a " +
+              measure(behind.d) +
+              ", " +
+              (by ?? "un altro pezzo"),
+            () => behind.u,
+          );
+          break;
+        }
+    }
   }
 
   // Where two solids touch face to face, the two faces lie inside: they

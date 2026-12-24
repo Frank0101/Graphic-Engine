@@ -30,6 +30,7 @@ export function diagnostics(
     "condivisi",
     "doppi chiusi",
     "degeneri",
+    "sfondi non validi",
   ]);
   const warnings = new Set([
     "aperti",
@@ -66,6 +67,8 @@ export function diagnostics(
 
   // What a category means, said once next to its name.
   const meanings = {
+    "sfondi non validi":
+      "background() è per i fogli aperti a una faccia ai confini del mondo: dietro possono avere solo il cielo o altri sfondi",
     "decorazioni staccate":
       "piane, a più di " +
       100 * laidGap +
@@ -81,6 +84,7 @@ export function diagnostics(
     "pezzi nascosti": ["pezzo", "pezzi"],
     "pezzi non chiusi": ["pezzo", "pezzi"],
     "decorazioni staccate": ["decorazione", "decorazioni"],
+    "sfondi non validi": ["pezzo", "pezzi"],
     fessure: ["contorno", "contorni"],
     "quasi chiusi": ["apertura", "aperture"],
     "poligoni collassati scartati": ["poligono", "poligoni"],

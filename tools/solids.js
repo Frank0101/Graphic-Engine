@@ -21,6 +21,8 @@
 //    turned;
 //  - farthest(t, n): the surface that a hanging triangle t has behind it on
 //    the side of n, and how far it is at most;
+//  - backing(t, n): the nearest surface of the model behind triangle t on
+//    the side of n, and how far it is, if any;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
 // validateWorld certifies the shell round the eye; overlaps finds coplanar
@@ -294,6 +296,17 @@ export function solids(P, F, D = [], cover = [], world = []) {
     i < worldStart ? bin(cubes, t, i, 2) : bin(worldCubes, t, i, 16),
   );
 
+  // Where the model ends, on each axis.
+  const lowest = [Infinity, Infinity, Infinity],
+    highest = [-Infinity, -Infinity, -Infinity];
+  for (const list of [corners, D])
+    for (const t of list)
+      for (const p of t)
+        p.forEach((v, k) => {
+          lowest[k] = Math.min(lowest[k], v);
+          highest[k] = Math.max(highest[k], v);
+        });
+
   // The certified shell is a solid seen from inside: its normals point
   // out of the world, and all that lies beyond it is never seen. It holds
   // a point when a ray going up crosses it an even number of times.
@@ -546,6 +559,43 @@ export function solids(P, F, D = [], cover = [], world = []) {
   const blind = (t, n, i) =>
     i === undefined ? covered(t, n, -1, -1) : covered(t, n, i, solid[i]);
 
+  // How far triangle u is from point p in the direction of n, below zero on
+  // the other side, or NaN when it is not met.
+  function along(p, n, u) {
+    const m = normal(u),
+      slope = m && dot(m, n);
+    if (!slope) return NaN;
+    const d = -distance(p, u[0], m) / slope,
+      hit = p.map((v, k) => v + d * n[k]);
+    return toTriangle(hit, u) < epsilon ? d : NaN;
+  }
+
+  // The nearest surface of the model behind the centre of triangle t, on the
+  // side of n, however far. Neither the background nor the shell counts.
+  function backing(t, n) {
+    const c = centroid(t),
+      at = (d) => c.map((v, k) => v + d * n[k]),
+      step = 2;
+
+    // Followed a stretch at a time, up to where the model ends.
+    const end = Math.min(
+      ...n.map((v, k) =>
+        v ? ((v > 0 ? highest[k] : lowest[k]) - c[k]) / v : Infinity,
+      ),
+    );
+    for (let d = 0; d <= end + touchTolerance; d += step) {
+      let near = { d: Infinity };
+      for (const j of nearby([at(d - touchTolerance), at(d + step)])) {
+        if (j >= corners.length + D.length) continue;
+        const far = along(c, n, all[j]);
+        if (far >= d - touchTolerance && far <= d + step && far < near.d)
+          near = { d: far, u: all[j] };
+      }
+      if (near.u) return near;
+    }
+    return null;
+  }
+
   // The surface that triangle t hangs off, on the side of n, where it is
   // farthest from it: looked for, up to reach, behind its centre and just
   // inside its corners. whole tells whether there is one behind each of them.
@@ -558,14 +608,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
       let near = { d: Infinity };
       const end = p.map((v, k) => v + reach * n[k]);
       for (const j of nearby([p, end])) {
-        const u = all[j],
-          m = normal(u),
-          slope = m && dot(m, n);
-        if (!slope) continue;
-        const d = -distance(p, u[0], m) / slope,
-          hit = p.map((v, k) => v + d * n[k]);
-        if (d <= touchTolerance || d > reach || d >= near.d) continue;
-        if (toTriangle(hit, u) < epsilon) near = { d, u };
+        const d = along(p, n, all[j]);
+        if (d > touchTolerance && d <= reach && d < near.d)
+          near = { d, u: all[j] };
       }
       if (!near.u) whole = false;
       else if (near.d > far.d) far = near;
@@ -1025,6 +1070,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     blind,
     pieces,
     farthest,
+    backing,
     enclosure,
     container,
     sunk,

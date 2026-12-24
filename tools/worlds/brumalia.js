@@ -577,6 +577,7 @@ function fir(
     frost = 0.15,
     base = 0,
     trunk = true,
+    hidden = false,
   } = {},
 ) {
   const shape = [];
@@ -600,6 +601,7 @@ function fir(
     hem.forEach((p, i) => {
       const q = hem[(i + 1) % hem.length],
         snowy = random() < frost;
+      if (hidden) return;
       lit(snowy ? 0xd9e2ee : green, p, q, apex);
       lit(0x1f3d2a, middle, q, p);
     });
@@ -991,7 +993,8 @@ for (const [x, z, a, name] of [
 
 ground();
 
-// The forest on the hills.
+// The forest on the hills. A fir past the mountains is not drawn, but takes
+// its share of chance, so that the others stay as they are.
 chance("forest");
 for (let i = 0; i < 260; i++) {
   const x = between(-185, 185),
@@ -1004,6 +1007,7 @@ for (let i = 0; i < 260; i++) {
     frost: 0.35,
     base: height(x, z) - 0.4,
     trunk: false,
+    hidden: Math.hypot(x, z) > 213,
   });
 }
 

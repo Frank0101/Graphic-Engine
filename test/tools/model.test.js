@@ -212,6 +212,61 @@ test("A panel hanging off its wall is drawn on both sides", (t) => {
   );
 });
 
+test("A panel over a joint too deep for it says it is laid only in part", (t) => {
+  const model = createModel();
+  model.box(0, 0, 20, 4, 4, 2, 1, 2, 3);
+
+  // The slabs leave a joint between them, off the middle of the panel.
+  model.poly(
+    4,
+    [-1.5, 0.5, 18.98],
+    [0.2, 0.5, 18.98],
+    [0.2, 2.5, 18.98],
+    [-1.5, 2.5, 18.98],
+  );
+  model.poly(
+    4,
+    [0.3, 0.5, 18.98],
+    [1.5, 0.5, 18.98],
+    [1.5, 2.5, 18.98],
+    [0.3, 2.5, 18.98],
+  );
+  model.panel(0, 1, 18.97, 1, 1, 5);
+  assert.match(
+    fixture(t, model).run(),
+    /AVVISO decorazioni staccate: 1 .* · solo in parte entro 2 cm da ciò che ha dietro/,
+  );
+});
+
+test("The background takes open sheets, past the model or on one another", (t) => {
+  const model = createModel();
+  model.box(0, 0, 10, 4, 4, 2, 1, 2, 3);
+  model.background(() => {
+    model.disk(0, 2, 18.5, 1, 4, 12);
+    model.disk(0, 2, 18.49, 0.5, 5, 12);
+  });
+  assert.doesNotMatch(fixture(t, model).run(), /sfondi non validi/);
+});
+
+test("The background refuses sheets with the model behind, solids and double-sided sheets", (t) => {
+  for (const [draw, reason] of [
+    [(m) => m.panel(0, 1, 18.99, 1, 1, 4), "ha dietro, a 1 cm, "],
+    [(m) => m.panel(0, 1, 5.5, 1, 1, 4), "ha dietro, a 13.5 m, "],
+    [(m) => m.box(0, 0, 10, 1, 1, 1, 4, 4, 4), "volume chiuso di 12 triangoli"],
+    [(m) => m.doubleSided(() => m.panel(0, 1, 10, 1, 1, 4)), "a due facce"],
+  ]) {
+    const model = createModel();
+    model.box(0, 0, 20, 4, 4, 2, 1, 2, 3);
+    model.background(() => draw(model));
+    assert.throws(
+      () => fixture(t, model).run(),
+      (error) =>
+        /ERRORE sfondi non validi: 1/.test(error.message) &&
+        error.message.includes(reason),
+    );
+  }
+});
+
 test("A panel too far off its wall to be a decoration says how far it is", (t) => {
   const model = createModel();
   model.box(0, 0, 20, 4, 4, 2, 1, 2, 3);

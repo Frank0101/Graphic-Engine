@@ -152,22 +152,18 @@ function lily(x, z, radius, angle, bloom, hue) {
       ];
     };
     const hub = [-0.1 * radius, y, 0];
-    background(() => {
-      for (let i = 0; i < 14; i++) {
-        const a = rim(i),
-          b = rim(i + 1);
-        poly(palettes[hue][i % 4], hub, a, b);
-        if (i % 2 === 0) {
-          const tip = a.map((v, k) => hub[k] + 0.85 * (v - hub[k]));
-          poly(
-            0x94aa6b,
-            [hub[0], y + 0.008, 0],
-            [tip[0], tip[1] + 0.008, tip[2]],
-            [tip[0] + 0.023 * Math.sin(i), tip[1] + 0.008, tip[2] - 0.025],
-          );
-        }
+    for (let i = 0; i < 14; i++) {
+      const a = rim(i),
+        b = rim(i + 1);
+      doubleSided(() => poly(palettes[hue][i % 4], hub, a, b));
+      if (i % 2 === 0) {
+        // Each vein leans towards the next one, so that none leaves the leaf.
+        const vein = (t) =>
+          hub.map((v, k) => v + 0.85 * (a[k] + t * (b[k] - a[k]) - v));
+        const lift = ([x, y, z]) => [x, y + 0.008, z];
+        poly(0x94aa6b, lift(hub), lift(vein(0)), lift(vein(0.1)));
       }
-    });
+    }
     if (!bloom) return;
     oval([0, y + 0.14, 0], [0.13, 0.19, 0.13], [0x69804d, 0xbfc476], 7, 4);
     doubleSided(() => {
@@ -238,20 +234,20 @@ function frog(x, z, y, size, angle) {
       11,
       6,
     );
-    background(() => {
-      const at = (i, edge) => {
-        const t = i / 5 - 1;
-        const x = 0.281 * t,
-          h = 0.385 + 0.102 * t * t;
-        const z =
-          -0.25 -
-          0.43 * Math.sqrt(1 - (x / 0.52) ** 2 - ((h - 0.46) / 0.345) ** 2);
-        return [
-          x * size,
-          y + (h + edge * (0.014 - 0.008 * Math.abs(t))) * size,
-          (z - 0.019) * size,
-        ];
-      };
+    const at = (i, edge) => {
+      const t = i / 5 - 1;
+      const x = 0.281 * t,
+        h = 0.385 + 0.102 * t * t;
+      const z =
+        -0.25 -
+        0.43 * Math.sqrt(1 - (x / 0.52) ** 2 - ((h - 0.46) / 0.345) ** 2);
+      return [
+        x * size,
+        y + (h + edge * (0.014 - 0.008 * Math.abs(t))) * size,
+        (z - 0.019) * size,
+      ];
+    };
+    doubleSided(() => {
       for (let i = 0; i < 10; i++)
         poly(0x284735, at(i, -1), at(i + 1, -1), at(i + 1, 1), at(i, 1));
     });
@@ -610,32 +606,30 @@ for (let i = 0; i < 23; i++) {
 
 // Painted silver highlights follow the lake, broken by short dark intervals.
 const ripple = random(0x87bf);
-background(() => {
-  for (let i = 0; i < 156; i++) {
-    const t = ripple(),
-      z = 3 + t * 31;
-    const moonPath = 0.55 + 0.135 * z;
-    const x =
-      i < 75
-        ? moonPath + (ripple() - 0.5) * (1.2 + 3 * t)
-        : (ripple() - 0.5) * 22;
-    if ((x / 13.7) ** 2 + ((z - poolZ) / 17) ** 2 > 0.91) continue;
-    const w = 0.12 + ripple() ** 2 * (i < 75 ? 2.1 : 1.5),
-      d = 0.03 + ripple() * 0.13;
-    const y = waterY + 0.013 + i * 0.00004;
-    const color =
-      i < 75
-        ? pick(ripple, [0x53888a, 0x72a39d, 0x9bc0ad, 0x376e73])
-        : pick(ripple, [0x286269, 0x2e6970, 0x34747a]);
-    poly(
-      color,
-      [x - w, y, z],
-      [x + w * 0.45, y, z - d],
-      [x + w, y, z],
-      [x - w * 0.61, y, z + d],
-    );
-  }
-});
+for (let i = 0; i < 156; i++) {
+  const t = ripple(),
+    z = 3 + t * 31;
+  const moonPath = 0.55 + 0.135 * z;
+  const x =
+    i < 75
+      ? moonPath + (ripple() - 0.5) * (1.2 + 3 * t)
+      : (ripple() - 0.5) * 22;
+  if ((x / 13.7) ** 2 + ((z - poolZ) / 17) ** 2 > 0.91) continue;
+  const w = 0.12 + ripple() ** 2 * (i < 75 ? 2.1 : 1.5),
+    d = 0.03 + ripple() * 0.13;
+  const y = waterY + 0.002 + i * 0.0001;
+  const color =
+    i < 75
+      ? pick(ripple, [0x53888a, 0x72a39d, 0x9bc0ad, 0x376e73])
+      : pick(ripple, [0x286269, 0x2e6970, 0x34747a]);
+  poly(
+    color,
+    [x - w, y, z],
+    [x + w * 0.45, y, z - d],
+    [x + w, y, z],
+    [x - w * 0.61, y, z + d],
+  );
+}
 
 function sky() {
   const edge = 85,
@@ -727,40 +721,38 @@ for (let i = 0; i < 102; i++) {
   const r = 0.022 + fireflies() ** 3 * 0.055;
   oval([x, y, z], [r, r * 0.84, r], [pick(fireflies, motes)], 4, 2, 0.4);
 }
-background(() => {
-  for (const [x, y, z, r] of [
-    [-2.6, 1.22, 4.1, 0.18],
-    [0.94, 0.88, 5.1, 0.16],
-    [3.2, 1.98, 7, 0.18],
-    [-3.88, 2.88, 8.3, 0.22],
-    [4.9, 3.55, 13, 0.2],
-    [-0.94, 1.6, 12, 0.135],
-    [-5.98, 0.85, 9.9, 0.15],
-    [7.11, 0.68, 11, 0.18],
-  ]) {
-    poly(
-      0x728e71,
-      [x - r, y, z],
-      [x, y - r * 0.75, z],
-      [x + r, y, z],
-      [x, y + r * 0.75, z],
-    );
-    poly(
-      0xb4bb86,
-      [x - r * 0.5, y, z - 0.006],
-      [x, y - r * 0.38, z - 0.006],
-      [x + r * 0.5, y, z - 0.006],
-      [x, y + r * 0.38, z - 0.006],
-    );
-    poly(
-      0xffedb4,
-      [x - r * 0.22, y, z - 0.012],
-      [x, y - r * 0.18, z - 0.012],
-      [x + r * 0.22, y, z - 0.012],
-      [x, y + r * 0.18, z - 0.012],
-    );
-  }
-});
+for (const [x, y, z, r] of [
+  [-2.6, 1.22, 4.1, 0.18],
+  [0.94, 0.88, 5.1, 0.16],
+  [3.2, 1.98, 7, 0.18],
+  [-3.88, 2.88, 8.3, 0.22],
+  [4.9, 3.55, 13, 0.2],
+  [-0.94, 1.6, 12, 0.135],
+  [-5.98, 0.85, 9.9, 0.15],
+  [7.11, 0.68, 11, 0.18],
+]) {
+  poly(
+    0x728e71,
+    [x - r, y, z],
+    [x, y - r * 0.75, z],
+    [x + r, y, z],
+    [x, y + r * 0.75, z],
+  );
+  poly(
+    0xb4bb86,
+    [x - r * 0.5, y, z - 0.006],
+    [x, y - r * 0.38, z - 0.006],
+    [x + r * 0.5, y, z - 0.006],
+    [x, y + r * 0.38, z - 0.006],
+  );
+  poly(
+    0xffedb4,
+    [x - r * 0.22, y, z - 0.012],
+    [x, y - r * 0.18, z - 0.012],
+    [x + r * 0.22, y, z - 0.012],
+    [x, y + r * 0.18, z - 0.012],
+  );
+}
 
 console.log(
   save(
