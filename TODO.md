@@ -24,6 +24,7 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 ## Motore e demo
 
 - **Fisica della telecamera.** Fermarsi contro i solidi e camminare sui pavimenti con la gravità, ad esempio per scendere le scale della terrazza di Aryan. Eviterebbe anche di vedere i buchi entrando nei muri, come nelle torri di Nuraxi o nel disco di Umbra.
+- **Sfumature in software.** Il rasterizzatore software dimezza circa i fotogrammi rispetto a WebGL (visto su iPhone). In Sfumature `gradient()` in `future.js` percorre tutto il rettangolo attorno al triangolo e per ogni pixel ricalcola da capo il peso dei tre vertici: provare a procedere riga per riga, come `tri()`, sommando a ogni pixel il passo costante del colore. Confrontare immagine e tempi prima e dopo.
 - **LOD.** Livelli di dettaglio, da discutere più avanti.
 
 ## Lingua
