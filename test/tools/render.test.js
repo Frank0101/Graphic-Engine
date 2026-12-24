@@ -5,12 +5,15 @@ import { inflateSync } from "node:zlib";
 import { command } from "../fixtures/cli.js";
 
 // The renderer writes unfiltered 8-bit RGB rows in one IDAT chunk.
-function readFrame(path) {
+function readFrame(path, panels = 1) {
   const png = readFileSync(path);
   assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   const width = png.readUInt32BE(16),
     height = png.readUInt32BE(20);
-  assert.deepEqual([width, height, png[24], png[25]], [1024, 768, 8, 2]);
+  assert.deepEqual(
+    [width, height, png[24], png[25]],
+    [1024 * panels, 768, 8, 2],
+  );
   assert.equal(png.toString("ascii", 37, 41), "IDAT");
   const rows = inflateSync(png.subarray(41, 41 + png.readUInt32BE(33)));
   const stride = width * 3 + 1;
@@ -72,4 +75,33 @@ test("Render leaves out what lies beyond the distance asked", (t) => {
   assert.throws(() =>
     run(input, file("frame.png"), 0, 0, 0, 0, 0, "VSolid", 0),
   );
+});
+
+test("Render sets the same view of two models side by side, with what changed", (t) => {
+  const { model, run, file } = command(t, "render");
+  const triangle = (color, name) =>
+    model(
+      [
+        [-2, -2, 10],
+        [0, 2, 10],
+        [2, -2, 10],
+      ],
+      [[0, 1, 2, ...color, 2]],
+      name,
+    );
+  const before = triangle([252, 0, 0], "before.txt"),
+    after = triangle([0, 252, 0], "after.txt"),
+    output = file("pair.png");
+  const summary = run(after, output, 0, 0, 0, 0, 0, "--before", before);
+  assert.match(summary, /pixel cambiati [1-9]/);
+  const pixel = readFrame(output, 3);
+  assert.equal(pixel(512, 384), 0xfc0000);
+  assert.equal(pixel(1024 + 512, 384), 0x00fc00);
+  assert.equal(pixel(2048 + 512, 384), 0xffffff);
+  assert.equal(pixel(2048 + 100, 100), 0);
+  assert.match(
+    run(after, output, 0, 0, 0, 0, 0, "--before", after),
+    /pixel cambiati 0\.00%/,
+  );
+  assert.throws(() => run(after, output, 0, 0, 0, 0, 0, "--before"));
 });

@@ -754,14 +754,14 @@ function numeral(M, d, y, value) {
   // Seen from outside, u grows to the left.
   let at = total / 2;
   for (const c of text) {
-    strokes[c].forEach(([x0, y0, x1, y1], j) => {
+    strokes[c].forEach(([x0, y0, x1, y1]) => {
       const w = advance[c] * 0.75,
         p = [at - x0 * w, y + y0 * 0.42],
         q = [at - x1 * w, y + y1 * 0.42],
         l = Math.hypot(q[0] - p[0], q[1] - p[1]),
         n = [(-(q[1] - p[1]) / l) * 0.028, ((q[0] - p[0]) / l) * 0.028],
         spot = ([u, v], k) =>
-          M(0.5 + (u + k * n[0]) / L, d - 0.02 - j * 0.01, v + k * n[1]);
+          M(0.5 + (u + k * n[0]) / L, d - 0.01, v + k * n[1]);
       face(hollow, [spot(p, 1), spot(q, 1), spot(q, -1), spot(p, -1)], ahead);
     });
     at -= advance[c];
@@ -806,10 +806,10 @@ for (let i = 2; i <= 36; i++) {
         face(
           hollow,
           [
-            M(u - w, -0.02, y),
-            M(u + w, -0.02, y - h * 0.3),
-            M(u + w * 0.7, -0.02, y + h),
-            M(u - w, -0.02, y + h),
+            M(u - w, -0.01, y),
+            M(u + w, -0.01, y - h * 0.3),
+            M(u + w * 0.7, -0.01, y + h),
+            M(u - w, -0.01, y + h),
           ],
           ahead,
         );
@@ -838,11 +838,7 @@ for (let i = 2; i <= 36; i++) {
         h = 1 + random() * 1.2;
       face(
         mix(travertine, soot, 0.45),
-        [
-          M(u - w, -0.03 - j * 0.01, y),
-          M(u + w, -0.03 - j * 0.01, y),
-          M(u + w * 0.3, -0.03 - j * 0.01, y - h),
-        ],
+        [M(u - w, -0.01, y), M(u + w, -0.01, y), M(u + w * 0.3, -0.01, y - h)],
         ahead,
       );
     }
@@ -1309,22 +1305,25 @@ const boardZ = (k) => lerp(floorFrom, floorTo, k / boards),
 deck(floorFrom, floorTo, boards, boardX, -0.34, 0.03, 0xc9a67c, "floor");
 deck(floorTo, 42.2, 92, () => 1.35, -0.24, 0.02, 0xbf9b73, "footbridge");
 {
-  // The beams under the edge of the floor and the posts that carry them.
+  // The beams under the edge of the floor and the posts that carry them. The
+  // outer posts stand on the curved walls, inside their broken tops.
   const reach = boardX(boards) - 1.6;
   box(0, -0.8, floorTo - 0.4, 2 * reach, 0.46, 0.35, 0x7d5a45, dark, wood);
-  for (let k = -6; k <= 6; k++)
+  for (let k = -6; k <= 6; k++) {
+    const foot = Math.abs(k) < 4 ? pit : -2;
     if (Math.abs(k * 3.4) < reach)
       box(
         k * 3.4,
-        pit,
+        foot,
         floorTo - 0.4,
         0.3,
-        -0.8 - pit,
+        -0.8 - foot,
         0.3,
         0x7d5a45,
         dark,
         wood,
       );
+  }
 }
 
 // A wooden railing from one point [x, z] to another along an axis, with its
@@ -1559,8 +1558,8 @@ function triumphalArch() {
         for (const u of [-1.95, 1.95]) {
           const x = s * 8.72 + u;
           for (const [r, off, c] of [
-            [1.28, 0.03, marble],
-            [1.08, 0.06, 0xb98a86],
+            [1.28, 0.01, marble],
+            [1.08, 0.018, 0xb98a86],
           ])
             disk(x, 10, front - off, r, c, 16);
           for (const [dx, h] of [
@@ -1607,10 +1606,10 @@ function triumphalArch() {
           if (random() < 0.86)
             poly(
               soot,
-              [x, bodyTop + 5.65 - row * 0.6, front - 0.02],
-              [x + w, bodyTop + 5.65 - row * 0.6, front - 0.02],
-              [x + w, bodyTop + 5.99 - row * 0.6, front - 0.02],
-              [x, bodyTop + 5.99 - row * 0.6, front - 0.02],
+              [x, bodyTop + 5.65 - row * 0.6, front - 0.01],
+              [x + w, bodyTop + 5.65 - row * 0.6, front - 0.01],
+              [x + w, bodyTop + 5.99 - row * 0.6, front - 0.01],
+              [x, bodyTop + 5.99 - row * 0.6, front - 0.01],
             );
           x += w + 0.11;
         }
@@ -1664,7 +1663,7 @@ for (const [r, h, c] of [
         corners.map(([x, z]) => {
           const px = lerp(x, c[0], 0.07),
             pz = lerp(z, c[1], 0.07);
-          return [px * narrow(pz), 0.02, pz];
+          return [px * narrow(pz), 0.01, pz];
         }),
         up,
       );
@@ -2121,7 +2120,7 @@ function brazier(x, y, z) {
       x + dx,
       z + dz,
       [
-        [r, y + 1.27],
+        [r, y + 1.25],
         [r * 0.8, y + 1.27 + h * 0.35],
         [0, y + 1.27 + h],
       ],
@@ -2130,7 +2129,12 @@ function brazier(x, y, z) {
     );
 }
 for (const s of [-1, 1]) {
-  for (const z of [-98, -75, -62]) brazier(s * (z < -90 ? 4.6 : 2.5), 0, z);
+  for (const [x, z] of [
+    [4.6, -98],
+    [2.2, -75],
+    [2.5, -62],
+  ])
+    brazier(s * x, 0, z);
   for (const k of [12, 22, 34]) brazier(s * (boardX(k) - 1.4), 0.03, boardZ(k));
 }
 

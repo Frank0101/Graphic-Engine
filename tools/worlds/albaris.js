@@ -287,6 +287,19 @@ function lancet(w, spring, k = 4, sharp = 1) {
   return pts;
 }
 
+// How far each flat layer lies in front of the wall, 2 mm from one to the
+// next, so that the whole stack stays about a centimetre off it: a few stone blocks,
+// the plinth and the courses, frames and sills, glass and doors, then what
+// is drawn on them.
+const layer = {
+  blocks: 0.002,
+  foot: 0.004,
+  frame: 0.006,
+  pane: 0.008,
+  detail: 0.01,
+  top: 0.012,
+};
+
 // A flat shape laid on a wall: (u, y) in the wall's frame, off metres in
 // front of it, along the outward normal.
 function onWall(wall, color, shape, du, dy, off) {
@@ -313,8 +326,15 @@ function wallFrame(p0, p1, n) {
 // A window: a pale frame and the dark glass a little in front of it.
 function window(wall, u, y, w, h, glass = 0x26304a, frameColor = 0xc9cfda) {
   const spring = Math.max(0, h - w * 0.87);
-  onWall(wall, frameColor, lancet(w + 0.3, spring + 0.08), u, y - 0.15, 0.04);
-  onWall(wall, glass, lancet(w, spring), u, y, 0.08);
+  onWall(
+    wall,
+    frameColor,
+    lancet(w + 0.3, spring + 0.08),
+    u,
+    y - 0.15,
+    layer.frame,
+  );
+  onWall(wall, glass, lancet(w, spring), u, y, layer.pane);
 }
 
 // ── Sky ─────────────────────────────────────────────────────────────
@@ -668,7 +688,7 @@ function masonry(wall, base, height, large = false, recess = 0) {
         rect(u, u + width - 0.035, y + 0.02, y + step - 0.02),
         0,
         0,
-        0.008,
+        layer.blocks,
       );
     }
   }
@@ -712,11 +732,18 @@ function pinnacle(x, y, z, r, h, a = 0, color = stone, bottom = false) {
 // A window with its tracery: two lights and an oculus on a pale frame.
 function tracery(wall, u, y, w, h, light = glass, frameColor = pale) {
   const spring = Math.max(0, h - w * 0.87);
-  onWall(wall, frameColor, lancet(w, spring), u, y, 0.05);
+  onWall(wall, frameColor, lancet(w, spring), u, y, layer.frame);
   const lw = w * 0.36,
     ls = Math.max(0, spring - lw * 0.2);
   for (const s of [-1, 1])
-    onWall(wall, light, lancet(lw, ls, 3), u + s * w * 0.22, y + 0.12 * w, 0.1);
+    onWall(
+      wall,
+      light,
+      lancet(lw, ls, 3),
+      u + s * w * 0.22,
+      y + 0.12 * w,
+      layer.pane,
+    );
   const r = w * 0.17,
     oy = y + spring + w * 0.42;
   onWall(
@@ -728,7 +755,7 @@ function tracery(wall, u, y, w, h, light = glass, frameColor = pale) {
     ]),
     u,
     oy,
-    0.1,
+    layer.pane,
   );
 }
 
@@ -800,7 +827,7 @@ function figure(f, y, k, bow, color = pale) {
 
 // A statue in a niche on a wall: the dark niche, a ledge and the figure.
 function niche(wall, u, y, k = 1) {
-  onWall(wall, 0x3a4256, lancet(1.5 * k, 2.3 * k), u, y - 0.2 * k, 0.03);
+  onWall(wall, 0x3a4256, lancet(1.5 * k, 2.3 * k), u, y - 0.2 * k, layer.frame);
   ledge(
     wall,
     u - 0.55 * k,
@@ -1077,7 +1104,7 @@ function bridge(f, length, half, count, end) {
           end === "island" && u === last
             ? ice + (offset * (tail[0][1] - ice)) / (tail[0][0] - last) + 0.002
             : arch(u) + (outer ? 0.42 : 0.004) * (1 - t * t);
-        return f.at(u + offset, y, side * (half + 0.012));
+        return f.at(u + offset, y, side * (half + 0.01));
       };
       const inner = curve.map((u) => edge(u, false));
       const outer = curve.map((u) => edge(u, true));
@@ -1162,7 +1189,7 @@ function knight(x, y, z, dir, name) {
     // Tapered ribbons share their edges along each fracture.
     const point = (u, v) => [
       x + u * Math.cos(turn) - v * Math.sin(turn),
-      ice + 0.012,
+      ice + 0.01,
       z + u * Math.sin(turn) + v * Math.cos(turn),
     ];
     const seam = (path, width, color) => {
@@ -1281,9 +1308,9 @@ function knight(x, y, z, dir, name) {
       wall = wallFrame(p0, p1),
       mid = wall.length / 2;
     if (dot(wall.n, outward) > 0.99) {
-      onWall(wall, stone, lancet(2.4, 2.2), mid, 0.8, 0.12);
-      onWall(wall, pale, lancet(2.0, 2.0), mid, 0.8, 0.24);
-      onWall(wall, 0x3a2f2c, lancet(1.5, 1.8), mid, 0.8, 0.32);
+      onWall(wall, stone, lancet(2.4, 2.2), mid, 0.8, layer.frame);
+      onWall(wall, pale, lancet(2.0, 2.0), mid, 0.8, layer.pane);
+      onWall(wall, 0x3a2f2c, lancet(1.5, 1.8), mid, 0.8, layer.detail);
       tracery(wall, mid, 5.6, 1.5, 3.2);
     } else tracery(wall, mid, 3.4, 1.7, 5.2);
 
@@ -1523,8 +1550,8 @@ function roseWindow(wall, u, y, k) {
       y,
       off,
     );
-  disc(4.1, 32, pale, 0.04);
-  disc(3.5, 32, 0x2f3a5a, 0.08);
+  disc(4.1, 32, pale, layer.frame);
+  disc(3.5, 32, 0x2f3a5a, layer.pane);
   for (let i = 0; i < 12; i++) {
     const a = (i * tau) / 12,
       c = Math.cos(a),
@@ -1541,7 +1568,7 @@ function roseWindow(wall, u, y, k) {
       ].map(([x, yy]) => [k * x, k * yy]),
       u,
       y,
-      0.12,
+      layer.detail,
     );
     const ca = a + Math.PI / 12;
     onWall(
@@ -1553,22 +1580,29 @@ function roseWindow(wall, u, y, k) {
       ]),
       u,
       y,
-      0.12,
+      layer.detail,
     );
   }
-  disc(0.95, 16, pale, 0.14);
+  disc(0.95, 16, pale, layer.top);
 }
 
 // A darker, weathered plinth along the foot of a wall.
 function plinthOn(wall, h = 1.3, color = mix(stone, moss, 0.45)) {
-  onWall(wall, color, rect(0.06, wall.length - 0.06, 0.02, h), 0, 0, 0.02);
+  onWall(
+    wall,
+    color,
+    rect(0.06, wall.length - 0.06, 0.02, h),
+    0,
+    0,
+    layer.foot,
+  );
 }
 
 // Snow lying on a roof: the corners on the roof plane, lifted along n.
 function snowOn(corners, n) {
   face(
     white,
-    corners.map((p) => add(p, scale(n, 0.04))),
+    corners.map((p) => add(p, scale(n, 0.01))),
     n,
   );
 }
@@ -1723,9 +1757,16 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
       [4.6, 0xb7bfcd],
       [3.8, 0x9aa3b5],
     ].forEach(([w, color], i) =>
-      onWall(tf, color, lancet(w, 3 - i * 0.15), tw, 0.02, 0.03 + 0.03 * i),
+      onWall(
+        tf,
+        color,
+        lancet(w, 3 - i * 0.15),
+        tw,
+        0.02,
+        layer.frame + 0.002 * i,
+      ),
     );
-    onWall(tf, 0x3b302d, lancet(2.6, 2.6), tw, 0.02, 0.12);
+    onWall(tf, 0x3b302d, lancet(2.6, 2.6), tw, 0.02, layer.frame + 0.006);
     ledge(tf, 1.27, len - 1.27, 10.6, 0.3, 0.32, course);
     ledge(tf, 1.27, len - 1.27, 20.4, 0.3, 0.32, course);
     for (const u of [0.05, len - 1.25])
@@ -1990,10 +2031,10 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
     [5.6, 0x9aa3b5],
     [4.6, 0x7f889c],
   ].forEach(([w, color], i) =>
-    onWall(pf, color, lancet(w, 3.6 - i * 0.15), 4.6, 0, 0.03 + 0.03 * i),
+    onWall(pf, color, lancet(w, 3.6 - i * 0.15), 4.6, 0, 0.002 + 0.002 * i),
   );
-  onWall(pf, 0x3b302d, lancet(3.4, 3.1), 4.6, 0, 0.15);
-  onWall(pf, 0x9aa3b5, lancet(1.5, 0, 3), 4.6, 9.4, 0.05);
+  onWall(pf, 0x3b302d, lancet(3.4, 3.1), 4.6, 0, 0.01);
+  onWall(pf, 0x9aa3b5, lancet(1.5, 0, 3), 4.6, 9.4, layer.frame);
   pinnacle(0, T + 11.8, front - 1, 0.3, 1.7, 0, stone, true);
   for (const s of [-1, 1]) pinnacle(s * 4.25, T + 8.5, front - 1, 0.32, 4.2);
 
@@ -2045,9 +2086,9 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
       [3.6, 0xa4adbe],
       [2.8, 0x858fa3],
     ].forEach(([w, color], i) =>
-      onWall(tf, color, lancet(w, 2.6), 6, 0, 0.03 + 0.03 * i),
+      onWall(tf, color, lancet(w, 2.6), 6, 0, layer.frame + 0.002 * i),
     );
-    onWall(tf, 0x3b302d, lancet(2, 2.3), 6, 0, 0.12);
+    onWall(tf, 0x3b302d, lancet(2, 2.3), 6, 0, layer.frame + 0.006);
     for (const y of [11.4, 21.3, 31]) {
       if (s > 0) ledge(tf, 0.02, 10.53, y, 0.3, 0.32, course);
       else ledge(tf, 1.47, 11.98, y, 0.3, 0.32, course);
@@ -2111,8 +2152,8 @@ const across = { U: [1, 0, 0], W: [0, 0, 1], at: (u, y, v) => [u, T + y, v] };
     const tier = oct(top + 12.6, 4);
     for (let i = 0; i < 8; i++) {
       const w = wallFrame(tier[i], tier[(i + 1) % 8]);
-      onWall(w, pale, lancet(2.2, 4.6), w.length / 2, 1.2, 0.05);
-      onWall(w, 0x161b2b, lancet(1.7, 4.4), w.length / 2, 1.35, 0.1);
+      onWall(w, pale, lancet(2.2, 4.6), w.length / 2, 1.2, layer.frame);
+      onWall(w, 0x161b2b, lancet(1.7, 4.4), w.length / 2, 1.35, layer.pane);
       const c = ring(cx, 0, cz, 4.85, 8, Math.PI / 8)[i];
       pinnacle(
         c[0],
@@ -2157,14 +2198,21 @@ function belfry(cx, cz, y, r, h, color, from = 2.2) {
   const base = oct(y, r);
   for (let i = 0; i < 8; i++) {
     const w = wallFrame(base[i], base[(i + 1) % 8]);
-    onWall(w, pale, lancet(2.4, h - from - 3.8), w.length / 2, from, 0.05);
+    onWall(
+      w,
+      pale,
+      lancet(2.4, h - from - 3.8),
+      w.length / 2,
+      from,
+      layer.frame,
+    );
     onWall(
       w,
       0x161b2b,
       lancet(1.8, h - from - 4),
       w.length / 2,
       from + 0.2,
-      0.1,
+      layer.pane,
     );
   }
 }
@@ -2248,7 +2296,7 @@ function spire(cx, cz, y, r, h) {
       lancet(0.6, 0.6, 2),
       0.6,
       y0 + 0.25,
-      0.48,
+      0.46,
     );
   }
 }
@@ -2338,7 +2386,7 @@ function paneOn(wall, u, y, ww, hh, trim, chanceLit = 0.18, sill = true) {
       rect(-ww / 2 - 0.22, ww / 2 + 0.22, 0, 0.13),
       u,
       y - 0.3,
-      0.06,
+      layer.frame,
     );
   if (random() < chanceLit) {
     const light = pick(warms);
@@ -2400,7 +2448,7 @@ function towerHouse(x, z, dir, name, w) {
       rect(0.06, w - 0.06, 0.02, 0.7),
       0,
       0,
-      0.02,
+      layer.foot,
     );
     for (const u of [0.07, w - 0.49])
       ledge(wall, u, u + 0.42, 0.72, 0.14, h - 1.1, course);
@@ -2414,8 +2462,8 @@ function towerHouse(x, z, dir, name, w) {
     }
   });
   const front = sides(fr, f, hw, hw)[0];
-  onWall(front, trim, lancet(1.7, 1.6), w / 2, 0.02, 0.05);
-  onWall(front, pick(doors), lancet(1.25, 1.5), w / 2, 0.02, 0.1);
+  onWall(front, trim, lancet(1.7, 1.6), w / 2, 0.02, layer.frame);
+  onWall(front, pick(doors), lancet(1.25, 1.5), w / 2, 0.02, layer.pane);
   return true;
 }
 
@@ -2504,10 +2552,17 @@ function palazzo(x, z, dir, name, w, d) {
           lancet(0.35, 1.1, 2),
           wall.length / 2,
           1.6,
-          0.04,
+          layer.frame,
         );
       else
-        onWall(wall, glass, lancet(0.35, 1.1, 2), wall.length / 2, 1.6, 0.04);
+        onWall(
+          wall,
+          glass,
+          lancet(0.35, 1.1, 2),
+          wall.length / 2,
+          1.6,
+          layer.frame,
+        );
     }
   }
 
@@ -2518,12 +2573,13 @@ function palazzo(x, z, dir, name, w, d) {
   for (let b = 0; b < bays; b++) {
     const u = (b + 0.5) * bay,
       lit = random() < 0.4;
-    onWall(front, trim, lancet(bay - 0.5, 2.0), u, 0.02, 0.04);
-    if (lit) onWall(front, pick(warms), lancet(bay - 0.9, 1.9), u, 0.02, 0.08);
-    else onWall(front, 0x252a38, lancet(bay - 0.9, 1.9), u, 0.02, 0.08);
+    onWall(front, trim, lancet(bay - 0.5, 2.0), u, 0.02, layer.frame);
+    if (lit)
+      onWall(front, pick(warms), lancet(bay - 0.9, 1.9), u, 0.02, layer.pane);
+    else onWall(front, 0x252a38, lancet(bay - 0.9, 1.9), u, 0.02, layer.pane);
     for (let k = 1; k < n; k++) {
       const y = 0.8 + k * storey + 0.8;
-      onWall(front, white, rect(-0.95, 0.95, 0, 0.13), u, y - 0.3, 0.06);
+      onWall(front, white, rect(-0.95, 0.95, 0, 0.13), u, y - 0.3, layer.frame);
       for (const du of [-0.45, 0.45])
         paneOn(front, u + du, y, 0.5, 2.1, trim, 0.2, false);
     }
@@ -2533,7 +2589,14 @@ function palazzo(x, z, dir, name, w, d) {
   for (let k = 1; k < n; k++)
     ledge(front, 0.05, w - 0.05, 0.8 + k * storey + 0.05, 0.2, 0.22, course);
   for (const wall of walls)
-    onWall(wall, plinth, rect(0.06, wall.length - 0.06, 0.02, 0.6), 0, 0, 0.02);
+    onWall(
+      wall,
+      plinth,
+      rect(0.06, wall.length - 0.06, 0.02, 0.6),
+      0,
+      0,
+      layer.foot,
+    );
   for (const wall of [walls[1], walls[3], walls[2]])
     for (let k = 0; k < n; k++) {
       const count = Math.max(2, Math.floor(wall.length / 2.6));
@@ -2599,7 +2662,7 @@ function chapel(x, z, dir, name, w, d) {
   for (const side of [-1, 1]) {
     const nrm = unit(add(scale(fr.U, side * s), [0, 1, 0])),
       at = (u, v) =>
-        add(fr.at(side * u, h + t + (w / 2 - u) * s, v), scale(nrm, 0.04));
+        add(fr.at(side * u, h + t + (w / 2 - u) * s, v), scale(nrm, 0.01));
     face(
       white,
       [
@@ -2632,10 +2695,10 @@ function chapel(x, z, dir, name, w, d) {
     ]),
     w / 2,
     h + 1.9,
-    0.04,
+    0.01,
   );
-  onWall(front, trim, lancet(1.6, 1.5), w / 2, 0.02, 0.05);
-  onWall(front, pick(doors), lancet(1.2, 1.4), w / 2, 0.02, 0.1);
+  onWall(front, trim, lancet(1.6, 1.5), w / 2, 0.02, layer.frame);
+  onWall(front, pick(doors), lancet(1.2, 1.4), w / 2, 0.02, layer.pane);
   for (const wall of walls)
     onWall(
       wall,
@@ -2643,7 +2706,7 @@ function chapel(x, z, dir, name, w, d) {
       rect(0.06, wall.length - 0.06, 0.02, 0.8),
       0,
       0,
-      0.02,
+      layer.foot,
     );
 
   // Buttresses and tall lights along the sides.
@@ -2764,7 +2827,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
   // Snow on the upper half of both slopes, a little above the slates.
   for (const side of [-1, 1]) {
     const nrm = unit(add(scale(fr.U, side * s), [0, 1, 0])),
-      at = (u, v) => add(fr.at(side * u, roofY(u), v), scale(nrm, 0.04)),
+      at = (u, v) => add(fr.at(side * u, roofY(u), v), scale(nrm, 0.01)),
       [u0, u1, v0, v1] = [
         0.06,
         (w / 2 + o) * 0.42,
@@ -2782,7 +2845,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       rect(-ww / 2 - 0.22, ww / 2 + 0.22, 0, 0.13),
       u,
       y - 0.3,
-      0.06,
+      layer.frame,
     );
     if (random() < 0.18) {
       const light = pick(warms);
@@ -2807,7 +2870,14 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
 
   // A darker plinth, weathered at the foot of every wall.
   for (const wall of [frontWall, backWall, left, right])
-    onWall(wall, plinth, rect(0.06, wall.length - 0.06, 0.02, 0.7), 0, 0, 0.02);
+    onWall(
+      wall,
+      plinth,
+      rect(0.06, wall.length - 0.06, 0.02, 0.7),
+      0,
+      0,
+      layer.foot,
+    );
 
   // Pilasters at the front corners, string courses between the floors.
   ledge(frontWall, 0.03, 0.5, 0.02, 0.25, h - 0.6, course);
@@ -2840,7 +2910,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       if (!k) continue;
       const yc = 0.6 + k * storey + 0.15;
       if (!isFront)
-        onWall(wall, course, rect(0.05, w - 0.05, 0, 0.18), 0, yc, 0.03);
+        onWall(wall, course, rect(0.05, w - 0.05, 0, 0.18), 0, yc, layer.foot);
       else if (!(balcony && k === 2))
         ledge(wall, 0.52, w - 0.52, yc, 0.18, 0.22, course);
     }
@@ -2857,7 +2927,7 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
       ]),
       w / 2,
       h + (w / 2) * s * 0.72,
-      0.05,
+      layer.frame,
     );
   }
 
@@ -2867,8 +2937,8 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
     W: f,
     at: (u, y, v) => add(frontWall.at(u, y), scale(f, v)),
   };
-  onWall(frontWall, trim, lancet(1.9, 1.7), w / 2, 0.02, 0.05);
-  onWall(frontWall, pick(doors), lancet(1.4, 1.6), w / 2, 0.02, 0.1);
+  onWall(frontWall, trim, lancet(1.9, 1.7), w / 2, 0.02, layer.frame);
+  onWall(frontWall, pick(doors), lancet(1.4, 1.6), w / 2, 0.02, layer.pane);
   cube(
     lf,
     w / 2 - 1.1,
@@ -2967,17 +3037,18 @@ function house(x, z, dir, name, { floors = [3, 5], back = true, size } = {}) {
   // and now and then a lantern on the wall.
   const along = Math.max(2, Math.floor(d / 2.6));
   for (const wall of [left, right, backWall]) {
-    for (let k = 1; k < n; k++)
+    // The back wall has its courses already, with its windows.
+    for (let k = 1; wall !== backWall && k < n; k++)
       onWall(
         wall,
         course,
         rect(0.5, wall.length - 0.5, 0, 0.18),
         0,
         0.6 + k * storey + 0.15,
-        0.03,
+        layer.foot,
       );
     for (const u of [0.06, wall.length - 0.45])
-      onWall(wall, course, rect(u, u + 0.39, 0.72, h - 1), 0, 0, 0.025);
+      onWall(wall, course, rect(u, u + 0.39, 0.72, h - 1), 0, 0, layer.foot);
   }
   if (random() < 0.3) {
     const wall = random() < 0.5 ? left : right,
@@ -3221,14 +3292,15 @@ function lakeside(x, z, clock) {
   }
 }
 
+// The hands are white and share one plane; the hub covers their feet.
 function dial(wall, u, y) {
   const point = (a, r) => [r * Math.sin(a), r * Math.cos(a)];
   for (const [r, color, off] of [
-    [2.22, pale, 0.04],
-    [2.08, iron, 0.06],
-    [1.69, lamp, 0.08],
-    [1.62, 0x29365a, 0.1],
-    [0.32, lamp, 0.19],
+    [2.22, pale, 0.002],
+    [2.08, iron, 0.004],
+    [1.69, lamp, 0.006],
+    [1.62, 0x29365a, 0.008],
+    [0.32, lamp, 0.012],
   ])
     onWall(
       wall,
@@ -3250,12 +3322,12 @@ function dial(wall, u, y) {
       ],
       u,
       y,
-      0.12,
+      0.006,
     );
   }
-  for (const [a, r, off] of [
-    [-0.93, 1.15, 0.14],
-    [0.85, 1.56, 0.16],
+  for (const [a, r] of [
+    [-0.93, 1.15],
+    [0.85, 1.56],
   ])
     onWall(
       wall,
@@ -3263,7 +3335,7 @@ function dial(wall, u, y) {
       [point(a - 1.57, 0.11), point(a, r), point(a + 1.57, 0.11)],
       u,
       y,
-      off,
+      0.01,
     );
 }
 
@@ -3304,7 +3376,14 @@ function arcade(f, count, span, spring, rise, depth, base, covered = false) {
         );
         tracery(panel, 0, spring + 0.4, 1.12, 4.1, glass, pale);
         for (const y of [spring, top - 1, top - 0.22])
-          onWall(panel, pale, rect(-pier / 2, pier / 2, 0, 0.19), 0, y, 0.04);
+          onWall(
+            panel,
+            pale,
+            rect(-pier / 2, pier / 2, 0, 0.19),
+            0,
+            y,
+            layer.frame,
+          );
       }
     }
     const [x, , z] = f.at(u, 0, 0);
@@ -3347,7 +3426,7 @@ function arcade(f, count, span, spring, rise, depth, base, covered = false) {
           ],
           0,
           0,
-          0.035,
+          0.01,
         );
       }
       onWall(
@@ -3361,16 +3440,23 @@ function arcade(f, count, span, spring, rise, depth, base, covered = false) {
         ],
         0,
         spring + rise + 0.37,
-        0.065,
+        layer.frame,
       );
       if (count === 1) {
-        onWall(wall, white, rect(-half, half, 0, 0.11), 0, top - 0.11, 0.02);
+        onWall(
+          wall,
+          white,
+          rect(-half, half, 0, 0.11),
+          0,
+          top - 0.11,
+          layer.foot,
+        );
         for (const sign of [-1, 1]) {
           const u = sign * half * 0.76;
           for (const [r, color, off] of [
-            [0.67, pale, 0.04],
-            [0.56, iron, 0.06],
-            [0.23, lamp, 0.08],
+            [0.67, pale, 0.01],
+            [0.56, iron, 0.02],
+            [0.23, lamp, 0.03],
           ])
             onWall(
               wall,
@@ -3746,7 +3832,7 @@ for (const [x, z] of [
   const base = oct(0.96, 1.5);
   for (let i = 0; i < 8; i++) {
     const w = wallFrame(base[i], base[(i + 1) % 8]);
-    onWall(w, 0x46506a, lancet(0.75, 0.9, 3), w.length / 2, 0.35, 0.04);
+    onWall(w, 0x46506a, lancet(0.75, 0.9, 3), w.length / 2, 0.35, layer.frame);
   }
   const top = oct(3.9, 1.75);
   for (let i = 0; i < 8; i += 2) {
@@ -3843,7 +3929,7 @@ function tower(u0, u1, a, half, h, roof) {
       p1 = at(u, n * half),
       w = wallFrame([p0[0], 0, p0[1]], [p1[0], 0, p1[1]]);
     for (const y of [h * 0.45, h * 0.75])
-      onWall(w, 0x232a3c, lancet(0.5, 1.2, 2), w.length / 2, y, 0.05);
+      onWall(w, 0x232a3c, lancet(0.5, 1.2, 2), w.length / 2, y, layer.frame);
   }
 }
 
@@ -3900,7 +3986,7 @@ function tower(u0, u1, a, half, h, roof) {
         rect(0.06, outside.length - 0.06, 0.02, 1.6),
         0,
         0,
-        0.02,
+        layer.foot,
       );
       ledge(
         outside,
@@ -4050,7 +4136,7 @@ function tower(u0, u1, a, half, h, roof) {
       plinthOn(w, 1.6, mix(wallStone, moss, 0.5));
       if (i % 2 === 0) masonry(w, wallStone, gh - 1, true);
       for (const y of i % 2 ? [11.5] : [6, 11])
-        onWall(w, 0x232a3c, lancet(0.5, 1.4, 2), w.length / 2, y, 0.05);
+        onWall(w, 0x232a3c, lancet(0.5, 1.4, 2), w.length / 2, y, layer.frame);
       ledge(w, 0.3, w.length - 0.3, gh - 1.4, 0.55, 0.7, wallStone);
       const count = Math.floor((w.length - 0.8) / 1.1);
       for (let c = 0; c < count; c++) {
@@ -4168,7 +4254,7 @@ function tower(u0, u1, a, half, h, roof) {
       const [u0, u1] = [us[i] + 0.02, us[i + 1] - 0.02],
         db = vault(u1) - vault(u0),
         nrm = unit([db, -(u1 - u0), 0]),
-        p = (u, z) => add([u, vault(u), z], scale(nrm, 0.03));
+        p = (u, z) => add([u, vault(u), z], scale(nrm, 0.01));
       face(0x7d8290, [p(u0, za), p(u1, za), p(u1, zb), p(u0, zb)], nrm);
     }
   const front = wallAt(-5, gz0 + 0.5, 5, gz0 + 0.5, 0);
@@ -4206,7 +4292,7 @@ function tower(u0, u1, a, half, h, roof) {
       ],
       u,
       y,
-      0.04,
+      layer.frame,
     );
     onWall(
       front,
@@ -4220,7 +4306,7 @@ function tower(u0, u1, a, half, h, roof) {
       ],
       u,
       y,
-      0.08,
+      layer.pane,
     );
     onWall(
       front,
@@ -4231,7 +4317,7 @@ function tower(u0, u1, a, half, h, roof) {
       }),
       u,
       y,
-      0.12,
+      layer.detail,
     );
   }
 

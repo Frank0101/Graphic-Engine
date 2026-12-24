@@ -17,6 +17,10 @@ import {
 const model = createWorld("vespro");
 const { poly, disk, doubleSided, boundary, background, save } = model;
 
+// Flat details stand off what is behind them by this much for each layer. Two
+// layers stay within 1 cm of the wall, so they need only one side.
+const layer = 0.005;
+
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
 
@@ -84,17 +88,19 @@ const flatZ = (col, x0, x1, y0, y1, z) =>
 const flat = (col, x0, x1, z0, z1, y = 0) =>
   poly(col, [x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]);
 
-// Flat pointed arch facing -Z, height h. The sides rise to 72% of it.
-function lancet(x, y, z, w, h, col) {
-  const s = y + h * 0.72;
+// Flat pointed arch facing -Z, height h. The sides rise to 72% of it. On a
+// tapering wall it leans back by lean metres for each one it rises.
+function lancet(x, y, z, w, h, col, lean = 0) {
+  const s = y + h * 0.72,
+    zs = z + lean * h * 0.72;
   poly(
     col,
     [x - w / 2, y, z],
     [x + w / 2, y, z],
-    [x + w / 2, s, z],
-    [x - w / 2, s, z],
+    [x + w / 2, s, zs],
+    [x - w / 2, s, zs],
   );
-  poly(col, [x - w / 2, s, z], [x + w / 2, s, z], [x, y + h, z]);
+  poly(col, [x - w / 2, s, zs], [x + w / 2, s, zs], [x, y + h, z + lean * h]);
 }
 
 // ── Sky ─────────────────────────────────────────────────────────────
@@ -208,13 +214,19 @@ const stone = [0x414052, 0x292a3b, 0x212437, 0x37354a],
 // ── Towers ──────────────────────────────────────────────────────────
 // Tapering hexagonal tower of radius r, with its top at height h.
 function tower(x, z, r, h) {
-  prism(x, z, 6, r, r * 0.87, 0, h, stone);
-  prism(x, z, 6, r * 1.1, r * 1.1, h - 0.3, h + 0.18, trim);
+  // Shaft and collar need no lid: the collar and the roof close them.
+  prism(x, z, 6, r, r * 0.87, 0, h, stone, false);
+  prism(x, z, 6, r * 1.1, r * 1.1, h - 0.3, h + 0.18, trim, false);
   const top = h + 0.18 + r * 3.8;
   pyramid(ring(x, z, r * 1.22, h + 0.18, 6), [x, top, z], slate);
   pyramid(ring(x, z, r * 0.12, top - 0.18, 4), [x, top + 1.02, z], gold);
+
+  // The windows follow the front wall, which leans back towards the top.
+  const apothem = r * Math.cos(30 * deg),
+    lean = (apothem * 0.13) / h,
+    front = z - apothem + lean * (h - 2.1) - layer;
   for (const s of [-1, 1])
-    lancet(x + s * r * 0.31, h - 2.1, z - r * 0.89, r * 0.24, 1.44, gold);
+    lancet(x + s * r * 0.31, h - 2.1, front, r * 0.24, 1.44, gold, lean);
   prism(x, z, 6, r, r, h - 2.4, h - 2.1, band);
   for (const s of [-1, 1])
     pyramid(ring(x + s * r, z, r * 0.27, h, 4), [x + s * r, h + 1.2, z], slate);
@@ -242,8 +254,9 @@ for (const [x, z, r, h] of [
   [-7.2, 15, 0.9, 9.6],
   [-3, 9.3, 1.14, 9.9],
   [3, 9.3, 1.14, 9.9],
-  [-3.3, -2.7, 1.05, 7.2],
-  [3.3, -2.7, 1.05, 7.2],
+  // 1 cm higher than the band of the house beside them.
+  [-3.3, -2.7, 1.05, 7.21],
+  [3.3, -2.7, 1.05, 7.21],
 ])
   tower(x, z, r, h);
 
@@ -270,14 +283,14 @@ boundary(() => {
   flat(ground, -48, 48, -46.5, -16.5);
 });
 for (let z = -16.5; z < 18; z += 1.5) {
-  flat(kerb, -2.4, -2.25, z, z + 1.5, 0.012);
-  flat(kerb, 2.25, 2.4, z, z + 1.5, 0.012);
+  flat(kerb, -2.4, -2.25, z, z + 1.5, 0.01);
+  flat(kerb, 2.25, 2.4, z, z + 1.5, 0.01);
 }
 
 // The road out of the village.
 flat(street, -2.4, 2.4, -33, -16.5, 0.006);
-flat(kerb, -2.4, -2.25, -33, -16.5, 0.018);
-flat(kerb, 2.25, 2.4, -33, -16.5, 0.018);
+flat(kerb, -2.4, -2.25, -33, -16.5, 0.01);
+flat(kerb, 2.25, 2.4, -33, -16.5, 0.01);
 
 // ── Houses ──────────────────────────────────────────────────────────
 // A 3 x 3.3 m house with its front at z0, walls up to h and a gabled roof.
@@ -306,9 +319,11 @@ function house(x0, z0, h, side, details) {
     [stone, trim, trim, trim, stone, trim, trim],
   );
 
-  // Gables and roof are thin, as the roofs of real houses.
+  // Gables and roof are thin, as the roofs of real houses. The front gable
+  // stands behind the back of the corner posts.
+  const gable = z0 + layer;
   doubleSided(() => {
-    poly(band, [x0, h, z0], [x1, h, z0], [x, top, z0]);
+    poly(band, [x0, h, gable], [x1, h, gable], [x, top, gable]);
     poly(band, [x0, h, z1], [x, top, z1], [x1, h, z1]);
     poly(
       slate[3],
@@ -326,17 +341,17 @@ function house(x0, z0, h, side, details) {
     );
   });
   box(x + 0.645, x + 1.155, z0 + 1.95, z0 + 2.55, h, h + 2.1, stone);
-  lancet(x, 0, z0 - 0.03, 0.96, 1.8, dark);
+  lancet(x, 0, z0 - layer, 0.96, 1.8, dark);
   for (const [u, col] of [
     [-0.9, gold],
     [0, dark],
     [0.9, gold],
   ])
-    lancet(x + u, h - 1.5, z0 - 0.06, 0.342, 1.08, col);
-  lancet(x, h + 0.18, z0 - 0.06, 0.45, 1.05, gold);
+    lancet(x + u, h - 1.5, z0 - layer, 0.342, 1.08, col);
+  lancet(x, h + 0.18, gable - layer, 0.45, 1.05, gold);
   for (const u of [x0 + 0.09, x1 - 0.09])
     box(u - 0.0825, u + 0.0825, z0 - 0.135, z0, 0, h + 0.3, slate);
-  const wall = side < 0 ? x1 + 0.024 : x0 - 0.024;
+  const wall = side < 0 ? x1 + layer : x0 - layer;
   for (const u of [-0.9, 0, 0.9]) {
     const a = [wall, 2.1, z0 + 1.65 + u - 0.162],
       b = [wall, 2.1, z0 + 1.65 + u + 0.162],
@@ -346,12 +361,12 @@ function house(x0, z0, h, side, details) {
     else poly(gold, a, d, c, b);
   }
   if (!details) return;
-  const z = z0 - 0.09;
+  const z = z0 - 2 * layer;
   for (const u of [-0.9, 0, 0.9])
     flatZ(dark, x + u - 0.0204, x + u + 0.0204, h - 1.5, h - 0.54, z);
   for (const u of [-0.384, 0.384])
     flatZ(trim, x + u - 0.0258, x + u + 0.0258, 0, 1.2, z);
-  disk(x, h + 0.45, z, 0.183, 0xab4f2b, 8);
+  disk(x, h + 0.45, gable - 2 * layer, 0.183, 0xab4f2b, 8);
 }
 for (const [x0, z0, h, side, details] of [
   [-6.6, -11.55, 5.4, -1, true],
@@ -381,7 +396,8 @@ for (const s of [-1, 1]) {
     -3,
   ];
   doubleSided(() => {
-    for (let k = 0; k < 6; k++)
+    // The first two bands would stay inside the tower.
+    for (let k = 2; k < 6; k++)
       poly(
         k % 2 ? band : trim,
         arc(k, 0),
@@ -395,25 +411,27 @@ for (const s of [-1, 1]) {
     box(x - 1.095, x + 1.095, -3.675, -1.725, y, y + 0.105, trim);
 }
 
-// Banners on the bridge towers.
+// Banners on the bridge towers, a cloth with two emblems over each other.
 // Flat: save() decides which pieces are drawn on both sides.
 function banner(x) {
-  flatZ(0x982534, x - 0.45, x + 0.45, 3, 6, -3.9);
-  poly(0x982534, [x + 0.45, 3, -3.9], [x - 0.45, 3, -3.9], [x, 2.1, -3.9]);
-  flatZ(gold, x - 0.027, x + 0.027, 3, 5.4, -4.02);
-  disk(x, 4.5, -4.05, 0.252, gold, 8);
-  disk(x, 4.5, -4.08, 0.174, 0x982534, 8);
-  flatZ(0xffeb98, x - 0.033, x + 0.033, 3.3, 5.7, -4.14);
-  disk(x, 4.8, -4.17, 0.264, gold, 8);
-  disk(x, 4.8, -4.2, 0.183, 0x8c192e, 8);
+  // Every layer lies partly on the bare cloth: six of them fit in 1 cm.
+  const at = (n) => -3.9 - n * 0.0016;
+  flatZ(0x982534, x - 0.45, x + 0.45, 3, 6, at(0));
+  poly(0x982534, [x + 0.45, 3, at(0)], [x - 0.45, 3, at(0)], [x, 2.1, at(0)]);
+  flatZ(gold, x - 0.027, x + 0.027, 3, 5.4, at(1));
+  disk(x, 4.5, at(2), 0.252, gold, 8);
+  disk(x, 4.5, at(3), 0.174, 0x982534, 8);
+  flatZ(0xffeb98, x - 0.033, x + 0.033, 3.3, 5.7, at(4));
+  disk(x, 4.8, at(5), 0.264, gold, 8);
+  disk(x, 4.8, at(6), 0.183, 0x8c192e, 8);
   for (const u of [-0.384, 0.384])
-    flatZ(gold, x + u - 0.0144, x + u + 0.0144, 3, 6, -4.14);
+    flatZ(gold, x + u - 0.0144, x + u + 0.0144, 3, 6, at(1));
 }
 banner(-2.67);
 banner(2.67);
 
 // ── Well ────────────────────────────────────────────────────────────
-prism(-1.5, 2.7, 10, 1.05, 1.05, 0, 0.6, stone);
+prism(-1.5, 2.7, 10, 1.05, 1.05, 0, 0.6, stone, false);
 prism(-1.5, 2.7, 10, 1.14, 1.14, 0.6, 0.78, trim);
 prism(-1.5, 2.7, 10, 0.93, 0.93, 0.78, 0.804, dark);
 for (const x of [-2.4, -0.6])
@@ -424,11 +442,13 @@ pyramid(ring(-1.5, 2.7, 1.5, 2.1, 6), [-1.5, 3.3, 2.7], slate);
 for (let k = 0; k < 5; k++)
   for (const x of [-2.37, 2.37]) {
     const z = -12.3 + 3.9 * k;
-    prism(x, z, 4, 0.18, 0.0864, 0, 1.5, slate);
+    prism(x, z, 4, 0.18, 0.0864, 0, 1.5, slate, false);
     prism(x, z, 4, 0.3, 0.186, 1.5, 1.83, trim);
     pyramid(ring(x, z, 0.204, 1.8, 5), [x, 2.61, z], 0xffb735);
+
+    // Its base is 1 cm above that of the outer flame.
     pyramid(
-      ring(x - 0.06, z - 0.084, 0.156, 1.8, 4),
+      ring(x - 0.06, z - 0.084, 0.156, 1.81, 4),
       [x - 0.06, 2.31, z - 0.084],
       0xffeb98,
     );
@@ -439,7 +459,7 @@ const stones = [0x483e4c, 0x524653, 0x564551, 0x65505a];
 [...selciato].forEach((tone, n) => {
   const x = -2.25 + 0.75 * (n % 6),
     z = -15 + 0.6 * Math.floor(n / 6);
-  flat(stones[tone], x, x + 0.72, z, z + 0.561, 0.024);
+  flat(stones[tone], x, x + 0.72, z, z + 0.561, layer);
 });
 
 // ── The luminous tree ───────────────────────────────────────────────
@@ -595,16 +615,24 @@ for (const s of [-1, 1]) {
 
 // ── Gate ────────────────────────────────────────────────────────────
 box(-3.15, 3.15, 7.95, 10.65, 0, 8.4, stone);
-lancet(0, 0, 7.8, 3.6, 6.3, dark);
-lancet(0, 0, 7.74, 2.88, 5.4, 0x753d36);
-lancet(0, 0, 7.68, 2.58, 5.1, dark);
+const front = (n) => 7.95 - n * layer;
+lancet(0, 0, front(1), 3.6, 6.3, dark);
+lancet(0, 0, front(2), 2.88, 5.4, 0x753d36);
+lancet(0, 0, front(3), 2.58, 5.1, dark);
 
-// Rose window with eight small stars.
-disk(0, 6.9, 7.5, 0.9, gold, 12);
-disk(0, 6.9, 7.44, 0.72, 0x9f3d32, 12);
+// Rose window with eight small stars, right over the tip of the arch.
+disk(0, 7.2, front(1), 0.9, gold, 12);
+disk(0, 7.2, front(2), 0.72, 0x9f3d32, 12);
 for (let k = 0; k < 8; k++) {
   const a = (90 - 45 * k) * deg;
-  disk(0.48 * Math.cos(a), 6.9 + 0.48 * Math.sin(a), 7.35, 0.159, 0xffeb98, 5);
+  disk(
+    0.48 * Math.cos(a),
+    7.2 + 0.48 * Math.sin(a),
+    front(3),
+    0.159,
+    0xffeb98,
+    5,
+  );
 }
 
 console.log(

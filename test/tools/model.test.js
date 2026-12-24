@@ -205,6 +205,29 @@ test("A supported double-sided panel becomes single-sided before validation", (t
   assert.doesNotMatch(report, /AVVISO/);
 });
 
+test("A panel hanging off its wall is drawn on both sides", (t) => {
+  assert.match(
+    fixture(t, "hangingPanel").run(),
+    /AVVISO decorazioni staccate: 1 · piane, .* \(.* · a 10 cm \(massimo 2\) da ciò che ha dietro/,
+  );
+});
+
+test("A panel too far off its wall to be a decoration says how far it is", (t) => {
+  const model = createModel();
+  model.box(0, 0, 20, 4, 4, 2, 1, 2, 3);
+  model.panel(0, 1, 18.5, 1, 1, 4);
+  assert.match(
+    fixture(t, model).run(),
+    /INFO convertiti a due facce: 2 .*· a 50 cm da un altro pezzo/,
+  );
+});
+
+test("A door that ends on the same line as its frame is laid on it", (t) => {
+  const log = fixture(t, "doorsOnFrames").run();
+  assert.doesNotMatch(log, /AVVISO/);
+  assert.match(log, /convertiti a due facce: 0,/);
+});
+
 test("A chain of overlapping boxes loses both buried bases in one pass", (t) => {
   const { run } = fixture(t, "chain");
   const report = run();
@@ -366,7 +389,7 @@ test("Coplanar faces are drawn in file order: covered ones are left out", (t) =>
   );
   assert.match(
     covered,
-    /INFO convertiti a due facce: 2 \(.*· pezzo piano visibile/,
+    /INFO convertiti a due facce: 2 · piani, senza niente .*· niente entro 1 m/,
   );
   const offset = fixture(t, "offsetPanel").run();
   assert.match(offset, /coperti: 0,.*triangoli: 4$/);
@@ -411,7 +434,7 @@ test("A centimetre of overhang on each side warns without changing the trim", (t
     log,
     /AVVISO quasi appoggiati: 2 .*copertura del pezzo 99\.875% · residuo 0\.02 m²/,
   );
-  assert.match(log, /INFO convertiti a due facce: 2 \(.*→/);
+  assert.match(log, /INFO convertiti a due facce: 2 · .* \(.*→/);
   for (const line of readFileSync(file, "utf8").trim().split("\n").slice(-2))
     assert.match(line, /,2$/);
 });

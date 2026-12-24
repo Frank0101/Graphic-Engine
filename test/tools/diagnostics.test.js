@@ -217,6 +217,7 @@ test("CLI bounds filter the construction reports", (t) => {
       model.poly(0x010203,b,a,[10,1,20]);
     });
     model.poly(0x010203,[9,2,20],[9,2,20],[9,3,20]);
+    model.poly(0x010203,[20,0,20],[21,0,20],[20,1,20]);
     model.save(process.argv[2]);
     console.log(process.argv[2]);
   `,
@@ -246,7 +247,11 @@ test("CLI bounds filter the construction reports", (t) => {
   assert.ok(full.stdout.trim() && !existsSync(full.stdout.trim()));
 
   // Without groups, each example names the generator line that drew it.
-  assert.match(run().stderr, /9,3,20 · sample\.js:\d+/);
+  const every = run().stderr;
+  assert.match(every, /9,3,20 · sample\.js:\d+/);
+
+  // So does a face drawn after the first report.
+  assert.match(every, /convertiti a due facce: 1 .*· sample\.js:\d+/);
   assert.equal(run("--bounds", "10", "5", "20", "20").status, 1);
 });
 

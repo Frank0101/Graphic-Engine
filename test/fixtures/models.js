@@ -130,7 +130,7 @@ export function pavilion(gap, trim = false) {
 const fixtures = {
   overhangingTrim({ box, panel }) {
     box(0, 0, 20, 15.98, 4, 2, ...colors);
-    panel(0, 1, 18.9, 16, 1, stone);
+    panel(0, 1, 18.99, 16, 1, stone);
   },
   almostBuried(model) {
     wall(model);
@@ -185,12 +185,12 @@ const fixtures = {
     panel(0, 1.5, 20, 1, 1, shadow);
   },
 
-  // The bases of two crossing boxes overlap. With a floor 30 cm below, as
-  // for a window on a wall, nothing can see them.
+  // The bases of two crossing boxes overlap. With a floor a centimetre below,
+  // as for a window on a wall, nothing can see them.
   crossingBoxes(model, floor = false) {
     model.box(0, 0.3, 20, 2, 1, 2, stone, stone, stone);
     model.box(1, 0.3, 20.5, 2, 1.2, 2, shadow, shadow, shadow);
-    if (floor) model.paving(0.5, 20, 6, 6, 0, stone);
+    if (floor) model.paving(0.5, 20, 6, 6, 0.29, stone);
   },
   boxesOverFloor(model) {
     fixtures.crossingBoxes(model, true);
@@ -198,11 +198,11 @@ const fixtures = {
 
   // A small box inside a larger one: nothing of it is ever seen.
   // A double-sided wall with a block flush behind it, of another colour.
-  // A panel 30 cm in front hides where they overlap, as for a window.
+  // A panel a centimetre in front hides where they overlap, as for a window.
   wallOverBlock({ box, doubleSided, panel }, screen = false) {
     doubleSided(() => panel(0, 0, 20, 4, 4, stone));
     box(0, 1, 20.5, 1, 1, 1, shadow, shadow, shadow);
-    if (screen) panel(0, 0.5, 19.7, 2, 2, top);
+    if (screen) panel(0, 0.5, 19.99, 2, 2, top);
   },
   screenedWall(model) {
     fixtures.wallOverBlock(model, true);
@@ -401,10 +401,10 @@ const fixtures = {
     wall(model);
     const rim = (i) => {
       const x = i / 6 - 1;
-      return [x, 2 + 1.24 * (1 - Math.abs(x)) ** 0.63, 18.97];
+      return [x, 2 + 1.24 * (1 - Math.abs(x)) ** 0.63, 18.99];
     };
     for (let i = 0; i < 12; i++)
-      model.poly(stone, [0, 2, 18.97], rim(i), rim(i + 1));
+      model.poly(stone, [0, 2, 18.99], rim(i), rim(i + 1));
   },
   relief,
   supportedRelief(model) {
@@ -440,7 +440,33 @@ const fixtures = {
   },
   supportedPanel(model) {
     wall(model);
-    model.doubleSided(() => model.panel(0, 1, 18.95, 1, 1, 0xffffff));
+    model.doubleSided(() => model.panel(0, 1, 18.99, 1, 1, 0xffffff));
+  },
+
+  // The same panel 10 cm off the wall: its back can be seen from the side.
+  hangingPanel(model) {
+    wall(model);
+    model.panel(0, 1, 18.9, 1, 1, 0xffffff);
+  },
+
+  // Doors on their frames, both on walls turned every way: door and frame
+  // end on the same line below, and rounding leaves a sliver between them.
+  doorsOnFrames({ box, local, poly }) {
+    const arch = (color, w, h, z) =>
+      poly(
+        color,
+        [-w, 0.02, z],
+        [w, 0.02, z],
+        [w, h, z],
+        [0, h + w, z],
+        [-w, h, z],
+      );
+    for (let i = 0; i < 40; i++)
+      local(8.13 * i, 20.37, 0.1 + 0.07 * i, () => {
+        box(0, 0, 0, 4, 4, 2, ...colors);
+        arch(stone, 0.95, 1.7, -1.01);
+        arch(shadow, 0.7, 1.6, -1.02);
+      });
   },
   chain({ box }) {
     box(0, 0, 20, 6, 4, 6, ...colors);

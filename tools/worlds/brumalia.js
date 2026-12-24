@@ -514,14 +514,15 @@ function hut(x, z, a, name) {
       );
     }
 
-    // The lit shop, laid on the front wall, with the goods on its shelves.
+    // The lit shop, laid 1 cm off the front wall, with the goods on its
+    // shelves 1 cm further.
     face(
       0xffcf7a,
       [
-        P(-1.6, 1.0, -d - 0.03),
-        P(1.6, 1.0, -d - 0.03),
-        P(1.6, 2.15, -d - 0.03),
-        P(-1.6, 2.15, -d - 0.03),
+        P(-1.6, 1.0, -d - 0.01),
+        P(1.6, 1.0, -d - 0.01),
+        P(1.6, 2.15, -d - 0.01),
+        P(-1.6, 2.15, -d - 0.01),
       ],
       [0, 0, -1],
       true,
@@ -533,10 +534,10 @@ function hut(x, z, a, name) {
         face(
           pick(shop),
           [
-            P(u, y, -d - 0.05),
-            P(u + w, y, -d - 0.05),
-            P(u + w, y + hh, -d - 0.05),
-            P(u, y + hh, -d - 0.05),
+            P(u, y, -d - 0.02),
+            P(u + w, y, -d - 0.02),
+            P(u + w, y + hh, -d - 0.02),
+            P(u, y + hh, -d - 0.02),
           ],
           [0, 0, -1],
           true,
@@ -710,20 +711,18 @@ function gnome(x, z, a, size, name, y = 0) {
     const at = (u, v, w) => [u * size, y + v * size, w * size];
     const section = (height, radius, sides = 10) =>
       ring(0, y + height * size, 0, radius * size, sides);
-    for (const u of [-0.1, 0.1])
+
+    // Only the toes of the boots come out of the coat.
+    for (const u of [-0.085, 0.085])
       oval(
-        at(u, 0.04, -0.2),
-        [0.08 * size, 0.06 * size, 0.12 * size],
+        at(u, 0.04, -0.19),
+        [0.08 * size, 0.06 * size, 0.13 * size],
         0x3a2a22,
         6,
         3,
       );
     loft(
-      [
-        ring(0, y - 0.02, 0, 0.27 * size, 10),
-        section(0.3, 0.24),
-        section(0.55, 0.17),
-      ],
+      [section(-0.03, 0.27), section(0.34, 0.229), section(0.55, 0.17)],
       coat,
       false,
       false,
@@ -732,9 +731,10 @@ function gnome(x, z, a, size, name, y = 0) {
 
     // A beard spreading down over the coat; the coat and the hat go into
     // the white brim, which closes them, and the snow or the ice closes the
-    // coat below.
+    // coat below. The beard covers the front of the coat above its middle
+    // ring, and its upper corners end inside the brim.
     const beard = ring(0, 0, 0, 1, 10).map(([x, , z]) =>
-      at(0.17 * x, 0.57, -0.14 + 0.1 * z),
+      at(0.16 * x, 0.57, -0.14 + 0.1 * z),
     );
     loft([[at(0, 0.12, -0.3)], beard], 0xf2f2f6);
     const tip = at(lean, 1.2, 0.12);
@@ -927,7 +927,8 @@ for (let i = 0; i < 9; i++) {
   const a = -Math.PI / 2 + between(-1.1, 1.1),
     r = between(5.5, 8),
     x = r * Math.cos(a),
-    z = 50 + r * Math.sin(a),
+    // The fourth stands behind a bigger one, not inside it.
+    z = 50 + r * Math.sin(a) + (i === 3 ? 0.4 : 0),
     w = between(0.5, 0.9),
     h = between(0.4, 0.8),
     [paper, ribbon] = pick([

@@ -9,6 +9,7 @@ import {
   cross,
   decimals,
   det,
+  laidGap,
   newell,
   normal,
   point,
@@ -34,6 +35,12 @@ export function createWorld(id, options = {}) {
   });
   const { spawn } = entry;
   return createModel({ ...options, eye: [spawn.x, -spawn.y, spawn.z] });
+}
+
+// A distance past laidGap, that rounding must not show as laidGap itself.
+function centimetres(d) {
+  const cm = +(100 * d).toFixed(2);
+  return cm > 100 * laidGap ? cm + " cm" : "poco più di " + cm + " cm";
 }
 
 // shadePolygon: optional color adjustment using world coordinates before triangulation.
@@ -163,6 +170,10 @@ export function createModel({ eye, shadePolygon } = {}) {
     if (points.length < 3)
       throw Error("ERRORE Poligono con meno di tre vertici");
 
+    // Named first: a report made while drawing must not look among the faces,
+    // still incomplete.
+    if (sites) drawing = callSite();
+
     // A corner that rounds to the vertex before it, or the last one to the
     // first, is left out: the polygon keeps its shape and its first point.
     const drawn = points.map(transform),
@@ -185,7 +196,6 @@ export function createModel({ eye, shadePolygon } = {}) {
       first = faces.length;
     if (shadePolygon && worldPoints.length > 2)
       color = shadePolygon(color, worldPoints);
-    if (sites) drawing = callSite();
     folded(worldPoints);
     for (let i = 2; i < indices.length; i++) {
       const t = [indices[0], indices[i - 1], indices[i]];
@@ -360,6 +370,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         laid,
         turned,
         pieces,
+        farthest,
         blind,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
@@ -579,14 +590,7 @@ export function createModel({ eye, shadePolygon } = {}) {
     );
     const promoted = [];
     F.forEach((f, i) => {
-      if (!gone.has(f) && f[6] === 2) {
-        promoted.push(i);
-        reportPiece(
-          "convertiti a due facce",
-          [corners(f)],
-          "pezzo piano visibile da entrambi i lati",
-        );
-      }
+      if (!gone.has(f) && f[6] === 2) promoted.push(i);
     });
     twoSided.forEach((f, i) => {
       if (gone.has(f)) sunk.add(i);
@@ -605,14 +609,68 @@ export function createModel({ eye, shadePolygon } = {}) {
     const finalPieces = promoted.length
       ? pieces(sunk, promoted)
       : originalPieces.filter((p) => !p.shut && twoSided[p.list[0]][6] === 2);
-    for (const { list, closed, near } of finalPieces) {
+    for (const { list, closed, hanging, near } of finalPieces) {
       const triangles = list.map((i) =>
         corners(i < D.length ? twoSided[i] : F[promoted[i - D.length]]),
       );
       if (closed) reportPiece("doppi chiusi", triangles);
       if (near) reportPiece("quasi appoggiati", triangles, near);
+
+      // A decoration left hanging: whether to bring it closer is not for
+      // save() to say. A free sheet has just to be drawn on both sides.
+      if (hanging && !near) {
+        let widest;
+        const behind = () =>
+          (widest ??= triangles
+            .filter(normal)
+            .map((t) => farthest(t, hanging))
+            .reduce((a, b) => (b.d > a.d ? b : a)));
+        reportPiece(
+          "decorazioni staccate",
+          [triangles[0]],
+          (by) =>
+            "a " +
+            centimetres(behind().d) +
+            " (massimo " +
+            100 * laidGap +
+            ") da " +
+            (by ?? "ciò che ha dietro"),
+          () => behind().u,
+        );
+      } else
+        for (const i of list)
+          if (i >= D.length)
+            reportFree(
+              reportPiece,
+              corners(F[promoted[i - D.length]]),
+              farthest,
+            );
     }
     return result;
+  }
+
+  // A sheet free on both sides, with what stands within a metre of it, if
+  // anything does: a decoration can hang too far off its wall to be taken
+  // for one.
+  function reportFree(reportPiece, t, farthest) {
+    let found;
+    const nearest = () => {
+      if (found) return found;
+      const n = normal(t);
+      return (found = [n, n?.map((v) => -v)]
+        .map((side) => (side ? farthest(t, side, 1) : {}))
+        .filter(({ whole }) => whole)
+        .reduce((a, b) => (b.d < a.d ? b : a), { d: Infinity }));
+    };
+    reportPiece(
+      "convertiti a due facce",
+      [t],
+      (by) =>
+        nearest().u
+          ? "a " + centimetres(nearest().d) + " da " + (by ?? "un altro pezzo")
+          : "niente entro 1 m",
+      () => nearest().u,
+    );
   }
 
   // Where two solids touch face to face, the two faces lie inside: they

@@ -39,8 +39,8 @@ const rect = (x0, x1, z0, z1, y) => [
   [x0, y, z1],
 ];
 
-// A quay or pier over water needs its own base. Test the footprint
-// against the canal grid rather than treating all street-level rims alike.
+// A quay or pier over water goes down to it. Test the footprint against the
+// canal grid rather than treating all street-level rims alike.
 function crossesWater(points) {
   const xs = points.map((p) => (p[0] + 36) / 2.4),
     zs = points.map((p) => (p[2] + 8.1) / 2.4);
@@ -51,15 +51,11 @@ function crossesWater(points) {
 }
 
 // Walls between two rings, then the top fanned from its second point; the
-// bottom too, unless it stands on the ground, which closes it.
-function solid(
-  bottom,
-  top,
-  material,
-  lid = true,
-  base = bottom[0][1] > 0 || crossesWater(bottom),
-) {
+// bottom too, unless it stands on the ground or in the water, which close it.
+function solid(bottom, top, material, lid = true, base = bottom[0][1] > 0) {
   const n = bottom.length;
+  if (bottom[0][1] === 0 && crossesWater(bottom))
+    bottom = bottom.map(([x, , z]) => [x, -0.135, z]);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     poly(toneOf(material, i, n), bottom[i], bottom[j], top[j], top[i]);
@@ -201,19 +197,19 @@ boundary(() => {
 });
 const ripple = [0x52d6c8, 0x208198, 0x255a76];
 for (const [x0, x1, z, tone] of increspature)
-  flat(ripple[tone], x0, x1, z, z + 0.048, -0.12);
+  flat(ripple[tone], x0, x1, z, z + 0.048, -0.125);
 
 // ── Main street ─────────────────────────────────────────────────────
 for (let k = 0; k < 50; k++) {
   const z = -3.3 + 1.2 * k;
-  flat(0xc59157, -1.8, -1.734, z, z + 1.2, 0.012);
-  flat(0x392c41, -0.3, -0.264, z, z + 1.2, 0.0075);
-  flat(0xc59157, 1.8, 1.866, z, z + 1.2, 0.012);
-  flat(0x392c41, 0.3, 0.336, z, z + 1.2, 0.0075);
+  flat(0xc59157, -1.8, -1.734, z, z + 1.2, 0.006);
+  flat(0x392c41, -0.3, -0.264, z, z + 1.2, 0.003);
+  flat(0xc59157, 1.8, 1.866, z, z + 1.2, 0.006);
+  flat(0x392c41, 0.3, 0.336, z, z + 1.2, 0.003);
 }
 for (let k = 0; k < 25; k++) {
   const z = -3.3 + 2.4 * k;
-  flat(0x382e40, -1.8, 1.8, z, z + 0.036, 0.009);
+  flat(0x382e40, -1.8, 1.8, z, z + 0.036, 0.005);
 }
 
 // Kerbs along the canals, interrupted by the bridge.
@@ -243,8 +239,8 @@ const square = (x, z, h, y0, y1, material, lid, base) =>
 [23.1, 30.3, 43.5, 59.7].forEach((z, row) => {
   for (let k = 0; k < 6; k++) {
     if (row !== 2 || k !== 3)
-      flat(bronze, -7.8 - 3.6 * k, -6.6 - 3.6 * k, z, z + 0.09, 0.018);
-    flat(bronze, 6.6 + 3.6 * k, 7.8 + 3.6 * k, z, z + 0.09, 0.018);
+      flat(bronze, -7.8 - 3.6 * k, -6.6 - 3.6 * k, z, z + 0.09, 0.01);
+    flat(bronze, 6.6 + 3.6 * k, 7.8 + 3.6 * k, z, z + 0.09, 0.01);
   }
 });
 
@@ -252,14 +248,7 @@ const square = (x, z, h, y0, y1, material, lid, base) =>
 // The shaft and the glass are open where the blocks above and below close
 // them.
 function lamp(x, z) {
-  square(
-    x,
-    z,
-    0.2175,
-    canal(Math.floor((x + 36) / 2.4), Math.floor((z + 8.1) / 2.4)) ? -0.135 : 0,
-    0.54,
-    masonry,
-  );
+  square(x, z, 0.2175, 0, 0.54, masonry);
   square(x, z, 0.096, 0.54, 1.56, slate, false, false);
   square(x, z, 0.2475, 1.56, 1.68, bronze);
   square(x, z, 0.129, 1.68, 2.28, glass, false, false);
@@ -279,7 +268,8 @@ for (let k = 0; k < 13; k++)
 // ── Windows ─────────────────────────────────────────────────────────
 // Pointed window of half width w and height h, its frame at depth z facing
 // -Z. The sides rise to 49% of the height, the arch passes through fixed
-// points. Glass and mullions lie 1.2 and 2.4 cm in front of the frame.
+// points. Glass and mullions lie 3 and 6 mm in front of the frame,
+// which lies 1 cm in front of the wall.
 function arch(col, x, y, z, w, h) {
   const at = (u, v) => [x + u * w, y + v * h, z];
   poly(col, at(-1, 0), at(1, 0), at(1, 0.49), at(-1, 0.49));
@@ -298,9 +288,9 @@ function arch(col, x, y, z, w, h) {
 
 function window(x, y, z, w, tone, h = 1.95) {
   arch(dark, x, y, z, w, h);
-  arch(tone, x, y + 0.096, z - 0.012, w * 0.74, h - 0.234);
-  flatZ(dark, x - 0.0195, x + 0.0195, y, y + 0.81 * h, z - 0.024);
-  flatZ(dark, x - w, x + w, y + 0.42 * h, y + 0.42 * h + 0.033, z - 0.024);
+  arch(tone, x, y + 0.096, z - 0.003, w * 0.74, h - 0.234);
+  flatZ(dark, x - 0.0195, x + 0.0195, y, y + 0.81 * h, z - 0.006);
+  flatZ(dark, x - w, x + w, y + 0.42 * h, y + 0.42 * h + 0.033, z - 0.006);
 }
 
 // Diamond facing -Z.
@@ -310,15 +300,16 @@ const diamond = (col, x, y, z, w, h) =>
 // ── Towers ──────────────────────────────────────────────────────────
 // Square tower of half side h up to top, with two bronze bands, two
 // windows, four turrets and a pyramid roof crowned by a star.
-// Where the roof is as wide as the upper band, it goes on from its walls.
+// The roof closes the walls. Where it is as wide as the upper band, it goes
+// on from its walls; otherwise the wider of the two closes the other.
 function tower(x, z, h, top, tone, banner) {
   const eaves = 1.1 * h,
-    flush = Math.abs(eaves - h - 0.15) < 1e-9;
-  square(x, z, h, 0, top, stone);
+    overhang = eaves - h - 0.15;
+  square(x, z, h, 0, top, stone, false);
   square(x, z, h + 0.15, top - 2.7, top - 2.4, bronze);
-  square(x, z, h + 0.15, top - 0.3, top, bronze, !flush);
+  square(x, z, h + 0.15, top - 0.3, top, bronze, overhang < -1e-9);
   for (const s of [-1, 1]) {
-    window(x + s * 0.42 * h, top - 2.4, z - h - 0.036, 0.24 * h, tone);
+    window(x + s * 0.42 * h, top - 2.4, z - h - 0.01, 0.24 * h, tone);
     for (const t of [-1, 1]) {
       const u = x + s * 0.9 * h,
         v = z + t * 0.9 * h;
@@ -331,26 +322,27 @@ function tower(x, z, h, top, tone, banner) {
     }
   }
   const roof = top + 3.3 * h;
-  pyramid(ring(x, z, eaves * Math.SQRT2, top, 4), [x, roof, z], slate, !flush);
+  pyramid(
+    ring(x, z, eaves * Math.SQRT2, top, 4),
+    [x, roof, z],
+    slate,
+    overhang > 1e-9,
+  );
   pyramid(ring(x, z, 0.15, roof, 4), [x, roof + 1.5, z], gold);
   diamond(warm, x, roof + 0.9, z - 0.12, 0.3, 0.6);
-  if (banner) flag(x, z - h);
+  if (banner) flag(x, z - h - 0.01);
 }
 
-// Banner hanging on a wall facing -Z at z, its tip at height y.
+// Banner facing -Z at z, its tip at height y. Its layers stay within 1 cm of
+// the cloth.
 function flag(x, z, y = 1.8, col = 0xaa3042) {
-  flatZ(col, x - 0.495, x + 0.495, y + 0.9, y + 3.9, z - 0.09);
-  poly(
-    col,
-    [x + 0.495, y + 0.9, z - 0.09],
-    [x - 0.495, y + 0.9, z - 0.09],
-    [x, y, z - 0.09],
-  );
+  flatZ(col, x - 0.495, x + 0.495, y + 0.9, y + 3.9, z);
+  poly(col, [x + 0.495, y + 0.9, z], [x - 0.495, y + 0.9, z], [x, y, z]);
   for (const u of [-0.444, 0.444])
-    flatZ(gold, x + u - 0.018, x + u + 0.018, y + 0.9, y + 3.9, z - 0.105);
-  diamond(gold, x, y + 2.4, z - 0.126, 0.3, 0.9);
-  diamond(col, x, y + 2.4, z - 0.138, 0.165, 0.6);
-  flatZ(warm, x - 0.018, x + 0.018, y + 1.02, y + 3.42, z - 0.15);
+    flatZ(gold, x + u - 0.018, x + u + 0.018, y + 0.9, y + 3.9, z - 0.003);
+  diamond(gold, x, y + 2.4, z - 0.003, 0.3, 0.9);
+  diamond(col, x, y + 2.4, z - 0.005, 0.165, 0.6);
+  flatZ(warm, x - 0.018, x + 0.018, y + 1.02, y + 3.42, z - 0.007);
 }
 
 // ── Bridge and aqueduct across the city at z = 27 ───────────────────
@@ -398,10 +390,10 @@ function span(x, w, z0, z1, top) {
       poly(
         gold,
         ...m([
-          at(a, z0 - 0.024),
-          at(b, z0 - 0.024),
-          at(b, z0 - 0.024, 0.168),
-          at(a, z0 - 0.024, 0.168),
+          at(a, z0 - 0.01),
+          at(b, z0 - 0.01),
+          at(b, z0 - 0.01, 0.168),
+          at(a, z0 - 0.01, 0.168),
         ]),
       );
 
@@ -409,10 +401,10 @@ function span(x, w, z0, z1, top) {
       poly(
         gold,
         ...m([
-          at(a, z1 + 0.024),
-          at(a, z1 + 0.024, 0.168),
-          at(b, z1 + 0.024, 0.168),
-          at(b, z1 + 0.024),
+          at(a, z1 + 0.01),
+          at(a, z1 + 0.01, 0.168),
+          at(b, z1 + 0.01, 0.168),
+          at(b, z1 + 0.01),
         ]),
       );
     }
@@ -466,13 +458,14 @@ for (const s of [-1, 1]) {
 }
 
 // ── Cathedral ───────────────────────────────────────────────────────
-// Rose window of radius r: rings of tracery and twelve petals.
+// Rose window of radius r: rings of tracery and twelve petals, each layer
+// 2 mm in front of the one below.
 function rose(x, y, z, r) {
   for (const [f, dz, col] of [
     [1, 0, bronze],
-    [0.9, 0.018, dark],
-    [0.75, 0.036, 0xae3742],
-    [0.66, 0.054, dark],
+    [0.9, 0.002, dark],
+    [0.75, 0.004, 0xae3742],
+    [0.66, 0.006, dark],
   ])
     disk(x, y, z - dz, r * f, col, 24);
   for (let k = 0; k < 12; k++) {
@@ -480,13 +473,13 @@ function rose(x, y, z, r) {
       at = (d, s) => [
         x + r * (d * Math.cos(a) - s * Math.sin(a)),
         y + r * (d * Math.sin(a) + s * Math.cos(a)),
-        z - 0.078,
+        z - 0.008,
       ];
     const col = k % 2 ? warm : gold;
     poly(col, at(0.2, 0), at(0.82, 0), at(0.482, 0.08775));
     poly(col, at(0.82, 0), at(0.2, 0), at(0.482, -0.08775));
   }
-  disk(x, y, z - 0.09, r * 0.18, warm, 12);
+  disk(x, y, z - 0.008, r * 0.18, warm, 12);
 }
 
 // The side walls of the door end inside the towers, under the gable block.
@@ -507,7 +500,7 @@ doubleSided(() => {
       [0, 16.2, 48.9],
     );
 });
-rose(0, 9.3, 48.9, 2.4);
+rose(0, 9.3, 49.04, 2.4);
 
 // The nave: pillars, transverse ribs, the roof and the apse wall.
 for (const x of [-2.4, -3.9, -5.4, -6.9, 2.4, 3.9, 5.4, 6.9]) {
@@ -515,11 +508,11 @@ for (const x of [-2.4, -3.9, -5.4, -6.9, 2.4, 3.9, 5.4, 6.9]) {
   pyramid(ring(x, 55.8, 0.3 * Math.SQRT2, 6, 4), [x, 7.5, 55.8], slate);
 }
 for (const x of [-3.6, -2.4, -1.2, 1.2, 2.4, 3.6])
-  window(x, 1.2, 59.4, 0.42, glass, 5.7);
+  window(x, 1.2, 59.544, 0.42, glass, 5.7);
 box(-7.5, 7.5, 59.55, 60.45, 0, 9.6, stone);
 
 // The small rose stands in front of the windows' frames.
-rose(0, 5.4, 59.39, 0.9);
+rose(0, 5.4, 59.542, 0.9);
 
 // The last two pairs of pillars would stand inside the towers: only their
 // ribs show.
@@ -554,13 +547,13 @@ doubleSided(() => {
 });
 for (const x of [-1.38, 1.38]) lamp(x, 53.7);
 
-// Carpet and altar.
+// Carpet, over the strips of the street, and altar.
 for (let k = 0; k < 6; k++) {
   const z = 51 + 1.2 * k;
-  flat(0xaa3042, -0.6, 0.6, z, z + 1.2, 0.057);
+  flat(0xaa3042, -0.6, 0.6, z, z + 1.2, 0.008);
 }
-flat(gold, -0.54, -0.513, 51, 58.2, 0.066);
-flat(gold, 0.54, 0.567, 51, 58.2, 0.066);
+flat(gold, -0.54, -0.513, 51, 58.2, 0.01);
+flat(gold, 0.54, 0.567, 51, 58.2, 0.01);
 box(-1.2, 1.2, 57.9, 59.1, 0, 0.165, masonry);
 box(-0.9, 0.9, 58.05, 58.95, 0.165, 0.33, masonry, true, false);
 box(-0.6, 0.6, 58.2, 58.8, 0.33, 0.495, masonry, true, false);
@@ -575,7 +568,9 @@ poly(
 
 // ── Pavilion on the cross canal ─────────────────────────────────────
 {
-  const x = -18.3,
+  // 1 cm off the grid, so that the pier of the bridge hides a whole face of
+  // the column it touches.
+  const x = -18.29,
     z = 40.5;
   [3.9, 3.6, 3.3].forEach((r, k) =>
     prism(x, z, 12, r, r, 0.3 * k, 0.3 * (k + 1), masonry),
@@ -599,7 +594,7 @@ poly(
   pyramid(ring(x, z, 2.88, 9, 12), [x, 11.1, z], slate, false);
   pyramid(ring(x, z, 0.24, 11.1, 6), [x, 13.5, z], gold);
   disk(x, 3.3, z - 0.3, 1.5, 0x248b94, 24);
-  disk(x, 3.3, z - 0.33, 1.38, glass, 24);
+  disk(x, 3.3, z - 0.31, 1.38, glass, 24);
 }
 
 // ── Sailing boats on the cross canal ────────────────────────────────
@@ -611,7 +606,9 @@ for (const x of [6.6, 12.9, 19.2]) {
   square(x, 39, 0.0825, 0.9, 7.2, bronze);
   poly(0xe6bc89, [x - 0.12, 6.9, 39], [x - 2.4, 2.1, 39], [x - 0.12, 2.1, 39]);
   poly(0xaa3042, [x + 0.12, 6.9, 39], [x + 2.4, 2.1, 39], [x + 0.12, 2.1, 39]);
-  flag(x, 39.03, 2.1, 0x742235);
+
+  // The mast shows through the cloth, behind the emblem.
+  flag(x, 38.92, 2.1, 0x742235);
 }
 
 // ── Houses ──────────────────────────────────────────────────────────
@@ -705,8 +702,8 @@ function house(x, z0, h, facade) {
       h,
       bronze,
     );
-    window(x + s * 0.957, h - 1.8, z0 - 0.024, 0.264, gold, 1.44);
-    const u = s < 0 ? x0 - 0.018 : x1 + 0.018;
+    window(x + s * 0.957, h - 1.8, z0 - 0.01, 0.264, gold, 1.44);
+    const u = s < 0 ? x0 - 0.01 : x1 + 0.01;
     [gold, dark, gold].forEach((col, k) => {
       const z = z0 + 0.75 + 0.9 * k,
         [a, b, c, d] = [
@@ -719,8 +716,8 @@ function house(x, z0, h, facade) {
       else poly(col, a, d, c, b);
     });
   }
-  arch(dark, x, 0, z0 - 0.033, 0.51, 1.74);
-  window(x, h + 0.075, z0 - 0.105, 0.216, warm, 1.14);
+  arch(dark, x, 0, z0 - 0.01, 0.51, 1.74);
+  window(x, h + 0.075, z0 - 0.07, 0.216, warm, 1.14);
   square(x + 0.891, z0 + 2.55, 0.225, h + 0.6, h + 2.1, masonry, true, false);
 }
 

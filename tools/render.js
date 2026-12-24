@@ -6,14 +6,22 @@ import { Engine } from "../docs/engine/engine.js";
 import { buildBSP } from "../docs/engine/bsp.js";
 import { createFuture } from "../docs/engine/future.js";
 
-showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade] [distanza]
+showHelp(`node tools/render.js MODEL.TXT out.png x y z yaw pitch [VPoint|VWrFrm|VSolid|VLight|VShade] [distanza] [--before PRIMA.TXT]
 Salva un fotogramma PNG con il rasterizzatore software e stampa le statistiche.
 Posizione in metri con Y verso il basso. Angoli in radianti: yaw 0 guarda verso +Z e π/2 verso +X, pitch positivo guarda in alto.
 Modalità predefinita VSolid. La distanza, in metri, toglie tutto ciò che è più lontano: con VWrFrm isola una giunzione da ciò che le sta dietro.
+Con --before affianca la stessa inquadratura di un altro modello: prima, dopo e, in bianco, i pixel cambiati, con la loro percentuale.
 Esempio: node tools/render.js docs/worlds/ARYAN.TXT /tmp/vista.png 0 0 0 0 0 VSolid
          node tools/render.js docs/worlds/FLAVIA.TXT /tmp/volta.png -9.3 -9.1 -90.2 -2.6 0 VWrFrm 4`);
 
-const [file, out, ...rest] = process.argv.slice(2);
+const args = process.argv.slice(2),
+  option = args.indexOf("--before"),
+  before = option < 0 ? null : args.splice(option, 2)[1];
+if (before === undefined) {
+  console.error("Manca il modello da confrontare dopo --before");
+  process.exit(1);
+}
+const [file, out, ...rest] = args;
 if (!file || !out || rest.length < 5) {
   console.error(
     "Uso: node tools/render.js MODEL.TXT out.png x y z yaw pitch [modo] [distanza]",
@@ -28,53 +36,80 @@ if (far !== undefined && !(far > 0)) {
   process.exit(1);
 }
 
-let pixels;
-const ctx = {
-  createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
-  putImageData(image) {
-    pixels = image.data;
-  },
-  strokeRect() {},
-  clearRect() {},
-};
-const future = createFuture(
-  { getContext: () => ctx },
-  { getContext: () => null, addEventListener() {} },
-  {},
-  () => {},
-);
-const input = readModel(file)
-  .text.split(/[\s,]+/)
-  .map(Number);
-const walk = { x, y, z, yaw, pitch };
-const engine = Engine(input, future, walk, far);
-engine.light.mode = mode;
-const state = engine.state();
-walk.world = state.Punti.slice(0, state.NPunti).map((p) => [
-  p.X3D,
-  p.Y3D,
-  p.Z3D,
-]);
-walk.tree = buildBSP(walk.world, state);
-
-engine.frame();
-
 const w = 1024,
   h = 768;
-let black = 0;
-const raw = Buffer.alloc((w * 3 + 1) * h);
-for (let j = 0; j < h; j++)
-  for (let i = 0; i < w; i++) {
-    const k = 4 * (j * w + i),
-      o = j * (w * 3 + 1) + 1 + i * 3;
-    raw[o] = pixels[k];
-    raw[o + 1] = pixels[k + 1];
-    raw[o + 2] = pixels[k + 2];
 
-    // Skip the red viewport border drawn by EMSPut.
-    const border = i < 2 || j < 2 || i >= w - 2 || j >= h - 2;
-    if (!border && !(pixels[k] | pixels[k + 1] | pixels[k + 2])) black++;
+// One frame of a model: its pixels, as RGBA, and the state of the engine.
+function render(file) {
+  let pixels;
+  const ctx = {
+    createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData(image) {
+      pixels = image.data;
+    },
+    strokeRect() {},
+    clearRect() {},
+  };
+  const future = createFuture(
+    { getContext: () => ctx },
+    { getContext: () => null, addEventListener() {} },
+    {},
+    () => {},
+  );
+  const input = readModel(file)
+    .text.split(/[\s,]+/)
+    .map(Number);
+  const walk = { x, y, z, yaw, pitch };
+  const engine = Engine(input, future, walk, far);
+  engine.light.mode = mode;
+  const state = engine.state();
+  walk.world = state.Punti.slice(0, state.NPunti).map((p) => [
+    p.X3D,
+    p.Y3D,
+    p.Z3D,
+  ]);
+  walk.tree = buildBSP(walk.world, state);
+  engine.frame();
+  return { pixels, tree: walk.tree, state: engine.state() };
+}
+
+// White where the two frames differ, black elsewhere.
+function changes(a, b) {
+  const pixels = new Uint8ClampedArray(a.length);
+  let count = 0;
+  for (let k = 0; k < a.length; k += 4)
+    if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) {
+      pixels.fill(255, k, k + 3);
+      count++;
+    }
+  return { pixels, count };
+}
+
+const { pixels, tree, state } = render(file),
+  previous = before && render(before).pixels,
+  changed = previous && changes(previous, pixels),
+  panels = changed ? [previous, pixels, changed.pixels] : [pixels];
+let black = 0;
+for (let j = 2; j < h - 2; j++)
+  // Skip the red viewport border drawn by EMSPut.
+  for (let i = 2; i < w - 2; i++) {
+    const k = 4 * (j * w + i);
+    if (!(pixels[k] | pixels[k + 1] | pixels[k + 2])) black++;
   }
+
+// The panels side by side, a filter byte before each row.
+const stride = w * panels.length * 3 + 1,
+  raw = Buffer.alloc(stride * h);
+panels.forEach((panel, n) => {
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const k = 4 * (j * w + i),
+        o = j * stride + 1 + (n * w + i) * 3;
+      raw[o] = panel[k];
+      raw[o + 1] = panel[k + 1];
+      raw[o + 2] = panel[k + 2];
+    }
+});
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
@@ -92,7 +127,7 @@ function chunk(type, data) {
   return Buffer.concat([head, body, tail]);
 }
 const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(w, 0);
+ihdr.writeUInt32BE(w * panels.length, 0);
 ihdr.writeUInt32BE(h, 4);
 ihdr[8] = 8;
 ihdr[9] = 2;
@@ -114,8 +149,11 @@ console.log(
     `vertici ${state.NPunti}`,
     `triangoli ${state.NPoligoni}`,
     `double-sided ${double} (${((100 * double) / state.NPoligoni).toFixed(1)}%)`,
-    `triangoli BSP ${walk.tree.tri.length / 4}`,
-    `disegnati ${engine.state().NPoliBuff}`,
+    `triangoli BSP ${tree.tri.length / 4}`,
+    `disegnati ${state.NPoliBuff}`,
     `pixel neri ${black}`,
+    ...(changed
+      ? [`pixel cambiati ${((100 * changed.count) / (w * h)).toFixed(2)}%`]
+      : []),
   ].join(" · "),
 );

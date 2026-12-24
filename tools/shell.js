@@ -3,9 +3,26 @@
 export const decimals = 4,
   precision = 10 ** -decimals;
 
-// Two surfaces in contact are both rounded when written: resting on each
-// other, they may stand apart by twice the precision.
-export const restTolerance = 2 * precision;
+// The tolerances absorb the rounding, the gaps measure a real empty space.
+// Two surfaces that touch are both rounded when written: they may stand
+// apart by twice the precision.
+export const touchTolerance = 2 * precision;
+
+// The corners of a flat piece, rounded one by one, stray a little from the
+// plane of its first triangle: the more, the larger the piece.
+export const flatTolerance = 0.001;
+
+// A decoration laid on a wall, or on another one, stands about a centimetre
+// in front of it. Any farther it hangs in the air, and its back can be seen.
+export const laidGap = 0.02;
+
+// A sheet with a surface behind it, but only this near, is likely a
+// decoration left hanging off its wall. With nothing there it is free.
+export const hangingGap = 0.2;
+
+// A lid smaller than the opening it was meant to close leaves a seam all
+// round. A wider strip can be there on purpose.
+export const seamGap = 0.1;
 
 // A point as reports write it, to the millimetre.
 export const point = (p) => p.map((v) => +v.toFixed(3)).join(",");
@@ -117,7 +134,7 @@ function alongLines(P, edges) {
           t = dot(c, d) / size;
         if (
           t <= along ||
-          Math.hypot(...c.map((x, k) => x - (t * d[k]) / size)) > restTolerance
+          Math.hypot(...c.map((x, k) => x - (t * d[k]) / size)) > touchTolerance
         )
           continue;
         if (w === b || (t < size && chain(w, t))) {
@@ -191,7 +208,7 @@ export function topology(P, F) {
       y = cross([[0, 0, 0], d, x]).map((v) => v / Math.hypot(...d));
     const turns = edges.map((edge) => {
       const c = across(edge),
-        slack = restTolerance / Math.hypot(...c),
+        slack = touchTolerance / Math.hypot(...c),
         angle = Math.atan2(dot(c, y), dot(c, x));
       return {
         edge,

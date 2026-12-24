@@ -247,15 +247,15 @@ boundary(() => {
 for (const [x, z, w, d, slant, s, t = s] of sentiero) {
   tri(
     shade(0x5d4640, s),
-    [x, 0.012, z],
-    [x + w, 0.012, z],
-    [x + w - slant, 0.012, z + d],
+    [x, 0.01, z],
+    [x + w, 0.01, z],
+    [x + w - slant, 0.01, z + d],
   );
   tri(
     shade(0x5d4640, t),
-    [x + w - slant, 0.012, z + d],
-    [x - slant, 0.012, z + d],
-    [x, 0.012, z],
+    [x + w - slant, 0.01, z + d],
+    [x - slant, 0.01, z + d],
+    [x, 0.01, z],
   );
 }
 
@@ -1188,10 +1188,10 @@ for (const [name, x0, x1, y0, y1, z0, z1] of [
 // The lamp, a flat plate.
 poly(
   0xc4d6da,
-  [-0.048, 2.4822, 24.828],
-  [0.048, 2.4822, 24.828],
-  [0.048, 2.6838, 24.828],
-  [-0.048, 2.6838, 24.828],
+  [-0.048, 2.4822, 24.83],
+  [0.048, 2.4822, 24.83],
+  [0.048, 2.6838, 24.83],
+  [-0.048, 2.6838, 24.83],
 );
 
 // Side and back walls, their outer faces battered.
@@ -1408,10 +1408,10 @@ function hut(name, x, z, r, top, a0, door) {
   slab(r - 0.36, r + 0.36, -w - 0.6, w + 0.6, top - h, top - h + 0.48);
   poly(
     0xffc467,
-    local(r + 0.372, -0.048, top - h + 0.12),
-    local(r + 0.372, 0.048, top - h + 0.12),
-    local(r + 0.372, 0.048, top - h + 0.36),
-    local(r + 0.372, -0.048, top - h + 0.36),
+    local(r + 0.37, -0.048, top - h + 0.12),
+    local(r + 0.37, 0.048, top - h + 0.12),
+    local(r + 0.37, 0.048, top - h + 0.36),
+    local(r + 0.37, -0.048, top - h + 0.36),
   );
   solid(
     around(x, z, 0.114, 0, 9, d - 20),

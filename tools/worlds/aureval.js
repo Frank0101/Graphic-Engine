@@ -24,6 +24,10 @@ const stone = 0xefcf94,
 const box = (x, y, z, w, h, d, col = stone, side = shade, top = white, open) =>
   model.box(x, y, z, w, h, d, col, side, top, open);
 
+// Flat decorations stand this far off what they lie on, a layer at a time,
+// so that a whole stack stays about a centimetre off the wall.
+const layer = 0.002;
+
 // A tapered prism. Where two stand one on the other with the same ring,
 // the caps between them are left out: base or top false.
 function taper(
@@ -66,9 +70,9 @@ function pinnacle(x, y, z, r, h) {
   taper(x, y + h * 0.32, z, r * 1.25, h * 0.68, 0, ivory, 4);
 }
 
-// Recessed lancets with nested archivolts.
-// Pointed arch facing -Z, from the springing line y to the apex y + h.
-function arch(x, y, z, w, h, col, n = 6) {
+// The corners of a pointed arch facing -Z, from the springing line y to the
+// apex y + h.
+function archPoints(x, y, z, w, h, n) {
   const r = w / 2,
     b = y + h - Math.min(w * 0.79, h * 0.65);
   const points = [
@@ -83,24 +87,41 @@ function arch(x, y, z, w, h, col, n = 6) {
       z,
     ]);
   }
-  poly(col, ...points);
+  return points;
 }
 
+function arch(x, y, z, w, h, col, n = 6) {
+  poly(col, ...archPoints(x, y, z, w, h, n));
+}
+
+// The sides and the back of a block shaped as a lancet, d deep: the outer
+// arch drawn at z closes it.
+function archBlock(x, y, z, w, h, d, col, n = 6) {
+  const front = archPoints(x, y, z, w, h, n),
+    back = archPoints(x, y, z + d, w, h, n);
+  front.forEach((p, i) => {
+    const j = (i + 1) % front.length;
+    poly(col, front[j], p, back[i], back[j]);
+  });
+  poly(col, back[0], ...back.slice(1).reverse());
+}
+
+// Recessed lancets with nested archivolts.
 function lancet(x, y, z, w, h, outer = ivory, inner = deep) {
   arch(x, y, z, w, h, outer);
-  arch(x, y + 0.08 * w, z - 0.025, w * 0.79, h - 0.23 * w, recess);
-  arch(x, y + 0.11 * w, z - 0.05, w * 0.59, h - 0.37 * w, inner);
+  arch(x, y + 0.08 * w, z - layer, w * 0.79, h - 0.23 * w, recess);
+  arch(x, y + 0.11 * w, z - 2 * layer, w * 0.59, h - 0.37 * w, inner);
 }
 
 function rose(x, y, z, r) {
   for (const [i, c] of [shade, white, stone, recess, ivory, deep].entries())
-    disk(x, y, z - i * 0.028, r * (1 - i * 0.035), c, 48);
+    disk(x, y, z - i * layer, r * (1 - i * 0.035), c, 48);
   for (let i = 0; i < 24; i++) {
     const a = (tau * i) / 24;
     const p = (u, v, dz = 0) => [
       x + r * (u * Math.cos(a) - v * Math.sin(a)),
       y + r * (u * Math.sin(a) + v * Math.cos(a)),
-      z - 0.18 - dz,
+      z - 6 * layer - dz,
     ];
     poly(
       i % 2 ? 0x627996 : 0x955c54,
@@ -110,29 +131,29 @@ function rose(x, y, z, r) {
       p(0.58, 0.06),
     );
 
-    // The bar, a centimetre in front of the glass it crosses.
+    // The bar, in front of the glass it crosses.
     poly(
       stone,
-      p(0.17, -0.014, 0.01),
-      p(0.83, -0.012, 0.01),
-      p(0.83, 0.012, 0.01),
-      p(0.17, 0.014, 0.01),
+      p(0.17, -0.014, layer),
+      p(0.83, -0.012, layer),
+      p(0.83, 0.012, layer),
+      p(0.17, 0.014, layer),
     );
     const cx = x + r * 0.715 * Math.cos(a),
       cy = y + r * 0.715 * Math.sin(a);
-    disk(cx, cy, z - 0.21, r * 0.096, ivory, 10);
-    disk(cx, cy, z - 0.22, r * 0.067, glass, 10);
+    disk(cx, cy, z - 8 * layer, r * 0.096, ivory, 10);
+    disk(cx, cy, z - 9 * layer, r * 0.067, glass, 10);
   }
-  disk(x, y, z - 0.23, r * 0.27, ivory);
-  disk(x, y, z - 0.24, r * 0.215, deep);
-  disk(x, y, z - 0.25, r * 0.13, gold);
+  disk(x, y, z - 8 * layer, r * 0.27, ivory);
+  disk(x, y, z - 9 * layer, r * 0.215, deep);
+  disk(x, y, z - 10 * layer, r * 0.13, gold);
 }
 
 function portal(x, w, h) {
   const dw = w * 0.52;
   for (let i = 0; i < 9; i++) {
     const width = w - i * 0.69,
-      z = -0.08 - i * 0.045;
+      z = -(i + 2) * layer;
     const color = [
       shade,
       ivory,
@@ -165,12 +186,15 @@ function portal(x, w, h) {
       pinnacle(u, 6.35, -0.66, 0.28, 1.25);
     }
   }
+
+  // The reliefs of the tympanum, in front of the last arch.
+  const relief = -11 * layer;
   box(x, 5.24, -0.4, dw + 0.38, 0.2, 1.1, ivory);
   for (let i = 0; i < 3; i++) {
     const width = dw * (1 - i * 0.22);
-    panel(x, 5.46 + i * 1.1, -0.54, width, 0.17, ivory);
+    panel(x, 5.46 + i * 1.1, relief, width, 0.17, ivory);
     for (let k = -3 + i; k <= 3 - i; k++)
-      arch(x + k * 0.71, 5.67 + i * 1.1, -0.55, 0.53, 0.85, stone, 4);
+      arch(x + k * 0.71, 5.67 + i * 1.1, relief, 0.53, 0.85, stone, 4);
   }
 }
 
@@ -181,11 +205,11 @@ for (const s of [-1, 1]) {
 
   // A centimetre inside the corner, so as not to meet the front on an edge.
   box(s * 18.437, 0, 0.45, 4.106, 5.4, 0.9);
-  box(s * 19.3, 0, 6.45, 2.4, 13.2, 11.1);
+  box(s * 19.3, 0, 6.45, 2.4, 13.15, 11.1);
 
   // The tower is one solid from the vault of the aisle to the top of the
-  // belfry.
-  box(s * 13.65, 13.2, 6.8, 13.7, 55.4, 13.6);
+  // belfry. It starts low enough to hold the ends of the arcade.
+  box(s * 13.65, 13.15, 6.8, 13.7, 55.45, 13.6);
 }
 box(0, 36, 6, 13.6, 8, 12);
 for (let i = 0; i < 4; i++)
@@ -204,7 +228,7 @@ portal(0, 12.5, 14);
 for (const s of [-1, 1]) portal(s * 13.55, 10.9, 12.8);
 for (const y of [14.5, 20.6, 36.8, 44]) {
   box(0, y, -0.7, 41.6, 0.64, 1.65, ivory);
-  panel(0, y - 0.36, -0.06, 41, 0.36, recess);
+  panel(0, y - 0.36, -layer, 41, 0.36, recess);
 }
 const buttresses = [-19.75, -6.82, 6.82, 19.75];
 
@@ -214,7 +238,7 @@ const inButtress = (x, r, w) =>
   buttresses.some((b) => Math.abs(x - b) + r <= w / 2);
 for (let i = 0; i < 28; i++) {
   const x = (i - 13.5) * 1.43;
-  lancet(x, 15.25, -0.15, 1.43, 5.17);
+  lancet(x, 15.25, -2 * layer, 1.43, 5.17);
 
   // No king stands with his axis inside a buttress, where he would hardly
   // be seen.
@@ -227,35 +251,41 @@ for (let i = 0; i < 28; i++) {
   for (const sign of [-1, 1]) {
     box(x + sign * 0.31, 17.07, -0.67, 0.17, 1.16, 0.31, ivory);
     box(x + sign * 0.15, 16.03, -0.86, 0.09, 1.34, 0.09, shade);
-    disk(x + sign * 0.107, 18.82, -0.79, 0.049, recess, 6);
+    disk(x + sign * 0.095, 18.82, -0.711, 0.049, recess, 6);
   }
-  box(x, 18.63, -0.78, 0.085, 0.21, 0.11, ivory);
+  box(x, 18.63, -0.71, 0.085, 0.21, 0.1, ivory);
 }
 const westRose = (z) => rose(0, 29, z, 5.7);
 const transeptRose = (z) => rose(0, 24, z, 7);
-westRose(-0.19);
+westRose(-layer);
+
+// The gallery: a parapet on the cornice, with its panels, and before it an
+// arcade of slabs that carries the rail.
+box(0, 21.24, -0.22, 41, 1.32, 0.44);
 for (let i = -18; i <= 18; i++) {
   const x = i * 1.07;
   panel(x, 21.28, -0.45, 1.04, 1.28, recess);
   for (const dx of [-0.24, 0.24])
-    if (!inButtress(x + dx, 0.19, 1.46))
-      arch(x + dx, 21.3, -0.87, 0.38, 1.15, stone, 4);
+    if (!inButtress(x + dx, 0.19, 1.46)) {
+      arch(x + dx, 21.24, -0.87, 0.38, 1.21, stone, 4);
+      archBlock(x + dx, 21.24, -0.87, 0.38, 1.21, 0.04, shade, 4);
+    }
 }
 box(0, 22.45, -0.9, 40, 0.22, 0.65, white);
 for (const s of [-1, 1]) {
   const x = s * 13.65;
-  arch(x, 21.6, -0.1, 10.6, 14.75, shade);
+  arch(x, 21.6, -layer, 10.6, 14.75, shade);
   for (const d of [-2.15, 2.15]) {
-    lancet(x + d, 22, -0.19, 4.15, 10, ivory, glass);
-    panel(x + d, 22.6, -0.27, 0.18, 7.5, stone);
+    lancet(x + d, 22, -2 * layer, 4.15, 10, ivory, glass);
+    panel(x + d, 22.6, -5 * layer, 0.18, 7.5, stone);
   }
-  disk(x, 33, -0.21, 1.85, ivory);
-  disk(x, 33, -0.24, 1.47, deep);
+  disk(x, 33, -2 * layer, 1.85, ivory);
+  disk(x, 33, -3 * layer, 1.47, deep);
   for (let i = 0; i < 6; i++)
     disk(
       x + Math.cos((tau * i) / 6) * 0.91,
       33 + Math.sin((tau * i) / 6) * 0.91,
-      -0.29,
+      -4 * layer,
       0.44,
       glass,
       8,
@@ -275,45 +305,50 @@ for (const s of [-1, 1]) {
 // The tracery of one face of a belfry, facing -Z, 2 × half wide.
 function belfryFace(half) {
   for (const u of [-2.63, 2.63]) {
-    lancet(u, 46, -6.91, 5.1, 20.5, stone);
-    for (const k of [-0.8, 0.8]) lancet(u + k, 47, -7.03, 1.55, 16.7, shade);
+    lancet(u, 46, -6.8 - layer, 5.1, 20.5, stone);
+    for (const k of [-0.8, 0.8])
+      lancet(u + k, 47, -6.8 - 4 * layer, 1.55, 16.7, shade);
     for (let j = 0; j < 12; j++)
-      panel(u, 48 + j * 0.94, -7.12, 2.96, 0.13, glass);
-    panel(u, 47, -7.15, 0.26, 15.9, ivory);
+      panel(u, 48 + j * 0.94, -6.8 - 7 * layer, 2.96, 0.13, glass);
+
+    // The mullion, a post sunk into the wall.
+    box(u, 47, -6.8, 0.26, 15.9, 0.2, ivory);
   }
   for (const u of [-6, 0, 6]) box(u, 44.5, -7, 0.75, 22, 0.85, ivory);
   box(0, 66.6, -6.95, 14.3, 0.68, 1, ivory);
   for (let j = -7; j <= 7; j++) {
     const a = j * 0.87;
-    panel(a, 67.46, -6.91, 0.54, 0.82, recess);
-    disk(a, 67.87, -6.94, 0.23, stone, 6);
-    disk(a, 67.87, -6.96, 0.13, deep, 6);
+    panel(a, 67.46, -6.8 - layer, 0.54, 0.82, recess);
+    disk(a, 67.87, -6.8 - 2 * layer, 0.23, stone, 6);
+    disk(a, 67.87, -6.8 - 3 * layer, 0.13, deep, 6);
   }
   for (const k of [-1, 1]) {
     const a = (half - 0.44) * k;
-    for (let j = 0; j < 6; j++) {
+
+    // A pier as high as the posts, sunk into the wall, and the ledges round it.
+    box(a, 45, -6.98, 0.56, 21.5, 0.44, shade);
+    for (let j = 0; j < 6; j++)
       box(a, 45 + j * 3.55, -7.32, 0.87, 0.23, 1.03, white);
-      arch(a, 45.3 + j * 3.55, -7.2, 0.56, 2.94, shade, 4);
-    }
   }
   box(0, 68.48, -6.9, 14, 0.52, 0.78, white);
 }
 for (let i = -10; i <= 10; i++) {
   const x = i * 1.88;
-  lancet(x, 37.6, -0.22, 1.91, 6.15);
+  lancet(x, 37.6, -2 * layer, 1.91, 6.15);
   if (!inButtress(x - 0.94, 0.125, 1.17))
     box(x - 0.94, 37.5, -0.76, 0.25, 5, 0.56, white);
 }
 for (const x of buttresses) {
   for (const [y, h, w] of [
     [0.45, 14, 1.88],
-    [15, 5.8, 1.53],
-    [21, 16, 1.46],
+    [15, 5.8, 1.49],
+    [21, 16, 1.48],
     [37.4, 7, 1.17],
   ]) {
-    box(x, y, -1, w, h, 2.3, ivory);
-    box(x, y + h - 0.36, -1, w + 0.4, 0.4, 2.6, white);
-    panel(x, y + 0.65, -2.17, w * 0.48, h - 1.47, shade);
+    // They end inside the wall and inside the cornices, not behind them.
+    box(x, y, -1.02, w, h, 2.26, ivory);
+    box(x, y + h - 0.36, -1.09, w + 0.4, 0.4, 2.42, white);
+    panel(x, y + 0.65, -2.16, w * 0.48, h - 1.47, shade);
   }
 }
 
@@ -446,9 +481,9 @@ doubleSided(() => {
         panel(u, 20, -8, 38, 14, shade);
         panel(u, 14, -13, 38, 6, shade);
 
-        // Five centimetres into the transept, behind the inner walls of
-        // the aisle that reach as far.
-        panel(u - Math.sign(u) * 0.025, 0, -18, 38.05, 14, shade);
+        // A centimetre into the transept, behind the inner walls of the
+        // aisle that reach as far.
+        panel(u - Math.sign(u) * 0.005, 0, -18, 38.01, 14, shade);
       }
     });
     for (const z of [29, 83]) {
@@ -494,9 +529,9 @@ const bayWindows = [
 
 function bay(x) {
   for (const [z, y, h, w] of bayWindows) {
-    lancet(x, y, -z - 0.06, w, h, ivory, glass);
+    lancet(x, y, -z - layer, w, h, ivory, glass);
     for (const d of [-1, 0, 1])
-      panel(x + d, y + 0.7, -z - 0.14, 0.2, h * 0.62, stone);
+      panel(x + d, y + 0.7, -z - 4 * layer, 0.2, h * 0.62, stone);
   }
 
   // Two centimetres clear of the wall of the aisle, so that its inner face
@@ -504,7 +539,7 @@ function bay(x) {
   box(x - 3.5, 0, -20.01, 1.8, 15, 3.98, stone);
   for (const y of [1, 8, 14.65, 18.65])
     box(x - 3.5, y, -20, 2.1, 0.36, 4.3, ivory);
-  lancet(x - 3.5, 9, -22.04, 1.3, 5, ivory, shade);
+  lancet(x - 3.5, 9, -22.01, 1.3, 5, ivory, shade);
   for (const u of [-2, -1, 0, 1, 2]) pinnacle(x + u, 14.3, -18, 0.34, 1.7);
   box(x - 3.5, 15, -20, 1.5, 4.2, 3, ivory);
   pinnacle(x - 3.5, 19.2, -20, 1.08, 6);
@@ -532,22 +567,23 @@ for (const s of [-1, 1])
         panel(0, 14, 0, 10, 20, shade),
       );
     roof(0, 34, -24, 16, 11, 24);
-    transeptRose(-24.18);
-    lancet(0, 0.1, -24.16, 10, 14);
+    transeptRose(-24 - layer);
+    lancet(0, 0.1, -24 - layer, 10, 14);
     for (const u of [-7, 7]) {
       box(u, 0, -24, 1.6, 35, 2.4, ivory);
       pinnacle(u, 35, -24, 1.3, 7);
     }
-    for (let i = -5; i <= 5; i++) lancet(i * 1.14, 13, -24.3, 1.09, 4);
+    for (let i = -5; i <= 5; i++)
+      lancet(i * 1.14, 13, -24 - 4 * layer, 1.09, 4);
     for (const sign of [-1, 1])
       local(sign * 8, -18, (sign * Math.PI) / 2, () => {
         for (const u of [-3, 0, 3]) {
-          lancet(u, 15, -0.08, 2.95, 15, ivory, glass);
+          lancet(u, 15, -layer, 2.95, 15, ivory, glass);
           box(u - 1.48, 0, -0.22, 0.4, 34, 0.6, ivory);
         }
       });
-    disk(0, 37, -24.15, 2.1, ivory);
-    disk(0, 37, -24.18, 1.75, deep);
+    disk(0, 37, -24 - layer, 2.1, ivory);
+    disk(0, 37, -24 - 2 * layer, 1.75, deep);
   });
 const apseWindows = [
   [18, 0, 14],
@@ -562,7 +598,7 @@ for (let i = -4; i <= 4; i++)
       const w = 2 * r * Math.tan(Math.PI / 18),
         rise = r === 8 ? 11 : 4,
         top = y + h;
-      lancet(0, y + 1, -r - 0.1, w * 0.87, h - 1.5, ivory, glass);
+      lancet(0, y + 1, -r - layer, w * 0.87, h - 1.5, ivory, glass);
       const inner = apseWindows[k + 1]?.[0] ?? 0,
         f = inner / r,
         at = (t) => top + rise * (1 - t);
@@ -623,18 +659,18 @@ function stained(x, y, z, w, h) {
     arch(
       u,
       y + w * 0.18,
-      z - 0.08,
+      z - 3 * layer,
       w * 0.26,
       h - w * 0.77,
       s === 1 ? 0x538abd : 0x804369,
     );
 
-    // In the short windows the lozenges overlap: each one higher up is
-    // half a centimetre in front of the one below.
+    // In the short windows the lozenges overlap: each one higher up is a
+    // little in front of the one below.
     for (let i = 0; i < 4; i++) {
       const v = y + w * 0.31 + (i * (h - w * 0.92)) / 4,
         r = w * 0.1,
-        d = z - 0.11 - i * 0.005;
+        d = z - (4 + i / 2) * layer;
       poly(
         [0xffbb63, 0xd85053, 0x86dbdb, 0xf6dbae][i],
         [u - r, v, d],
@@ -644,7 +680,7 @@ function stained(x, y, z, w, h) {
       );
     }
   }
-  disk(x, y + h - w * 0.46, z - 0.13, w * 0.105, gold, 8);
+  disk(x, y + h - w * 0.46, z - 4 * layer, w * 0.105, gold, 8);
 }
 
 // A rib with a moulded underside and matching faces on both sides.
@@ -693,29 +729,55 @@ function pier(x, z) {
   box(x, 9.7, z, 0.65, 12.9, 0.8, ash, recess);
   box(x, 22.6, z, 1.66, 0.48, 1.6, sand, ash);
 }
-paving(0, 51, 35.9, 102, 0.42, 0x817078);
-paving(0, 109, 26, 14, 0.42, 0x817078);
-paving(0, 49, 3.9, 98, 0.445, 0x812f41);
+
+// The corners of the apse, r from its centre to the middle of its sides.
+const apseCorner = (k, r, y) => {
+  const a = ((k - 4.5) * Math.PI) / 9,
+    d = r / Math.cos(Math.PI / 18);
+  return [-d * Math.sin(a), y, 102 + d * Math.cos(a)];
+};
+
+// The floor, a slab on the ground under the piers and the inner walls, which
+// follows the apse and starts under the steps of the front.
+const floorPlan = [
+  [-17.95, -0.1],
+  [17.95, -0.1],
+  [17.95, 102],
+  ...Array.from({ length: 10 }, (_, k) => {
+    const [x, , z] = apseCorner(k, 17, 0);
+    return [x, z];
+  }),
+  [-17.95, 102],
+];
+const floorAt = (y) => floorPlan.map(([x, z]) => [x, y, z]);
+poly(0x817078, ...floorAt(0.42));
+poly(dusk, floorAt(0)[0], ...floorAt(0).slice(1).reverse());
+floorPlan.forEach(([x, z], i) => {
+  const [u, v] = floorPlan[(i + 1) % floorPlan.length];
+  poly(dusk, [x, 0, z], [u, 0, v], [u, 0.42, v], [x, 0.42, z]);
+});
+paving(0, 49, 3.9, 98, 0.42 + layer, 0x812f41);
 for (const s of [-1, 1]) {
-  paving(s * 1.8, 49, 0.09, 98, 0.456, gold);
+  paving(s * 1.8, 49, 0.09, 98, 0.42 + 2 * layer, gold);
 
   // Blind stone bays inside the bases of the west towers.
   local(s * 17.63, 6.5, (-s * Math.PI) / 2, () => {
-    panel(0, 0.4, 0, 11, 12.75, ash);
+    panel(0, 0.4, 0.04, 11, 12.75, ash);
     for (const u of [-2.6, 2.6]) {
-      lancet(u, 0.7, -0.05, 4.95, 11.9, sand, dusk);
-      arch(u, 0.95, -0.15, 2.45, 9.5, ash);
+      lancet(u, 0.7, 0.04 - layer, 4.95, 11.9, sand, dusk);
+      arch(u, 0.95, 0.04 - 4 * layer, 2.45, 9.5, ash);
     }
     for (const u of [-5.2, 0, 5.2]) {
-      box(u, 0.42, -0.24, 0.48, 12.7, 0.53, sand, ash);
+      box(u, 1.12, -0.24, 0.48, 12, 0.53, sand, ash);
       box(u, 0.42, -0.24, 0.82, 0.7, 0.88, ash, recess);
     }
   });
   for (const [start, end] of [
-    // The aisles reach the inner walls of the transept, five centimetres
-    // past the crossing, so as to leave no slit at the corners.
-    [0, 48.05],
-    [63.95, 102],
+    // The aisles reach the inner walls of the transept, a centimetre past
+    // the crossing, so as to leave no slit at the corners. In the west they
+    // start inside the wall of the front.
+    [0.5, 48.01],
+    [63.99, 102],
   ])
     local(0, (start + end) / 2, (-s * Math.PI) / 2, () => {
       const span = end - start,
@@ -723,39 +785,48 @@ for (const s of [-1, 1]) {
       doubleSided(() => {
         poly(dusk, [-r, 13.1, 6], [-r, 13.1, 18], [r, 13.1, 18], [r, 13.1, 6]);
         panel(0, 13.1, 6.05, span, 7.6, dusk);
-        panel(0, 20.7, 6.6, span, 15.3, dusk);
+        panel(0, 20.7, 6.49, span, 15.3, dusk);
         poly(
           ash,
           [-r, 20.7, 6.05],
-          [-r, 20.7, 6.6],
-          [r, 20.7, 6.6],
+          [-r, 20.7, 6.49],
+          [r, 20.7, 6.49],
           [r, 20.7, 6.05],
         );
       });
 
-      // Flat against the walls: save() turns them to the side that shows.
-      // Above the arches of the arcade, which rise to 14.75 m.
-      for (const y of [14.9, 19.7]) panel(0, y, 5.8, span, 0.3, ash);
+      // The string courses, in front of the shafts of the piers, above the
+      // arches of the arcade, which rise to 14.75 m.
+      for (const y of [14.9, 19.7])
+        box(0, y, 5.82, span, 0.3, 0.04, ash, ash, ash);
+
+      // Flat against the wall: save() turns it to the side that shows.
       panel(0, 0, 17.68, span, 13.5, dusk);
     });
   local(0, 56, (-s * Math.PI) / 2, () => {
     for (const x of bayCenters)
       for (const [r, y, h, w] of bayWindows) {
-        stained(x, y, r === 18 ? 17.6 : r === 13 ? 5.77 : 6.48, w, h);
+        stained(x, y, r === 18 ? 17.67 : r === 13 ? 5.77 : 6.48, w, h);
+
+        // The middle windows are slabs in front of the shafts of the piers,
+        // which run unbroken behind them.
+        if (r === 13) archBlock(x, y, 5.77, w, h, 0.04, ash);
       }
     poly(dusk, [-8, 33, 6], [-8, 33, 24], [8, 33, 24], [8, 33, 6]);
-    paving(0, 20.75, 16, 5.6, 0.42, 0x817078);
+
+    // The floor of the arm, a slab from that of the nave to under the wall.
+    box(0, 0, 20.9, 15.99, 0.42, 5.9, dusk, dusk, 0x817078);
   });
   local(s * 23.6, 56, (-s * Math.PI) / 2, () => {
     panel(0, 0, 0, 16, 33, dusk);
-    transeptRose(-0.15);
-    lancet(0, 0.1, -0.14, 10, 14, ash, deep);
+    transeptRose(-layer);
+    lancet(0, 0.1, -layer, 10, 14, ash, deep);
     for (let i = -5; i <= 5; i++)
-      lancet(i * 1.14, 13, -0.3, 1.09, 4, sand, glass);
+      lancet(i * 1.14, 13, -4 * layer, 1.09, 4, sand, glass);
   });
 
-  // Five centimetres inside the outer walls of the transept.
-  local(0, 56 + s * 7.95, s === 1 ? 0 : Math.PI, () => {
+  // A centimetre inside the outer walls of the transept.
+  local(0, 56 + s * 7.99, s === 1 ? 0 : Math.PI, () => {
     for (const side of [-1, 1]) {
       panel(side * 15, 13.1, 0, 18, 20.9, dusk);
       panel(side * 20.75, 0, 0, 6.2, 13.1, dusk);
@@ -791,7 +862,7 @@ for (const s of [-1, 1]) {
 
 // The crossing spans the entire transept. Leave the high west rose clear.
 poly(dusk, [-6.1, 33, 48], [-6.1, 33, 64], [6.1, 33, 64], [6.1, 33, 48]);
-const vaultEnds = [1, 12, 22, 32, 42, 48, 64, 72, 82, 92, 102];
+const vaultEnds = [0.9, 12, 22, 32, 42, 48, 64, 72, 82, 92, 102];
 
 // Fill only the spandrels above the curved vault at changes of ceiling
 // height; at the east end, five centimetres inside the gable of the roof.
@@ -846,21 +917,23 @@ for (const [index, z] of vaultEnds.entries()) {
   // The boss ends inside the crossing ribs.
   taper(0, 30.95, z + length / 2, 0.52, 0.9, 0.15, gold);
 }
-local(0, 1.1, Math.PI, () => {
+
+// The inner face of the west front, a centimetre off the wall.
+local(0, 0.91, Math.PI, () => {
   panel(0, 5.4, 0, 35.9, 30.6, dusk);
-  westRose(-0.15);
-  for (let j = -5; j <= 5; j++) lancet(j * 1.09, 7, -0.2, 1, 8, brass, deep);
+  westRose(-layer);
+  for (let j = -5; j <= 5; j++) lancet(j * 1.09, 7, -layer, 1, 8, brass, deep);
 });
 for (let i = -4; i <= 4; i++)
   local(0, 102, (i * Math.PI) / 9, () => {
     const w = 2 * 16.9 * Math.tan(Math.PI / 18);
     panel(0, 0, 16.9, w + 0.03, 14, dusk);
-    panel(0, 13, 7.25, 2.59, 20, dusk);
+    panel(0, 13, 7.25, 2.59, 20.5, dusk);
     for (const [r, y, h] of apseWindows)
       stained(
         0,
         y + 1,
-        r === 18 ? 16.84 : 7.17,
+        r === 18 ? 16.89 : 7.24,
         2 * r * Math.tan(Math.PI / 18) * 0.87,
         h - 1.5,
       );
@@ -868,11 +941,6 @@ for (let i = -4; i <= 4; i++)
 
 // The floor of the gallery round the apse, one slab on the half-decagon
 // from 7 to 17 m, ending on the line where the choir begins.
-const apseCorner = (k, r, y) => {
-  const a = ((k - 4.5) * Math.PI) / 9,
-    d = r / Math.cos(Math.PI / 18);
-  return [-d * Math.sin(a), y, 102 + d * Math.cos(a)];
-};
 for (let k = 0; k < 9; k++) {
   const a = ((k - 4) * Math.PI) / 9,
     out = [-Math.sin(a), 0, Math.cos(a)],
@@ -905,18 +973,27 @@ for (const k of [0, 9])
     apseCorner(k, 7, 13.4),
   );
 
-// The choir ceiling follows the half-decagon of the apse walls.
+// The choir ceiling, a slab, follows the half-decagon of the apse walls and
+// ends between their two faces.
 const apseCeiling = (y) => [
-  [-8, y, 94],
-  [8, y, 94],
+  [-7.6, y, 94],
+  [7.6, y, 94],
   ...Array.from({ length: 10 }, (_, k) => {
     const a = ((k - 4.5) * Math.PI) / 9,
-      r = 8 / Math.cos(Math.PI / 18);
+      r = 7.6 / Math.cos(Math.PI / 18);
     return [-r * Math.sin(a), y, 102 + r * Math.cos(a)];
   }),
 ];
-poly(dusk, ...apseCeiling(32.7));
-poly(dusk, ...apseCeiling(32.3).reverse());
+{
+  const top = apseCeiling(32.7),
+    bottom = apseCeiling(32.3);
+  poly(dusk, ...top);
+  poly(dusk, ...bottom.toReversed());
+  bottom.forEach((p, i) => {
+    const j = (i + 1) % bottom.length;
+    poly(dusk, p, bottom[j], top[j], top[i]);
+  });
+}
 for (let i = 0; i < 3; i++)
   box(0, 0.42 + i * 0.18, 92, 10 - i, 0.18, 8 - i, sand, ash, ivory);
 box(0, 0.96, 91, 4.4, 1.14, 1.4, ash, dusk);
@@ -970,20 +1047,20 @@ for (let i = -11; i <= 11; i++) {
   const x = i * 6;
   poly(
     0xc4a884,
-    [x, 0.008, -93],
-    [x + 0.09, 0.008, -93],
-    [x + 0.09, 0.008, -3],
-    [x, 0.008, -3],
+    [x, 2 * layer, -93],
+    [x + 0.09, 2 * layer, -93],
+    [x + 0.09, 2 * layer, -3],
+    [x, 2 * layer, -3],
   );
 }
 for (let i = 1; i < 24; i++) {
   const z = -4 * i;
   poly(
     0xc4a884,
-    [-70, 0.018, z],
-    [70, 0.018, z],
-    [70, 0.018, z + 0.074],
-    [-70, 0.018, z + 0.074],
+    [-70, 2 * layer, z],
+    [70, 2 * layer, z],
+    [70, 2 * layer, z + 0.074],
+    [-70, 2 * layer, z + 0.074],
   );
 }
 for (const s of [-1, 1]) {
@@ -1005,20 +1082,20 @@ for (const s of [-1, 1]) {
       for (const x of [-5, 0, 5]) {
         dormer(x, h, back, plaster);
         roof(x, h + 2.3, -9.9, 3.1, 1.72, back + 9.9);
-        lancet(x, h + 0.05, -9.7, 1.72, 2, shade, glass);
+        lancet(x, h + 0.05, -9.66, 1.72, 2, shade, glass);
       }
       for (let y = 0; y < h - 3; y += 4) {
-        panel(0, y, -9.12, 2 * houseHalfWidth, 0.29, ivory);
+        panel(0, y, -9 - layer, 2 * houseHalfWidth, 0.29, ivory);
         for (const x of [-6, -3, 0, 3, 6]) {
           if (!y) {
-            lancet(x, 0.28, -9.09, 2.8, 3.67, shade, x ? deep : 0x6c3e3a);
+            lancet(x, 0.29, -9 - layer, 2.8, 3.66, shade, x ? deep : 0x6c3e3a);
             continue;
           }
-          panel(x, y + 0.62, -9.04, 1.9, 2.94, ivory);
-          panel(x, y + 0.79, -9.09, 1.57, 2.57, glass);
-          panel(x, y + 0.79, -9.13, 0.13, 2.57, stone);
-          panel(x, y + 2.51, -9.14, 1.57, 0.14, stone);
-          panel(x, y + 0.52, -9.28, 2.21, 0.19, stone);
+          panel(x, y + 0.62, -9 - layer, 1.9, 2.94, ivory);
+          panel(x, y + 0.79, -9 - 2 * layer, 1.57, 2.57, glass);
+          panel(x, y + 0.79, -9 - 3 * layer, 0.13, 2.57, stone);
+          panel(x, y + 2.51, -9 - 3 * layer, 1.57, 0.14, stone);
+          panel(x, y + 0.52, -9 - 2 * layer, 2.21, 0.19, stone);
         }
       }
     });
@@ -1037,6 +1114,9 @@ for (const s of [-1, 1]) {
         ((x - sun[0]) * length) / away,
         ((z - sun[2]) * length) / away,
       ];
+
+    // The shadow stops at the edge of the island.
+    const end = Math.max(-94, z - 1 + dz);
     box(x, 0, z, 2, 1.2, 2);
     taper(x, 1.2, z, 0.36, 5, 0.19, lead);
     box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone);
@@ -1045,12 +1125,12 @@ for (const s of [-1, 1]) {
     outward(
       0xad9587,
       [0, 1, 0],
-      [x - 1, 0.03, z + 1],
-      [x - 1, 0.03, z - 1],
-      [x - 1 + dx, 0.03, z - 1 + dz],
-      [x + 1 + dx, 0.03, z - 1 + dz],
-      [x + 1 + dx, 0.03, z + 1 + dz],
-      [x + 1, 0.03, z + 1],
+      [x - 1, 4 * layer, z + 1],
+      [x - 1, 4 * layer, z - 1],
+      [x - 1 + dx, 4 * layer, end],
+      [x + 1 + dx, 4 * layer, end],
+      [x + 1 + dx, 4 * layer, z + 1 + dz],
+      [x + 1, 4 * layer, z + 1],
     );
   }
 }

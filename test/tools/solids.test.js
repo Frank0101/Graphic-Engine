@@ -6,6 +6,7 @@ import {
 } from "../fixtures/geometry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { laidGap } from "../../tools/shell.js";
 import { solids } from "../../tools/solids.js";
 
 // A tetrahedron with inward normals and an interior bounded by x+y+z < 10.
@@ -115,7 +116,7 @@ test("Double-sided components are grouped by shared edges, excluding removed fac
 });
 
 test("A nearby support identifies the visible side of a flat piece", () => {
-  const P = [...points, [1, 1, -0.05], [2, 1, -0.05], [1, 2, -0.05]];
+  const P = [...points, [1, 1, -0.01], [2, 1, -0.01], [1, 2, -0.01]];
   for (const [f, backwards] of [
     [[4, 5, 6], false],
     [[4, 6, 5], true],
@@ -205,10 +206,10 @@ test("An unsupported sloping rim does not define a solid", () => {
 // Two independently triangulated wall panels can overlap or leave a slit.
 function panels(leftEnd, rightStart) {
   const panel = (x0, x1) => {
-    const a = [x0, 0, 0.1],
-      b = [x1, 0, 0.1],
-      c = [x1, 1, 0.1],
-      d = [x0, 1, 0.1];
+    const a = [x0, 0, 0.01],
+      b = [x1, 0, 0.01],
+      c = [x1, 1, 0.01],
+      d = [x0, 1, 0.01];
     return [
       [a, b, c],
       [a, c, d],
@@ -243,13 +244,13 @@ test("An inclined support stops where it exceeds the depth limit", () => {
     [1, 0, 0],
     [0, 1, 0],
   ];
-  for (const z of [0.5, 0.5001]) {
+  for (const z of [laidGap, laidGap + 0.0001]) {
     const wall = [
-      [0, 0, 0.1],
+      [0, 0, 0.01],
       [1, 0, z],
-      [0, 1, 0.1],
+      [0, 1, 0.01],
     ];
-    assert.equal(solids(t, [[0, 1, 2]], [], [wall]).laid(0), z === 0.5);
+    assert.equal(solids(t, [[0, 1, 2]], [], [wall]).laid(0), z === laidGap);
   }
 });
 

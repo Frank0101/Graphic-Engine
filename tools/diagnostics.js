@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { decimals } from "./shell.js";
+import { decimals, hangingGap, laidGap } from "./shell.js";
 
 const options = {};
 
@@ -40,6 +40,7 @@ export function diagnostics(
     "sovrapposti",
     "ventagli ripiegati",
     "pezzi non chiusi",
+    "decorazioni staccate",
   ]);
 
   function inBounds([x, , z]) {
@@ -53,7 +54,8 @@ export function diagnostics(
 
   // The bounds apply to an entire connected double-sided piece. other,
   // the triangle that covers them or a description, is named after note;
-  // given as a function, it is worked out only for an example shown.
+  // given as a function, it is worked out only for an example shown. So is
+  // note, which then names other by itself.
   // part, when given, names the reports to count apart, as «di cui».
   function reportPiece(kind, triangles, note = "", other, part) {
     const selected = !bounds || triangles.every((t) => t.every(inBounds));
@@ -62,10 +64,23 @@ export function diagnostics(
     );
   }
 
+  // What a category means, said once next to its name.
+  const meanings = {
+    "decorazioni staccate":
+      "piane, a più di " +
+      100 * laidGap +
+      " cm da ciò che hanno dietro: di lato se ne vede il retro, quindi sono disegnate a due facce",
+    "convertiti a due facce":
+      "piani, senza niente che li copra per intero entro " +
+      100 * hangingGap +
+      " cm: si vedono da entrambi i lati",
+  };
+
   // What each report counts, named after the count in a group.
   const units = {
     "pezzi nascosti": ["pezzo", "pezzi"],
     "pezzi non chiusi": ["pezzo", "pezzi"],
+    "decorazioni staccate": ["decorazione", "decorazioni"],
     fessure: ["contorno", "contorni"],
     "quasi chiusi": ["apertura", "aperture"],
     "poligoni collassati scartati": ["poligono", "poligoni"],
@@ -100,12 +115,14 @@ export function diagnostics(
 
     // A group named after the generator lines leaves them out of its example.
     const example = (named = where) => {
-      const by = name(other, where);
+      const by = name(other, where),
+        written = typeof note === "function",
+        says = written ? note(by) : note;
       return (
         format(points) +
-        (note ? " · " + note : "") +
+        (says ? " · " + says : "") +
         (named ? " · " + named : "") +
-        (by ? " · con " + by : "")
+        (by && !written ? " · con " + by : "")
       );
     };
     if (!issues.has(kind))
@@ -172,7 +189,10 @@ export function diagnostics(
       // With --all and no groups, every example on its own line.
       const sample =
         examples.length && !all ? " (" + examples.join(" | ") + ")" : "";
-      lines.push(level + " " + kind + ": " + amount + of(parts, part) + sample);
+      const meaning = meanings[kind] ? " · " + meanings[kind] : "";
+      lines.push(
+        level + " " + kind + ": " + amount + of(parts, part) + meaning + sample,
+      );
       if (all) for (const example of examples) lines.push("  " + example);
       const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
       const shown = all ? ranked.length : 12;

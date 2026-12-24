@@ -19,6 +19,8 @@
 //  - turned(s): solid s is a flat piece laid on something in front of it,
 //    drawn the wrong way round: never seen from the front, it is laid once
 //    turned;
+//  - farthest(t, n): the surface that a hanging triangle t has behind it on
+//    the side of n, and how far it is at most;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
 // validateWorld certifies the shell round the eye; overlaps finds coplanar
@@ -29,21 +31,23 @@ import {
   centroid,
   decimals,
   distance,
+  flatTolerance,
+  hangingGap,
+  laidGap,
   openings,
   point,
   precision,
-  restTolerance,
+  seamGap,
   topology,
   normal,
   dot,
   det,
+  touchTolerance,
   validateShell,
 } from "./shell.js";
 
-// Points closer than epsilon lie on a plane; contactTolerance bounds the
-// residual areas and the distances counted as contact.
+// Points closer than epsilon lie on a plane.
 const epsilon = 1e-7;
-const contactTolerance = 1e-10;
 
 // The air inside the world is never a solid host: the sky comes out as a
 // solid seen from inside, and only what lies beyond it is solid.
@@ -189,7 +193,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
       if (
         t.some((p) =>
           p.some(
-            (v, k) => v < lo[k] - restTolerance || v > hi[k] + restTolerance,
+            (v, k) => v < lo[k] - touchTolerance || v > hi[k] + touchTolerance,
           ),
         )
       )
@@ -373,7 +377,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
           m = normal(u);
         if (!m || (direction && dot(direction, m) < 0)) continue;
         parts = parts.flatMap((part) =>
-          part.every((p) => Math.abs(distance(p, u[0], m)) < contactTolerance)
+          part.every((p) => Math.abs(distance(p, u[0], m)) < epsilon)
             ? subtract(part, u, m)
             : [part],
         );
@@ -420,7 +424,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
           const [u, m] = surface(j);
           if (
             owner === s &&
-            Math.abs(distance(center, u[0], m)) < contactTolerance &&
+            Math.abs(distance(center, u[0], m)) < epsilon &&
             !subtract([center], u, m).length
           )
             return false;
@@ -441,8 +445,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
     if (enclosed([t], own, side, undefined, only)) return [];
     const misses = [];
     enclosed([push(t, side)], own, side, misses, only);
-    return width(t) > restTolerance &&
-      misses.every((part) => width(part) < restTolerance)
+    return width(t) > touchTolerance &&
+      misses.every((part) => width(part) < touchTolerance)
       ? []
       : misses;
   }
@@ -501,9 +505,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // Project the union of nearby supports along the normal. Only the
   // uncovered fragments survive each subtraction, never entering the TXT.
-  function covered(t, n, self, own, misses) {
+  function covered(t, n, self, own, misses, reach = laidGap) {
     let remaining = [t];
-    const far = t.map((p) => p.map((v, k) => v + 0.5 * n[k]));
+    const far = t.map((p) => p.map((v, k) => v + reach * n[k]));
     const depth = (p) => distance(p, t[0], n);
     for (const j of nearby([...t, ...far])) {
       if (
@@ -513,10 +517,11 @@ export function solids(P, F, D = [], cover = [], world = []) {
         continue;
       let patch = all[j];
       const h = patch.map(depth);
-      if (Math.max(...h) < 0.001 || Math.min(...h) > 0.5) continue;
-      if (Math.min(...h) < 0.001)
-        patch = split(patch, (p) => depth(p) - 0.001)[0];
-      if (Math.max(...h) > 0.5) patch = split(patch, (p) => 0.5 - depth(p))[0];
+      if (Math.max(...h) < touchTolerance || Math.min(...h) > reach) continue;
+      if (Math.min(...h) < touchTolerance)
+        patch = split(patch, (p) => depth(p) - touchTolerance)[0];
+      if (Math.max(...h) > reach)
+        patch = split(patch, (p) => reach - depth(p))[0];
       if (patch.length < 3) continue;
       const m = normal(all[j]);
       if (!m) continue;
@@ -526,6 +531,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
       remaining = remaining.flatMap((part) => subtract(part, patch, n));
       if (!remaining.length) return true;
     }
+
+    // A sliver left along an edge shared with the support is rounding.
+    if (width(t) > touchTolerance && negligible(remaining)) return true;
     return enclosed(remaining, own, n, misses);
   }
 
@@ -537,6 +545,33 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // double-sided one.
   const blind = (t, n, i) =>
     i === undefined ? covered(t, n, -1, -1) : covered(t, n, i, solid[i]);
+
+  // The surface that triangle t hangs off, on the side of n, where it is
+  // farthest from it: looked for, up to reach, behind its centre and just
+  // inside its corners. whole tells whether there is one behind each of them.
+  function farthest(t, n, reach = hangingGap) {
+    const c = centroid(t),
+      from = [c, ...t.map((p) => p.map((v, k) => v + 0.01 * (c[k] - v)))];
+    let far = { d: 0 },
+      whole = true;
+    for (const p of from) {
+      let near = { d: Infinity };
+      const end = p.map((v, k) => v + reach * n[k]);
+      for (const j of nearby([p, end])) {
+        const u = all[j],
+          m = normal(u),
+          slope = m && dot(m, n);
+        if (!slope) continue;
+        const d = -distance(p, u[0], m) / slope,
+          hit = p.map((v, k) => v + d * n[k]);
+        if (d <= touchTolerance || d > reach || d >= near.d) continue;
+        if (toTriangle(hit, u) < epsilon) near = { d, u };
+      }
+      if (!near.u) whole = false;
+      else if (near.d > far.d) far = near;
+    }
+    return { ...far, whole };
+  }
 
   // A face is laid when it is shut behind. With Y up, the right-hand
   // normal points behind a one-sided face.
@@ -550,7 +585,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     return list.every(
       (i) =>
         dot(n, normals[i]) > 0.9999 &&
-        corners[i].every((p) => Math.abs(distance(p, a, n)) < 0.001),
+        corners[i].every((p) => Math.abs(distance(p, a, n)) < flatTolerance),
     );
   }
 
@@ -610,7 +645,9 @@ export function solids(P, F, D = [], cover = [], world = []) {
             return (
               !n ||
               (Math.abs(dot(n, n0)) > 0.9999 &&
-                triangles[i].every((p) => Math.abs(distance(p, a, n0)) < 0.001))
+                triangles[i].every(
+                  (p) => Math.abs(distance(p, a, n0)) < flatTolerance,
+                ))
             );
           });
       let support = null,
@@ -631,9 +668,28 @@ export function solids(P, F, D = [], cover = [], world = []) {
             "del pezzo",
           );
         }
+
+      // Not laid, but with something behind all of it a little farther: the
+      // side where it is.
+      const hanging =
+        flat &&
+        !support &&
+        [n0, n0.map((x) => -x)].find((direction) =>
+          list.every((i) =>
+            covered(
+              triangles[i],
+              direction,
+              self(i),
+              -1,
+              undefined,
+              hangingGap,
+            ),
+          ),
+        );
       return {
         list,
         closed: !open.has(g),
+        hanging,
         shut: support,
         near,
       };
@@ -643,8 +699,6 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // A free rim can miss a closed lid even when both pieces pass their
   // individual checks. Require a complete matching loop on one solid.
   function checkSeams(twoSided, gone, reportPiece) {
-    // Limit the gap to 10 cm. Allow for the longer diagonal at corners.
-    const limit = 0.1;
     const delta = (a, b) => a.map((v, k) => v - b[k]);
     const length = (a, b) => Math.hypot(...delta(a, b));
 
@@ -667,11 +721,12 @@ export function solids(P, F, D = [], cover = [], world = []) {
         strip = strip.flatMap((part) => subtract(part, cut, n));
         if (!strip.length) return false;
       }
-      return area(strip) > contactTolerance;
+      return !negligible(strip);
     }
 
     function match(a, b, n, owner) {
-      const radius = Math.min(2 * limit, length(a, b) * 0.05);
+      // Allow for the longer diagonal at corners.
+      const radius = Math.min(2 * seamGap, length(a, b) * 0.05);
       const box = [a.map((v) => v - radius), a.map((v) => v + radius)];
       for (const j of nearby(box)) {
         if (
@@ -706,7 +761,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
               e = gap(b);
             if (
               Math.min(d, e) <= epsilon ||
-              Math.max(d, e) > limit ||
+              Math.max(d, e) > seamGap ||
               Math.abs(d - e) > 0.002
             )
               continue;
@@ -822,7 +877,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
       for (const [a, b] of rims.get(s)) {
         const middle = P[a].map((v, k) => (v + P[b][k]) / 2);
         for (const j of nearby([middle]))
-          if (j < F.length && toTriangle(middle, corners[j]) < 0.001)
+          if (j < F.length && toTriangle(middle, corners[j]) < touchTolerance)
             meet(solid[j], 0, corners[j]);
       }
       for (const t of pending.get(s)?.patches ?? []) {
@@ -969,6 +1024,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     normals,
     blind,
     pieces,
+    farthest,
     enclosure,
     container,
     sunk,
@@ -1091,18 +1147,24 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
     for (let x = 0; x < list.length; x++)
       for (
         let y = x + 1;
-        y < list.length && list[y].lo[0] <= list[x].hi[0] + 2e-4;
+        y < list.length && list[y].lo[0] <= list[x].hi[0] + touchTolerance;
         y++
       ) {
         const [a, b] = [list[x], list[y]].sort((u, v) => u.i - v.i);
-        if (a.lo.some((v, k) => v > b.hi[k] + 2e-4 || b.lo[k] > a.hi[k] + 2e-4))
+        if (
+          a.lo.some(
+            (v, k) =>
+              v > b.hi[k] + touchTolerance ||
+              b.lo[k] > a.hi[k] + touchTolerance,
+          )
+        )
           continue;
         const gap = Math.max(
           ...triangles[b.i].map((p) =>
             Math.abs(distance(p, triangles[a.i][0], a.n)),
           ),
         );
-        if (gap <= 2e-4)
+        if (gap <= touchTolerance)
           pairs.push({
             a,
             b,
@@ -1128,7 +1190,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
       rest = rest.flatMap((part) => subtract(part, patch(a, b), a.n));
       if (!rest.length) break;
     }
-    if (area(rest) <= contactTolerance) hidden.set(a.i, list[0].i);
+    if (negligible(rest)) hidden.set(a.i, list[0].i);
   }
   const partial = [];
   for (const { a, b } of pairs) {
@@ -1221,9 +1283,9 @@ function sameNode(t, u) {
   return on(t, u) && on(u, t);
 }
 
-// A triangle moved by the resting tolerance towards one side.
+// A triangle moved by the touch tolerance towards one side.
 function push(t, side) {
-  return t.map((p) => p.map((v, k) => v + restTolerance * side[k]));
+  return t.map((p) => p.map((v, k) => v + touchTolerance * side[k]));
 }
 
 // How wide a thin polygon is, as twice its area over its outline.
@@ -1236,15 +1298,16 @@ function width(part) {
   return (2 * area([part])) / outline;
 }
 
+// Whether what is left of a face is thinner than the written coordinates, a
+// tenth of a millimetre: that is rounding, not a part to be seen.
+const negligible = (parts) => parts.every((part) => width(part) < precision);
+
 // A note on how much of parts, named by what, is covered, when misses
 // leave at most 1%.
-// A residue thinner than the written coordinates, a tenth of a millimetre,
-// is rounding: there is nothing to correct.
 function coverage(parts, misses, what) {
-  const residual = area(misses);
-  if (residual <= contactTolerance) return;
-  if (misses.every((part) => width(part) < precision)) return;
-  const fraction = residual / area(parts);
+  if (negligible(misses)) return;
+  const residual = area(misses),
+    fraction = residual / area(parts);
   if (fraction > 0.01 + Number.EPSILON) return;
   return (
     "copertura " +
@@ -1319,7 +1382,7 @@ function area(parts) {
 function split(points, plane) {
   const d = points.map((p) => {
     const h = plane(p);
-    return Math.abs(h) < contactTolerance ? 0 : h;
+    return Math.abs(h) < epsilon ? 0 : h;
   });
   const pos = d.some((h) => h > 0),
     neg = d.some((h) => h < 0);
