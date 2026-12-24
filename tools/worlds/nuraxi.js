@@ -1316,11 +1316,12 @@ for (const [z, x0, slope, bend] of [
   }
 
 // ── Standing stones ─────────────────────────────────────────────────
-// Two circles of sixteen stones, 2.7 m across, and four tall stones.
+// Two circles of sixteen stones, 2.7 m across, and four tall stones. One
+// stands aside, beside the door of the sixth hut instead of in it.
 cromlech.forEach((top, k) => {
   const a = (90 - 22.5 * (k % 16)) * deg,
     x = (k < 16 ? -10.8 : 10.8) + 2.7 * Math.cos(a),
-    z = -3.9 + 2.7 * Math.sin(a);
+    z = -3.9 + 2.7 * Math.sin(a) + (k === 18 ? 1.3 : 0);
   solid(regular(x, z, 0.51, 0, 5), regular(x, z, 0.3315, top, 5), rock);
 });
 for (const [x, z, top] of pietreFitte)

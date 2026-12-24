@@ -18,7 +18,7 @@ export const worlds = [
     id: "nuraxi",
     name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "NURAXI.TXT?v=44",
+    file: "NURAXI.TXT?v=45",
     spawn: { x: -1.65, y: -1.712, z: 9, yaw: 0.035, pitch: 0.16 },
   },
   {
