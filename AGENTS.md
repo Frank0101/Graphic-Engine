@@ -50,7 +50,7 @@ Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in 
   1. Refactoring se serve: codice morto, import inutilizzati, duplicazioni. I refactoring devono preservare la geometria e la resa dei modelli interessati.
   2. Prettier dell'estensione VS Code su tutti i file supportati:
      ```bash
-     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md TODO.md ".claude/**/*.md"
+     node ~/.vscode/extensions/esbenp.prettier-vscode-*/node_modules/prettier/bin/prettier.cjs --write "docs/**/*.{js,html,css}" "test/**/*.js" "tools/**/*.js" README.md AGENTS.md TODO.md ".claude/skills/**/*.md"
      ```
      Nei file JavaScript lascia una riga vuota prima di ogni funzione e di ogni commento, tranne all'inizio di un blocco, subito dopo un altro commento o dove Prettier non la ammette (tra le variabili di una stessa dichiarazione).
   3. `npm test`.

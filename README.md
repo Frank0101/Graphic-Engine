@@ -23,6 +23,8 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | Rasterizzazione     | Libreria `Future.Bi`                                                     | WebGL per triangoli, linee e punti 2D, con alternativa software su Canvas           |
 | Z-buffer            | Assente                                                                  | Assente                                                                             |
 
+Il caricatore dei modelli accetta conteggi e indici oltre 32.767, il limite del tipo `INTEGER` di QBasic.
+
 ## Mondi
 
 Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza ricaricare la pagina. Durante il caricamento resta visibile la scena precedente. Il cambio conserva modalità grafica, luce e rasterizzatore. Ogni mondo ha un link diretto, ad esempio [Neravia](https://frank0101.github.io/Graphic-Engine/?world=neravia).
@@ -74,8 +76,6 @@ Un buco nero con un disco di accrescimento ambrato e sei pianeti e lune, tra cui
 [La cattedrale del sole](https://frank0101.github.io/Graphic-Engine/?world=aureval) · [AUREVAL.TXT](docs/worlds/AUREVAL.TXT) · 59.341 vertici e 58.802 triangoli.
 
 Dalla posizione iniziale tieni premuto **W** per attraversare il portale centrale e seguire la navata fino all’altare. Anche i portali laterali sono aperti. Le proporzioni della [facciata occidentale](https://www.notredamedeparis.fr/comprendre/architecture/la-facade-occidentale/) seguono le misure di 41 × 69 metri. Gli interni e le case lungo la Senna sono interpretazioni di fantasia. La luce dorata diurna è resa attraverso i colori dei triangoli.
-
-Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici oltre il limite di 32.767 del tipo INTEGER di QBasic.
 
 ### Nuraxi
 

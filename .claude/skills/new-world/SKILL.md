@@ -1,6 +1,6 @@
 ---
 name: new-world
-description: Procedura e controlli per creare, ampliare o correggere un mondo esplorabile del Graphic Engine (modelli TXT in docs/worlds, generatori in tools/worlds/). Usala ogni volta che l'utente chiede un nuovo mondo, una nuova scena, città, edificio o ambientazione, o di modificare la geometria di un mondo esistente (Neravia, Vespro, Nuraxi, Auréval), anche se non nomina la skill.
+description: Procedura e controlli per creare, ampliare o correggere un mondo esplorabile del Graphic Engine (modelli TXT in docs/worlds, generatori in tools/worlds/). Usala ogni volta che l'utente chiede un nuovo mondo, una nuova scena, città, edificio o ambientazione, o di modificare la geometria di un mondo esistente (Neravia, Vespro, Nuraxi, Auréval, Umbra, Ninfea, Albaris, Brumalia, Aryan, Flavia), anche se non nomina la skill.
 ---
 
 # Creare o modificare un mondo
@@ -36,10 +36,16 @@ Per un mondo esistente parti dal suo generatore. Per uno nuovo crea `tools/world
 ```js
 import { createWorld } from "../model.js";
 
-const { boundary, local, doubleSided, poly, save } = createWorld("<id>");
+const { boundary, unlit, background, local, doubleSided, poly, save } =
+  createWorld("<id>");
 
 boundary(() => {
-  // Draw the inward shell, including the terrain and water.
+  // The inward shell: the sky, then the terrain and the water.
+  unlit(() => sky());
+  ground();
+});
+background(() => {
+  // The sun or the moon, the stars, the far mountains.
 });
 
 // Build the geometry here.
@@ -53,7 +59,7 @@ Per una prova senza modificare `docs/worlds/`, passa il percorso di uscita al ge
 
 ### Primitive condivise e forme proprie del mondo
 
-`model.js` offre primitive neutre come `poly`, `local`, `doubleSided`, `save`, rettangoli, scatole e dischi. Se modifichi una primitiva, verificane il comportamento con le fixture in `test/fixtures/models.js`.
+`model.js` offre primitive neutre: `poly`, rettangoli, scatole, dischi e `local`. Per dire a `save()` che cosa sta disegnando ci sono `boundary` e `background` (sezione 5), `doubleSided` (sezione 5) e `unlit` (sezione 6). Se modifichi una primitiva, verificane il comportamento con le fixture in `test/fixtures/models.js`.
 
 Mantieni forme, tavolozza e illuminazione nel generatore di ciascun mondo. Non importare forme da altri mondi. Inventane di nuove quando lo richiede la scena.
 
@@ -78,7 +84,7 @@ V1,V2,V3,R,G,B,Culling         (una riga per triangolo)
 
 Il campo `Culling` vale `0` per una faccia visibile dalla vista iniziale, `1` per una nascosta e `2` per una visibile da entrambi i lati. La sezione 5 spiega come vengono assegnati i flag. Se la torcia non deve cambiare la faccia il valore aumenta di 4 (`4`, `5`, `6`): lo scrive `save()` per ciò che è dichiarato con `unlit()` (sezione 6).
 
-L'intestazione è `3,1024,768,<Zoom>,2`. Lo zoom è fisso per ogni mondo e decide l'effetto scenico: sceglilo in base all'inquadratura e passalo a `save(file, zoom)`. Uno zoom alto, con la telecamera più lontana, mostra una facciata monumentale con poca deformazione prospettica. Uno zoom basso dà un campo largo, adatto a strade e spazi in cui ci si muove tra gli oggetti. Con 520 la visuale orizzontale è di circa 89°, con 690 di circa 73°. Auréval usa 690, Albaris 670, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
+L'intestazione è `3,1024,768,<Zoom>,2`. Lo zoom è fisso per ogni mondo e decide l'effetto scenico: sceglilo in base all'inquadratura e passalo a `save(file, zoom)`. Uno zoom alto, con la telecamera più lontana, mostra una facciata monumentale con poca deformazione prospettica. Uno zoom basso dà un campo largo, adatto a strade e spazi in cui ci si muove tra gli oggetti. Con 520 la visuale orizzontale è di circa 89°, con 690 di circa 73°. Auréval usa 690, Albaris 670, Flavia 600, Vespro 570, Umbra 560, Nuraxi 550 e Aryan, Brumalia, Neravia e Ninfea usano 520.
 
 ## 4. Modellazione
 
@@ -168,15 +174,17 @@ Tutto il resto si disegna normalmente, e a scegliere le facce pensa `save()`:
 - foglie, stendardi e ninfee sono fogli liberi: se sono piegati usa `doubleSided()`;
 - un volume resta un solido chiuso, anche se è lontano.
 
-Se si può girare attorno a un foglio non è uno sfondo: da dietro sparirebbe, come succedeva alla fascia sotto l'ombra di Umbra. `save()` guarda dietro tutta la superficie dello sfondo, a qualsiasi distanza, e segnala un pezzo del mondo che sta dietro o che lo attraversa, anche solo in un angolo. Segnala anche un foglio tutto fuori dall'involucro, oltre il cielo, e uno appoggiato al terreno o all'acqua, tutto entro 2 cm, come un riflesso su uno stagno: è una decorazione. Tra 2 e 20 cm non è comunque uno sfondo, ma può essere una decorazione staccata o un foglio libero, come una foglia di ninfea: `save()` avvisa con `sfondi vicini al suolo` e la scelta è tua. Un monte può invece toccare il terreno con il piede.
+Se si può girare attorno a un foglio non è uno sfondo: da dietro sparirebbe, come succedeva alla fascia sotto l'ombra di Umbra. `save()` guarda dietro tutta la superficie dello sfondo, a qualsiasi distanza, e segnala un pezzo del mondo che sta dietro o che lo attraversa, anche solo in un angolo. Segnala anche un foglio tutto fuori dall'involucro, oltre il cielo.
+
+Un foglio con dietro il suolo non è uno sfondo. Se sta tutto entro 2 cm da terreno o acqua, come un riflesso su uno stagno, è una decorazione e `save()` lo rifiuta. Tra 2 e 20 cm può essere una decorazione staccata o un foglio libero, come una foglia di ninfea: `save()` avvisa e la scelta è tua. Più lontano `save()` non se ne accorge. Un monte può invece toccare il terreno con il piede.
 
 Anche il mondo deve fermarsi ai confini: ciò che finisce dietro i monti non si vede, e ciò che li attraversa risulta tagliato.
 
 ## 6. Illuminazione e colori
 
-**Illuminazione statica in modalità Z**. Precalcola nel generatore i colori RGB dei volumi usando le normali e le posizioni delle sorgenti visibili (luna, sole, bracieri). Mantieni continua la luce tra superfici dello stesso rilievo. Conserva i colori delle lastre del pavimento e verifica la resa da più angolazioni.
+**Illuminazione statica in Colori piatti (`VSolid`)**. Precalcola nel generatore i colori RGB dei volumi usando le normali e le posizioni delle sorgenti visibili (luna, sole, bracieri). Mantieni continua la luce tra superfici dello stesso rilievo. Conserva i colori delle lastre del pavimento e verifica la resa da più angolazioni.
 
-**Ciò che la torcia non cambia: `unlit(() => ...)`**. In Luce e Sfumature il motore scurisce le facce in base all'angolo e alla distanza dalla torcia. Dichiara con `unlit()` ciò che fa luce: lampade, finestre accese, fuochi, lucciole. Queste facce tengono sempre il colore del TXT. Il cielo va dichiarato a mano (sezione 5), mentre tutto ciò che è in `background()` lo è già. `unlit()` non cambia la geometria né i controlli di `save()`. Non usarlo per le superfici illuminate da una lampada, come il pavimento attorno a un braciere: anche loro prendono la torcia.
+**Ciò che la torcia non cambia: `unlit(() => ...)`**. In Luce e Sfumature il motore scurisce le facce in base all'angolo e alla distanza dalla torcia. Dichiara con `unlit()` ciò che fa luce: lampade, finestre accese, fuochi, lucciole. Queste facce tengono sempre il colore del TXT. Il cielo va dichiarato a mano (sezione 5), mentre tutto ciò che è in `background()` lo è già. `unlit()` non cambia la geometria. Dentro `boundary()` dice anche a `save()` qual è il cielo. Non usarlo per le superfici illuminate da una lampada, come il pavimento attorno a un braciere: anche loro prendono la torcia.
 
 ## 7. Ottimizzazione
 
@@ -194,7 +202,7 @@ Genera il mondo e leggi la diagnostica di `save()` su stderr. Per una prova usa 
 
 I controlli usano i solidi prima della rimozione delle facce interne e verificano gli spigoli rimasti dopo le ottimizzazioni. Le coordinate degli esempi sono in metri, con Y verso l'alto, nello spazio del generatore. Ogni categoria riporta il totale e fino a tre esempi.
 
-Gli errori sono problemi certi che `save()` non può risolvere: bloccano il salvataggio. Gli avvisi segnalano situazioni che `save()` non risolve e che possono essere un errore o una scelta voluta: serve giudizio, e lasciarli com'erano è una scelta valida. Le INFO riportano ciò che `save()` ha sistemato da solo e che il generatore potrebbe evitare di produrre: conviene correggerlo, ma non è indispensabile. Avvisi e INFO sono quindi spunti, non obblighi, e lo sono anche le strade possibili indicate nella tabella: la scelta dipende dallo stile del mondo. Ridurre i triangoli è utile, ma non deve cambiare l'aspetto che il mondo vuole avere. Nel resoconto spiega i bordi aperti e le superfici a due facce che restano. Lavora sui triangoli che il generatore disegna e sul loro aspetto, non sui frammenti del BSP, che è un passaggio del motore a runtime. Il riepilogo distingue i poligoni collassati scartati, i triangoli coincidenti opposti, interni e coperti rimossi, i vertici ripetuti tolti, i triangoli scartati per vertici ripetuti, le conversioni a una o due facce, i riorientamenti e i conteggi finali. Il TXT mantiene il formato del 2003.
+Gli errori sono problemi certi che `save()` non può risolvere: bloccano il salvataggio. Gli avvisi segnalano situazioni che `save()` non risolve e che possono essere un errore o una scelta voluta: serve giudizio, e lasciarli com'erano è una scelta valida. Le INFO riportano ciò che `save()` ha sistemato da solo e che il generatore potrebbe evitare di produrre: conviene correggerlo, ma non è indispensabile. Avvisi e INFO sono quindi spunti, non obblighi, e lo sono anche le strade possibili indicate nella tabella: la scelta dipende dallo stile del mondo. Ridurre i triangoli è utile, ma non deve cambiare l'aspetto che il mondo vuole avere. Nel resoconto spiega i bordi aperti e le superfici a due facce che restano. Lavora sui triangoli che il generatore disegna e sul loro aspetto, non sui frammenti del BSP, che è un passaggio del motore a runtime. Il riepilogo distingue i poligoni collassati scartati, i triangoli coincidenti opposti, interni e coperti rimossi, i vertici ripetuti tolti, i triangoli scartati per vertici ripetuti, le conversioni a una o due facce, i riorientamenti e i conteggi finali.
 
 | Livello | Risultato                                                                                           | Come intervenire                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -275,7 +283,7 @@ Prima di finire, per un mondo nuovo o esistente, esamina avvisi e INFO con `node
 
 ### Pubblicazione
 
-Segui la sezione «Verifiche e pubblicazione» di `AGENTS.md` per refactoring, formattazione con Prettier di VS Code, `npm test`, commit, push su `master` e verifica del deploy con `gh run list`. Se in `tools/` sono presenti anche file `.mjs`, includili nella formattazione con il pattern `tools/**/*.{js,mjs}`.
+Segui la sezione «Verifiche e pubblicazione» di `AGENTS.md` per refactoring, formattazione con Prettier di VS Code, `npm test`, commit, push su `master` e verifica del deploy con `gh run list`.
 
 Pubblica solo quando Francesco ha visto e approvato il lavoro finito oppure quando lo chiede esplicitamente.
 
@@ -285,8 +293,8 @@ Controlla prima gli strumenti esistenti. Salva gli script generici riutilizzabil
 
 - `tools/model.js` — primitive neutre e salvataggio del TXT con i flag di culling.
 - `tools/render.js` — un fotogramma con il rasterizzatore software, in tutte le modalità del motore e fino alla distanza richiesta, più le statistiche del modello.
-- `tools/compare.js` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided), ignorando ordine e numerazione. Una superficie piana divisa con altre diagonali risulta uguale.
-- `tools/analyze.js` — formati, ordine dei vertici, colori e flag di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
+- `tools/compare.js` — confronta due TXT triangolo per triangolo (posizione al millimetro, colore, lato visibile, double-sided, `unlit()`), ignorando ordine e numerazione. Una superficie piana divisa con altre diagonali risulta uguale.
+- `tools/analyze.js` — formati, ordine dei vertici, colori, flag e facce senza luce di un TXT; con `--parti` elenca le parti connesse con ingombro e colori.
 - `tools/part.js` — stampa i triangoli di una parte, in coordinate con la Y verso l'alto.
 - `tools/diagnostics.js` — localizza le segnalazioni del generatore per zona o per gruppi. Vedi `node tools/diagnostics.js --help`.
 - `tools/shell.js` — spigoli, contorni delle aperture e controllo dell’involucro.
