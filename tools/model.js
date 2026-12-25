@@ -9,6 +9,7 @@ import {
   cross,
   decimals,
   det,
+  flatTolerance,
   laidGap,
   newell,
   normal,
@@ -685,7 +686,7 @@ export function createModel({ eye, shadePolygon } = {}) {
 
   // The background is made of open sheets, flat or bent, seen from one side.
   // It stands at the edge of the world: behind it there may be only the sky
-  // or more of the background, however far.
+  // or more of the background, however far, and nothing goes through it.
   function checkBackground(P, list, backing, reportPiece) {
     const { root, rims } = topology(P, list),
       pieces = new Map();
@@ -711,9 +712,9 @@ export function createModel({ eye, shadePolygon } = {}) {
           refuse(
             f,
             (by) =>
-              "ha dietro, a " +
-              measure(behind.d) +
-              ", " +
+              (behind.d > 2 * flatTolerance
+                ? "ha dietro, a " + measure(behind.d) + ", "
+                : "attraversato, fino a " + measure(behind.end) + ", da ") +
               (by ?? "un altro pezzo"),
             () => behind.u,
           );

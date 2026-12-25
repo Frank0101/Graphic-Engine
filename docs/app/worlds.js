@@ -11,14 +11,14 @@ export const worlds = [
     id: "vespro",
     name: "Vespro",
     subtitle: "Il borgo dell’albero luminoso",
-    file: "VESPRO.TXT?v=20",
+    file: "VESPRO.TXT?v=21",
     spawn: { x: 0, y: -1.706, z: -18, yaw: 0, pitch: 0.17 },
   },
   {
     id: "nuraxi",
     name: "Nuraxi",
     subtitle: "Il nuraghe delle ceneri",
-    file: "NURAXI.TXT?v=46",
+    file: "NURAXI.TXT?v=47",
     spawn: { x: -1.65, y: -1.712, z: 9, yaw: 0.035, pitch: 0.16 },
   },
   {
@@ -53,14 +53,14 @@ export const worlds = [
     id: "brumalia",
     name: "Brumalia",
     subtitle: "Il mercatino degli gnomi",
-    file: "BRUMALIA.TXT?v=9",
+    file: "BRUMALIA.TXT?v=10",
     spawn: { x: 0, y: -1.7, z: -66, yaw: 0, pitch: 0.1 },
   },
   {
     id: "aryan",
     name: "Aryan",
     subtitle: "Persepoli all’ora blu",
-    file: "ARYAN.TXT?v=56",
+    file: "ARYAN.TXT?v=57",
     spawn: { x: 35.6, y: -7.213, z: -13.1, yaw: 0, pitch: 0.13 },
   },
   {

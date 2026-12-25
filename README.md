@@ -39,7 +39,7 @@ Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i ro
 
 ### Aryan · Ricostruzione ispirata a Persepoli
 
-[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 117.964 vertici e 195.043 triangoli. Il BSP conta 307.655 frammenti.
+[Persepoli all’ora blu](https://frank0101.github.io/Graphic-Engine/?world=aryan) · [ARYAN.TXT](docs/worlds/ARYAN.TXT) · 118.019 vertici e 195.098 triangoli. Il BSP conta 308.700 frammenti.
 
 La visita inizia di fronte alla sala d’udienza, con i due lamassu che incorniciano il portico. A sinistra, sopra la doppia scalinata, si trova la Porta con i guardiani scolpiti. Un passaggio laterale in piano collega i due edifici. Un terzo lamassu affianca il cammino verso i giardini.
 
@@ -47,7 +47,7 @@ La pianta è una composizione scenografica ispirata a [Persepoli achemenide](htt
 
 ### Brumalia
 
-[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.235 vertici e 62.853 triangoli. Il BSP conta 229.566 frammenti.
+[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.235 vertici e 62.853 triangoli. Il BSP conta 229.645 frammenti.
 
 Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e montagne lontane. Oltre la porta con la ghirlanda, un viale di casette di legno con le botteghe illuminate e le luci sotto la gronda porta alla piazza, con la pista di pattinaggio e il grande albero addobbato, da cui partono i fili di luci verso i lampioni. Gli gnomi accolgono i visitatori alla porta, passeggiano tra le casette, pattinano sul ghiaccio e fanno la guardia ai regali sotto l’albero. Per rigenerare il mondo esegui `node tools/worlds/brumalia.js`.
 
@@ -79,7 +79,7 @@ Il formato TXT è invariato. Il caricatore JavaScript accetta conteggi e indici 
 
 ### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 41.926 vertici e 69.624 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 41.972 vertici e 69.712 triangoli.
 
 Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri. Le torri, slanciate e a profilo curvo come le tholos che racchiudono, e i muri sono a secco, con massi irregolari grandi alla base e più piccoli salendo. Oltre il cancello si apre il cortile del bastione; da lì una porta architravata, con il finestrino di scarico, entra nel mastio, dove la camera è chiusa da una tholos.
 

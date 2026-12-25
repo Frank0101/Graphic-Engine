@@ -252,6 +252,10 @@ test("The background refuses sheets with the model behind, solids and double-sid
   for (const [draw, reason] of [
     [(m) => m.panel(0, 1, 18.99, 1, 1, 4), "ha dietro, a 1 cm, "],
     [(m) => m.panel(0, 1, 5.5, 1, 1, 4), "ha dietro, a 13.5 m, "],
+
+    // The box is far from the centre of both triangles, behind or through.
+    [(m) => m.panel(0, 1, 5.5, 40, 30, 4), "ha dietro, a 13.5 m, "],
+    [(m) => m.panel(0, 1, 20, 40, 30, 4), "attraversato, fino a 1 m, da "],
     [(m) => m.box(0, 0, 10, 1, 1, 1, 4, 4, 4), "volume chiuso di 12 triangoli"],
     [(m) => m.doubleSided(() => m.panel(0, 1, 10, 1, 1, 4)), "a due facce"],
   ]) {

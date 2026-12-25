@@ -22,7 +22,7 @@
 //  - farthest(t, n): the surface that a hanging triangle t has behind it on
 //    the side of n, and how far it is at most;
 //  - backing(t, n): the nearest surface of the model behind triangle t on
-//    the side of n, and how far it is, if any;
+//    the side of n, anywhere over it, and from how far to how far, if any;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
 // validateWorld certifies the shell round the eye; overlaps finds coplanar
@@ -296,17 +296,6 @@ export function solids(P, F, D = [], cover = [], world = []) {
     i < worldStart ? bin(cubes, t, i, 2) : bin(worldCubes, t, i, 16),
   );
 
-  // Where the model ends, on each axis.
-  const lowest = [Infinity, Infinity, Infinity],
-    highest = [-Infinity, -Infinity, -Infinity];
-  for (const list of [corners, D])
-    for (const t of list)
-      for (const p of t)
-        p.forEach((v, k) => {
-          lowest[k] = Math.min(lowest[k], v);
-          highest[k] = Math.max(highest[k], v);
-        });
-
   // The certified shell is a solid seen from inside: its normals point
   // out of the world, and all that lies beyond it is never seen. It holds
   // a point when a ray going up crosses it an even number of times.
@@ -570,30 +559,52 @@ export function solids(P, F, D = [], cover = [], world = []) {
     return toTriangle(hit, u) < epsilon ? d : NaN;
   }
 
-  // The nearest surface of the model behind the centre of triangle t, on the
-  // side of n, however far. Neither the background nor the shell counts.
-  function backing(t, n) {
-    const c = centroid(t),
-      at = (d) => c.map((v, k) => v + d * n[k]),
-      step = 2;
+  // The model in blocks of triangles drawn one after the other, which mostly
+  // stand close together, each with the box round it.
+  const blocks = [];
+  for (let i = 0; i < corners.length + D.length; i += 32) {
+    const list = all.slice(i, Math.min(i + 32, corners.length + D.length)),
+      points = list.flat();
+    blocks.push({
+      list,
+      lo: [0, 1, 2].map((k) => Math.min(...points.map((p) => p[k]))),
+      hi: [0, 1, 2].map((k) => Math.max(...points.map((p) => p[k]))),
+    });
+  }
 
-    // Followed a stretch at a time, up to where the model ends.
-    const end = Math.min(
-      ...n.map((v, k) =>
-        v ? ((v > 0 ? highest[k] : lowest[k]) - c[k]) / v : Infinity,
-      ),
-    );
-    for (let d = 0; d <= end + touchTolerance; d += step) {
-      let near = { d: Infinity };
-      for (const j of nearby([at(d - touchTolerance), at(d + step)])) {
-        if (j >= corners.length + D.length) continue;
-        const far = along(c, n, all[j]);
-        if (far >= d - touchTolerance && far <= d + step && far < near.d)
-          near = { d: far, u: all[j] };
+  // The nearest surface of the model behind triangle t, on the side of n,
+  // anywhere over it and however far: from d to end metres. Neither the
+  // background nor the shell counts.
+  function backing(t, n) {
+    const c = centroid(t);
+
+    // What lies behind t is above its plane and above the three planes
+    // through its sides, turned inwards.
+    const planes = [[n, dot(n, t[0]) + flatTolerance]];
+    t.forEach((a, i) => {
+      const b = t[(i + 1) % 3],
+        side = normal([a, b, a.map((v, k) => v + n[k])]),
+        m = distance(c, a, side) < 0 ? side.map((v) => -v) : side;
+      planes.push([m, dot(m, a) + flatTolerance]);
+    });
+    let near = null;
+    for (const { list, lo, hi } of blocks) {
+      const outside = planes.some(
+        ([m, h]) =>
+          m.reduce((s, v, k) => s + v * (v > 0 ? hi[k] : lo[k]), 0) < h,
+      );
+      if (outside) continue;
+      for (const u of list) {
+        let part = u;
+        for (const [m, h] of planes)
+          if (part.length) part = split(part, (p) => dot(p, m) - h)[0];
+        if (!part.length) continue;
+        const far = part.map((p) => distance(p, t[0], n)),
+          d = Math.min(...far);
+        if (!near || d < near.d) near = { d, end: Math.max(...far), u };
       }
-      if (near.u) return near;
     }
-    return null;
+    return near;
   }
 
   // The surface that triangle t hangs off, on the side of n, where it is

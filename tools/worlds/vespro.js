@@ -282,9 +282,12 @@ boundary(() => {
   flat(ground, -48, 48, 18, 23.4);
   flat(ground, -48, 48, -46.5, -16.5);
 });
+
+// The kerbs end where the hills rise.
 for (let z = -16.5; z < 18; z += 1.5) {
-  flat(kerb, -2.4, -2.25, z, z + 1.5, 0.01);
-  flat(kerb, 2.25, 2.4, z, z + 1.5, 0.01);
+  const end = Math.min(z + 1.5, 17.1);
+  flat(kerb, -2.4, -2.25, z, end, 0.01);
+  flat(kerb, 2.25, 2.4, z, end, 0.01);
 }
 
 // The road out of the village.

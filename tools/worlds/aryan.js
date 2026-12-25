@@ -2519,13 +2519,18 @@ const area = (polygon) =>
 function field(color, corners) {
   const y = corners[0][1],
     middle = [10, y, 19];
-  const edge = mountains.at(-1).points.map(([foot, slope]) => {
+  const { points } = mountains.at(-1);
+  const rise = (foot, slope) => {
     const t = (y - foot[1]) / (slope[1] - foot[1]);
     return foot.map((v, k) => v + t * (slope[k] - v));
-  });
+  };
+  const edge = points.flatMap(([foot, slope], i) => [
+    rise(foot, slope),
+    rise(foot, points[(i + 1) % facets][1]),
+  ]);
   const slices = edge
     .map((a, i) => {
-      const b = edge[(i + 1) % facets];
+      const b = edge[(i + 1) % edge.length];
       return [
         [middle, a, b],
         [a, b, middle],
@@ -2534,7 +2539,7 @@ function field(color, corners) {
     })
     .filter((part) => area(part) > 0.01);
   const whole =
-    area(corners) - slices.reduce((sum, part) => sum + area(part), 0) < 0.01;
+    area(corners) - slices.reduce((sum, part) => sum + area(part), 0) < 1e-6;
   for (const part of whole ? [corners] : slices) poly(color, ...part);
 }
 

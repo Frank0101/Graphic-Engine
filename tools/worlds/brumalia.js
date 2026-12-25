@@ -994,12 +994,15 @@ for (const [x, z, a, name] of [
 ground();
 
 // The forest on the hills. A fir past the mountains is not drawn, but takes
-// its share of chance, so that the others stay as they are.
+// its share of chance, so that the others stay as they are. One at the
+// foot of the mountains comes forward, clear of them.
 chance("forest");
 for (let i = 0; i < 260; i++) {
-  const x = between(-185, 185),
+  let x = between(-185, 185),
     z = between(-185, 190);
   if (market(x, z) < 1.15) continue;
+  const far = Math.hypot(x, z);
+  if (far > 206 && far <= 213) [x, z] = [x, z].map((v) => (v * 203) / far);
   fir(x, z, between(7, 14), {
     tiers: 3,
     sides: 7,
@@ -1007,7 +1010,7 @@ for (let i = 0; i < 260; i++) {
     frost: 0.35,
     base: height(x, z) - 0.4,
     trunk: false,
-    hidden: Math.hypot(x, z) > 213,
+    hidden: far > 213,
   });
 }
 

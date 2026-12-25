@@ -68,7 +68,7 @@ export function diagnostics(
   // What a category means, said once next to its name.
   const meanings = {
     "sfondi non validi":
-      "background() è per i fogli aperti a una faccia ai confini del mondo: dietro possono avere solo il cielo o altri sfondi",
+      "background() è per i fogli aperti a una faccia ai confini del mondo: dietro possono avere solo il cielo o altri sfondi, e niente li attraversa",
     "decorazioni staccate":
       "piane, a più di " +
       100 * laidGap +

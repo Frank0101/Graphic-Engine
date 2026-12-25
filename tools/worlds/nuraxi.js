@@ -155,7 +155,11 @@ const sky = [
   0x90403c, 0x713339, 0x552739, 0x3d2136, 0x281b32, 0x15162b, 0x10182b,
   0x10182b,
 ];
-const [W, E, S, N] = [-42.6, 42.6, -19.2, 60.6];
+
+// Behind the start it stands farther back than in the original, with the
+// mountains before it, which would go through the ruined huts.
+const farther = 3.5;
+const [W, E, S, N] = [-42.6, 42.6, -19.2 - farther, 60.6];
 boundary(() => {
   sky.forEach((col, i) => {
     const a = Math.max(0, -6.6 + 3.6 * i),
@@ -206,7 +210,8 @@ background(() =>
     const side = Math.floor(n / 57),
       [a, b] = rows[Math.floor((n % 57) / 19)],
       u = (side % 2 ? -25.5 : -46.2) + 4.2 * (n % 19);
-    const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, plane]);
+    const z = side === 2 ? plane - farther : plane;
+    const at = (v, y) => (side % 2 ? [plane, y, v] : [v, y, z]);
     const [l, m, r] = [u, u + 7.2, u + 14.4].map((v) => at(v, -0.6)),
       peak = at(u + 7.2 + offset, h);
 
@@ -224,21 +229,23 @@ background(() =>
 // ── Ground ──────────────────────────────────────────────────────────
 boundary(() => {
   for (const [x, u, z, v] of [
-    [W, E, S, -10.5],
+    [W, E, S, -15.3],
     [W, E, 49.5, N],
-    [W, -26.4, -10.5, 49.5],
-    [26.4, E, -10.5, 49.5],
+    [W, -26.4, -15.3, 49.5],
+    [26.4, E, -15.3, 49.5],
   ])
     poly(0x403338, [x, 0, z], [u, 0, z], [u, 0, v], [x, 0, v]);
 
-  // Fields in cells of 2.4 m and the path to the nuraghe.
-  for (let j = 0; j < 25; j++)
+  // Fields in cells of 2.4 m and the path to the nuraghe. The two rows
+  // towards the mountains moved back are not in the original.
+  chance("fields");
+  for (let j = -2; j < 25; j++)
     for (let i = 0; i < 22; i++) {
       const x = -26.4 + 2.4 * i,
         z = -10.5 + 2.4 * j,
         col = shade(
           i === 10 || i === 11 ? 0x503d38 : 0x403534,
-          +suolo[22 * j + i],
+          j < 0 ? Math.floor(random() * 9) : +suolo[22 * j + i],
         );
       tri(col, [x, 0, z], [x + 2.4, 0, z], [x + 2.4, 0, z + 2.4]);
       tri(col, [x + 2.4, 0, z + 2.4], [x, 0, z + 2.4], [x, 0, z]);
