@@ -308,15 +308,20 @@ export function Engine(input, Future, walk, far = Far) {
     // The vertices cut by the BSP, often more than those of the model: Rotazione
     // and Conversione in a single pass, as one pass each would be slower.
     for (let j = NPunti * 3, k = NPunti * 2; j < xyz.length; j += 3, k += 2) {
-      const x = xyz[j] - X,
-        y = xyz[j + 1] - Y,
-        z = xyz[j + 2] - Z,
-        d = x * t + z * c,
-        depth = d * u - y * v;
+      // 'Esegue la traslazione dei punti del modello
+      const X2 = xyz[j] - X,
+        Y2 = xyz[j + 1] - Y,
+        Z1 = xyz[j + 2] - Z;
+
+      // 'Effettua la rotazione dei punti del modello
+      const Z2 = X2 * t + Z1 * c,
+        depth = Z2 * u - Y2 * v;
       const p = camera[k / 2];
-      p.X3D = x * c - z * t;
-      p.Y3D = y * u + d * v;
+      p.X3D = X2 * c - Z1 * t;
+      p.Y3D = Y2 * u + Z2 * v;
       p.Z3D = depth - Depth;
+
+      // 'Converte in 2D i punti nel campo visivo
       if (depth < ZNear || depth > ZMax + Depth) continue;
       p.X2D = xy[k] = Zoom * (p.X3D / depth) + CentroX;
       p.Y2D = xy[k + 1] = Zoom * (p.Y3D / depth) + CentroY;
@@ -646,6 +651,7 @@ export function Engine(input, Future, walk, far = Far) {
     CentroY = DimViewY / 2;
     Conversione();
 
+    // 'Impostazione dei colori
     for (let N = 0; N <= NPoligoni - 1; N++) {
       const { ColorR, ColorG, ColorB } = Poligoni[N];
       Poligoni[N].ColRGB = (ColorR << 16) | (ColorG << 8) | ColorB;
@@ -663,10 +669,9 @@ export function Engine(input, Future, walk, far = Far) {
     };
   }
 
-  // 'Effettua la rotazione dei punti del modello
-  // 'Esegue la traslazione dei punti del modello
-  // The camera moves instead of the model: each frame starts again from the
-  // vertices of the world, so that no rounding piles up.
+  // Rotazione and Traslazione in one loop. The camera moves instead of the
+  // model: each frame starts again from the vertices of the world, so that no
+  // rounding piles up.
   function Rotazione() {
     let X2 = 0,
       Y2 = 0,
@@ -675,9 +680,12 @@ export function Engine(input, Future, walk, far = Far) {
       N = 0;
     const { CosX, SinX, CosY, SinY } = modelRotation();
     for (N = 0; N <= NPunti - 1; N++) {
+      // 'Esegue la traslazione dei punti del modello
       X2 = walk.world[N][0] - walk.x;
       Y2 = walk.world[N][1] - walk.y;
       Z1 = walk.world[N][2] - walk.z;
+
+      // 'Effettua la rotazione dei punti del modello
       Z2 = X2 * SinY + Z1 * CosY;
       Punti[N].X3D = X2 * CosY - Z1 * SinY;
       Punti[N].Y3D = Y2 * CosX - Z2 * SinX;

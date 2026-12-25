@@ -150,6 +150,7 @@ function showLight() {
 }
 
 function setPower(value) {
+  // 'Controllo dei valori
   engine.light.LPow = Math.max(0, Math.min(200, value));
   showLight();
 }
@@ -165,10 +166,15 @@ function ReadKey(Tasto, repeat = false) {
     if (!repeat) pause();
   } else if (!paused) {
     const light = engine.light;
+
+    // 'Modifiche al tipo di rendering
     if (modes[Tasto]) {
       light.mode = modes[Tasto];
       showLight();
-    } else if (isLit(light)) setPower(light.LPow + (Tasto === "KeyO" ? 5 : -5));
+    }
+
+    // 'Comandi di gestione della luce
+    else if (isLit(light)) setPower(light.LPow + (Tasto === "KeyO" ? 5 : -5));
   }
 }
 window.onkeydown = (e) => {
