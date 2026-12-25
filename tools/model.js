@@ -10,6 +10,7 @@ import {
   decimals,
   det,
   flatTolerance,
+  hangingGap,
   laidGap,
   newell,
   normal,
@@ -400,11 +401,13 @@ export function createModel({ eye, shadePolygon } = {}) {
         farthest,
         backing,
         blind,
+        outside,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
       degenerate = new Set();
 
-    checkBackground(P, scenery, shell, backing, reportPiece);
+    const ground = shell.filter((f) => !unlitFaces.has(f)).map(corners);
+    checkBackground(P, scenery, ground, { backing, outside }, reportPiece);
 
     // The solid holding each face left inside, the world beyond the shell
     // included, named after its face nearest to it.
@@ -709,9 +712,10 @@ export function createModel({ eye, shadePolygon } = {}) {
   // The background is made of open sheets, flat or bent, seen from one side.
   // It stands at the edge of the world: behind it there may be only the sky
   // or more of the background, however far, and nothing goes through it. The
-  // ground may reach behind the foot of a mountain, but a sheet with nothing
-  // but ground behind it lies there as a decoration.
-  function checkBackground(P, list, shell, backing, reportPiece) {
+  // foot of a mountain may touch the ground, the part of the shell that does
+  // not shine, but a sheet laid on it is a decoration, and one hanging right
+  // over it a decoration too or a free sheet, as a leaf.
+  function checkBackground(P, list, ground, { backing, outside }, reportPiece) {
     const { root, rims } = topology(P, list),
       pieces = new Map();
     list.forEach((f, i) => {
@@ -719,21 +723,29 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (!pieces.has(s)) pieces.set(s, []);
       pieces.get(s).push(f);
     });
-    const corners = (f) => f.slice(0, 3).map((i) => P[i]),
-      far = shell.map((f) => [corners(f), unlitFaces.has(f)]);
+    const corners = (f) => f.slice(0, 3).map((i) => P[i]);
 
-    // Whether the eye would see the sky, the part of the shell that shines,
-    // in the place of point p. Undefined when p lies beyond the shell.
-    const onSky = (p) => {
-      const size = Math.hypot(...p.map((v, k) => v - eye[k])),
-        ahead = p.map((v, k) => (v - eye[k]) / size);
-      let near = Infinity,
-        sky;
-      for (const [t, shines] of far) {
-        const d = along(p, ahead, t);
-        if (d > -flatTolerance && d < near) [near, sky] = [d, shines];
+    // Whether triangle t lies beyond the shell: a mountain that the sky cuts
+    // may have its corners there, but not its centre.
+    const beyond = (t) => [centroid(t), ...t].every(outside);
+
+    // How far the ground is at most behind the centre of triangle t and behind
+    // its corners, looked at just inside it: Infinity past hangingGap.
+    const height = (t) => {
+      const c = centroid(t),
+        n = normal(t) ?? [0, 0, 0],
+        inner = t.map((p) => p.map((v, k) => v + 0.01 * (c[k] - v)));
+      let far = 0;
+      for (const p of [c, ...inner]) {
+        let near = Infinity;
+        for (const u of ground) {
+          const d = along(p, n, u);
+          if (d > -flatTolerance && d <= hangingGap) near = Math.min(near, d);
+        }
+        far = Math.max(far, near);
+        if (far === Infinity) break;
       }
-      return sky;
+      return far;
     };
     for (const [s, sheet] of pieces) {
       const refuse = (f, note, other) =>
@@ -742,20 +754,24 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (double) refuse(double, "a due facce");
       else if (!rims.has(s))
         refuse(sheet[0], "volume chiuso di " + sheet.length + " triangoli");
-      else if (eye && far.length && !sheet.some((f) => corners(f).some(onSky)))
-        refuse(
-          sheet[0],
-          onSky(corners(sheet[0])[0]) === undefined
-            ? "sta oltre il cielo, fuori dal mondo"
-            : "dalla partenza ha dietro solo terreno o acqua, non il cielo, " +
-                "cioè la parte di boundary() dichiarata unlit()",
-        );
-      else
-        for (const f of sheet) {
+      else if (sheet.every((f) => beyond(corners(f))))
+        refuse(sheet[0], "tutto fuori da boundary(), oltre il cielo");
+      else {
+        const far = Math.max(...sheet.map((f) => height(corners(f))));
+        if (far <= laidGap + flatTolerance) {
+          refuse(
+            sheet[0],
+            "appoggiato a terreno o acqua, a " +
+              measure(far) +
+              ": è una decorazione",
+          );
+          continue;
+        }
+        const hit = sheet.some((f) => {
           const t = corners(f),
             n = normal(t),
             behind = n && backing(t, n);
-          if (!behind) continue;
+          if (!behind) return false;
           refuse(
             f,
             (by) =>
@@ -765,8 +781,15 @@ export function createModel({ eye, shadePolygon } = {}) {
               (by ?? "un altro pezzo"),
             () => behind.u,
           );
-          break;
-        }
+          return true;
+        });
+        if (!hit && far < Infinity)
+          reportPiece(
+            "sfondi vicini al suolo",
+            [corners(sheet[0])],
+            "a " + measure(far) + " da terreno o acqua",
+          );
+      }
     }
   }
 

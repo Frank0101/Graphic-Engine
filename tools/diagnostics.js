@@ -42,6 +42,7 @@ export function diagnostics(
     "ventagli ripiegati",
     "pezzi non chiusi",
     "decorazioni staccate",
+    "sfondi vicini al suolo",
   ]);
 
   function inBounds([x, , z]) {
@@ -73,6 +74,12 @@ export function diagnostics(
       "piane, a più di " +
       100 * laidGap +
       " cm da ciò che hanno dietro: di lato se ne vede il retro, quindi sono disegnate a due facce",
+    "sfondi vicini al suolo":
+      "tra " +
+      100 * laidGap +
+      " e " +
+      100 * hangingGap +
+      " cm da terreno o acqua, cioè dalla parte di boundary() non dichiarata unlit(): non sono sfondi, ma decorazioni staccate o fogli liberi, da disegnare fuori da background()",
     "convertiti a due facce":
       "piani, senza niente che li copra per intero entro " +
       100 * hangingGap +
@@ -85,6 +92,7 @@ export function diagnostics(
     "pezzi non chiusi": ["pezzo", "pezzi"],
     "decorazioni staccate": ["decorazione", "decorazioni"],
     "sfondi non validi": ["pezzo", "pezzi"],
+    "sfondi vicini al suolo": ["pezzo", "pezzi"],
     fessure: ["contorno", "contorni"],
     "quasi chiusi": ["apertura", "aperture"],
     "poligoni collassati scartati": ["poligono", "poligoni"],

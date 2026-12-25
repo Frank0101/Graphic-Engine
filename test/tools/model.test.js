@@ -272,8 +272,8 @@ test("The background refuses sheets with the model behind, solids and double-sid
 });
 
 // A room of ground and sky round the eye, 40 m wide and 30 high.
-function world(skyShines = true) {
-  const model = createModel({ eye: [0, 2, 0] });
+function world(eye = [0, 2, 0]) {
+  const model = createModel({ eye });
   const [a, b, c, d] = [
     [-20, -20],
     [20, -20],
@@ -283,7 +283,7 @@ function world(skyShines = true) {
   const at = ([x, z], y) => [x, y, z];
   model.boundary(() => {
     model.poly(1, at(a, 0), at(b, 0), at(c, 0), at(d, 0));
-    const sky = () => {
+    model.unlit(() => {
       model.poly(2, at(a, 30), at(d, 30), at(c, 30), at(b, 30));
       for (const [p, q] of [
         [a, b],
@@ -292,9 +292,7 @@ function world(skyShines = true) {
         [d, a],
       ])
         model.poly(3, at(p, 0), at(p, 30), at(q, 30), at(q, 0));
-    };
-    if (skyShines) model.unlit(sky);
-    else sky();
+    });
   });
   return model;
 }
@@ -320,26 +318,41 @@ test("The sky, the background and what shines are written as unlit", (t) => {
   );
 });
 
-test("The background tells the sky from the ground", (t) => {
-  const mountain = (m) => {
-    // Leaning back, it has the ground behind its foot.
-    m.poly(4, [-5, 0, 12], [5, 0, 12], [0, 9, 18]);
-  };
-  const reflection = (m) =>
-    m.poly(4, [-1, 0.01, 8], [1, 0.01, 8], [1, 0.01, 9], [-1, 0.01, 9]);
-  const star = (m) => m.panel(0, 10, 21, 1, 1, 4);
-  for (const [draw, skyShines, reason] of [
-    [mountain, true],
-    [mountain, false, "solo terreno o acqua"],
-    [reflection, true, "solo terreno o acqua"],
-    [star, true, "oltre il cielo"],
-  ]) {
-    const model = world(skyShines);
-    model.background(() => draw(model));
-    const { run } = fixture(t, model);
-    if (reason) assert.throws(run, (error) => error.message.includes(reason));
-    else assert.doesNotMatch(run(), /sfondi non validi/);
-  }
+test("The background tells the sky from the ground, wherever the eye is", (t) => {
+  // Leaning back, the mountain has the ground behind its foot.
+  const mountain = (m) => m.poly(4, [-5, 0, 12], [5, 0, 12], [0, 9, 18]);
+  const flat = (y) => (m) =>
+    m.poly(4, [-1, y, 8], [1, y, 8], [1, y, 9], [-1, y, 9]);
+  const star = (z) => (m) => m.panel(0, 10, z, 1, 1, 4);
+
+  // Cut by the sky, it has every corner beyond it, but not its centre.
+  const cutMountain = (m) =>
+    m.poly(4, [-24, -1, 19], [-10, -1, 19], [-20.1, 20, 19]);
+  for (const [draw, reason, warning] of [
+    [mountain],
+    [cutMountain],
+    [star(19.99)],
+    [star(21), "oltre il cielo"],
+    [flat(0.01), "appoggiato a terreno o acqua, a 1 cm"],
+    [flat(0.02), "appoggiato a terreno o acqua, a 2 cm"],
+    [flat(0.15), null, /AVVISO sfondi vicini al suolo: 1 .* · a 15 cm da/],
+    [flat(0.5)],
+  ])
+    for (const eye of [
+      [0, 2, 0],
+      [0, 25, -15],
+    ]) {
+      const model = world(eye);
+      model.background(() => draw(model));
+      const { run } = fixture(t, model);
+      if (reason) assert.throws(run, (error) => error.message.includes(reason));
+      else {
+        const log = run();
+        assert.doesNotMatch(log, /sfondi non validi/);
+        if (warning) assert.match(log, warning);
+        else assert.doesNotMatch(log, /sfondi vicini al suolo/);
+      }
+    }
 });
 
 test("A panel too far off its wall to be a decoration says how far it is", (t) => {

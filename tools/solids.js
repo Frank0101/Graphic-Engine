@@ -23,6 +23,7 @@
 //    the side of n, and how far it is at most;
 //  - backing(t, n): the nearest surface of the model behind triangle t on
 //    the side of n, anywhere over it, and from how far to how far, if any;
+//  - outside(p): point p lies beyond the closed shell of the world;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
 // validateWorld certifies the shell round the eye; overlaps finds coplanar
@@ -1073,6 +1074,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     backing,
     enclosure,
     container,
+    outside,
     sunk,
     root,
     members,
