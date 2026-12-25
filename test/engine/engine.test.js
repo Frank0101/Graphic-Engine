@@ -163,41 +163,49 @@ test("Clipping keeps the normal of the face and shades the new vertices", () => 
   assert.ok(new Set(shaded.flatMap((t) => t.slice(6))).size > 1);
 });
 
-for (const mode of ["VLight", "VShade"])
-  test(mode + " keeps the light in front of the camera", () => {
-    const { engine, triangles, walk } = scene(
-      modelInput(
-        [
-          [-5, -5, 50],
-          [0, 5, 50],
-          [5, -5, 50],
-        ],
-        [[0, 1, 2, 160, 120, 80, 2]],
-      ),
-      mode,
-    );
+// One double-sided face straight ahead.
+const faceAhead = modelInput(
+  [
+    [-5, -5, 50],
+    [0, 5, 50],
+    [5, -5, 50],
+  ],
+  [[0, 1, 2, 160, 120, 80, 2]],
+);
 
-    function render(place) {
-      Object.assign(walk, { x: 0, z: 0, yaw: 0 }, place);
-      engine.frame();
-      assert.equal(triangles.length, 1);
-      return triangles[0].slice(6);
-    }
-    const base = render();
+// Draws it again from other places.
+function lookAround(mode) {
+  const { engine, triangles, walk } = scene(faceAhead, mode);
+  return (place, LPow = 50) => {
+    Object.assign(walk, { x: 0, z: 0, yaw: 0 }, place);
+    engine.light.LPow = LPow;
+    engine.frame();
+    assert.equal(triangles.length, 1);
+    return triangles[0].slice(6);
+  };
+}
 
-    // Walking closer changes only the shades of the distance.
-    const closer = render({ z: 20 });
-    if (mode === "VLight") assert.deepEqual(closer, base);
-    else assert.ok(closer[0] > base[0]);
+test("VLight keeps the light in front of the camera", () => {
+  const render = lookAround("VLight"),
+    base = render();
+  assert.deepEqual(render({ z: 20 }), base);
+  const turned = render({ yaw: 0.35 });
+  assert.notDeepEqual(turned, base);
+  assert.notDeepEqual(render({ yaw: 0.35 }, 150), turned);
+  assert.deepEqual(render(), base);
+});
 
-    // Turning the head turns the light away from the face.
-    const turned = render({ yaw: 0.35 });
-    assert.notDeepEqual(turned, base);
-    engine.light.LPow = 150;
-    assert.notDeepEqual(render({ yaw: 0.35 }), turned);
-    engine.light.LPow = 50;
-    assert.deepEqual(render(), base);
-  });
+test("VShade keeps the light where the camera is, wherever it looks", () => {
+  const render = lookAround("VShade"),
+    base = render();
+  for (const yaw of [0.2, 0.35, -0.3]) assert.deepEqual(render({ yaw }), base);
+
+  // Closer, the rays reach the corners at more of a slant.
+  render({ z: 20 }).forEach((color, i) => assert.ok(color < base[i]));
+  assert.notDeepEqual(render({}, 150), base);
+  assert.deepEqual(render({ z: 20 }, 0), Array(3).fill(0xa07850));
+  assert.deepEqual(render(), base);
+});
 
 for (const mode of ["VLight", "VShade"])
   test(mode + " leaves an unlit face as it is, however far and turned", () => {
@@ -232,17 +240,7 @@ test("An unlit face is seen from the same side as a lit one", () => {
 });
 
 test("A double-sided face is lit alike from either side", () => {
-  const { engine, triangles, walk } = scene(
-    modelInput(
-      [
-        [-5, -5, 50],
-        [0, 5, 50],
-        [5, -5, 50],
-      ],
-      [[0, 1, 2, 160, 120, 80, 2]],
-    ),
-    "VLight",
-  );
+  const { engine, triangles, walk } = scene(faceAhead, "VLight");
   const [front] = triangles[0].slice(6);
   assert.equal(front, (160 << 16) | (120 << 8) | 80);
   walk.z = 100;
@@ -258,6 +256,18 @@ test("A double-sided face is lit alike from either side", () => {
     return triangles[0][6];
   };
   assert.ok(aside(49) > aside(51));
+});
+
+test("VShade lights the side a double-sided face shows", () => {
+  const { engine, triangles, walk } = scene(faceAhead, "VShade");
+  const front = triangles[0].slice(6).sort();
+
+  // As far behind it, looking back: the same corners take the same light.
+  Object.assign(walk, { z: 100, yaw: Math.PI });
+  engine.frame();
+  assert.equal(triangles.length, 1);
+  assert.deepEqual(triangles[0].slice(6).sort(), front);
+  assert.ok(front.every((color) => color >> 16 > 150));
 });
 
 test("VWrFrm draws the edges of every polygon in file order, even turned away", () => {

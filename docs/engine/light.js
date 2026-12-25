@@ -1,22 +1,7 @@
 // Engine61.bas · Colours are rounded once, when they become RGB.
 
-// How the shades fall with the distance: a colour stays as it is at Neutral
-// metres, and loses Fall each time the distance, plus Neutral, doubles. Closer
-// than that it is lit up. The Ambient light leaves every colour a share.
-const Neutral = 40,
-  Fall = 60,
-  Ambient = 0.25;
-
-// What the distance takes from a colour, eight samples a metre up to the last.
-const samplesPerMetre = 8,
-  last = 1024 * samplesPerMetre;
-const DistTab = Float64Array.from(
-  { length: last + 1 },
-  (_, i) => Fall * Math.log2((i / samplesPerMetre + Neutral) / (2 * Neutral)),
-);
-
-// The light goes with the camera, as a torch: LVett is its direction, always
-// ahead, and its place is the eye, Depth behind the origin of Z3D.
+// The light goes with the camera. For VLight it has a direction, LVett, always
+// ahead; for VShade a place, the eye, Depth behind the origin of Z3D.
 export function createLight(Depth) {
   return { LVettX: 0, LVettY: 0, LVettZ: 1, Depth, LPow: 50, mode: "VSolid" };
 }
@@ -70,25 +55,31 @@ export function variation({ VNX, VNY, VNZ }, light) {
   return Angolo * light.LPow + light.LPow;
 }
 
-// A channel darkened by Variazione, never below its share.
-function channel(color, Variazione, share) {
-  return Math.min(255, Math.round(Math.max(color * share, color - Variazione)));
+// A channel darkened by Variazione.
+function channel(color, Variazione) {
+  return Math.min(255, Math.round(Math.max(0, color - Variazione)));
 }
 
 // 'VSolid + illuminazione dinamica (16/32 bit)
-export function VLight(face, Variazione, share = 0) {
+export function VLight(face, Variazione) {
   // 'Calcola il colore del poligono
   return (
-    (channel(face.ColorR, Variazione, share) << 16) |
-    (channel(face.ColorG, Variazione, share) << 8) |
-    channel(face.ColorB, Variazione, share)
+    (channel(face.ColorR, Variazione) << 16) |
+    (channel(face.ColorG, Variazione) << 8) |
+    channel(face.ColorB, Variazione)
   );
 }
 
 // 'VLight + sfumatura dei poligoni (16/32 bit)
-export function VShade(face, Variazione, p, light) {
+// In 2003 the shades came from the distance. Here point p, on a face with
+// normal norm, takes the light along the line that reaches it from its place.
+export function VShade(face, norm, p, { Depth, LPow }) {
+  const X = p.X3D,
+    Y = p.Y3D,
+    Z = p.Z3D + Depth;
+
   // 'Distanze dei punti dalla luce
-  const Dist = Math.sqrt(p.X3D ** 2 + p.Y3D ** 2 + (p.Z3D + light.Depth) ** 2),
-    i = Math.min(last, Math.round(Dist * samplesPerMetre));
-  return VLight(face, Variazione + DistTab[i], Ambient);
+  const Dist = Math.sqrt(X ** 2 + Y ** 2 + Z ** 2) || 1;
+  const ray = { LVettX: X / Dist, LVettY: Y / Dist, LVettZ: Z / Dist, LPow };
+  return VLight(face, variation(norm, ray));
 }

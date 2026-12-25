@@ -55,8 +55,7 @@ const TPoligono = () => ({
   Unlit: false,
   OutRng: 0,
 
-  // What the light makes of the face, and when it was worked out.
-  variation: 0,
+  // The colour of the face in VLight, and when it was worked out.
   color: 0,
   lightingId: 0,
 });
@@ -415,8 +414,8 @@ export function Engine(input, Future, walk, far = Far) {
 
   const light = createLight(Depth);
 
-  // Turning the head turns the normals away from the light. The colours of
-  // the faces last until then, or until the intensity changes.
+  // Turning the head turns the normals. The colours of the faces in VLight last
+  // until then, or until the intensity changes.
   let lightingId = 0;
   const previous = {};
 
@@ -446,29 +445,29 @@ export function Engine(input, Future, walk, far = Far) {
 
   function draw(face, a, b, c) {
     const lit = light.mode !== "VSolid" && !face.Unlit;
+    if (lit && light.mode === "VShade") {
+      const norm = facingNorm(face, a);
+      Future.TRIGOUR(
+        a.X2D,
+        a.Y2D,
+        b.X2D,
+        b.Y2D,
+        c.X2D,
+        c.Y2D,
+        VShade(face, norm, a, light),
+        VShade(face, norm, b, light),
+        VShade(face, norm, c, light),
+      );
+      return;
+    }
 
     // The side a double-sided face shows can change with every step.
     if (lit && (face.lightingId !== lightingId || face.Culled === 2)) {
-      face.variation = variation(facingNorm(face, a), light);
-      face.color = VLight(face, face.variation);
+      face.color = VLight(face, variation(facingNorm(face, a), light));
       face.lightingId = lightingId;
     }
-    if (!lit || light.mode !== "VShade") {
-      const color = lit ? face.color : face.ColRGB;
-      Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, color);
-      return;
-    }
-    Future.TRIGOUR(
-      a.X2D,
-      a.Y2D,
-      b.X2D,
-      b.Y2D,
-      c.X2D,
-      c.Y2D,
-      VShade(face, face.variation, a, light),
-      VShade(face, face.variation, b, light),
-      VShade(face, face.variation, c, light),
-    );
+    const color = lit ? face.color : face.ColRGB;
+    Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, color);
   }
 
   // 'Visualizza il modello coi poligoni (8 bit)

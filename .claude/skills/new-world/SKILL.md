@@ -184,7 +184,7 @@ Anche il mondo deve fermarsi ai confini: ciò che finisce dietro i monti non si 
 
 **Illuminazione statica in Colori piatti (`VSolid`)**. Precalcola nel generatore i colori RGB dei volumi usando le normali e le posizioni delle sorgenti visibili (luna, sole, bracieri). Mantieni continua la luce tra superfici dello stesso rilievo. Conserva i colori delle lastre del pavimento e verifica la resa da più angolazioni.
 
-**Ciò che la torcia non cambia: `unlit(() => ...)`**. In Luce e Sfumature il motore scurisce le facce in base all'angolo e alla distanza dalla torcia. Dichiara con `unlit()` ciò che fa luce: lampade, finestre accese, fuochi, lucciole. Queste facce tengono sempre il colore del TXT. Il cielo va dichiarato a mano (sezione 5), mentre tutto ciò che è in `background()` lo è già. `unlit()` non cambia la geometria. Dentro `boundary()` dice anche a `save()` qual è il cielo. Non usarlo per le superfici illuminate da una lampada, come il pavimento attorno a un braciere: anche loro prendono la torcia.
+**Ciò che la torcia non cambia: `unlit(() => ...)`**. In Luce e Sfumature il motore scurisce le facce in base all'inclinazione con cui le raggiunge la luce che accompagna il giocatore, la torcia. Dichiara con `unlit()` ciò che fa luce: lampade, finestre accese, fuochi, lucciole. Queste facce tengono sempre il colore del TXT. Il cielo va dichiarato a mano (sezione 5), mentre tutto ciò che è in `background()` lo è già. `unlit()` non cambia la geometria. Dentro `boundary()` dice anche a `save()` qual è il cielo. Non usarlo per le superfici illuminate da una lampada, come il pavimento attorno a un braciere: anche loro prendono la torcia.
 
 ## 7. Ottimizzazione
 

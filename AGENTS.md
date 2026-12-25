@@ -18,7 +18,7 @@ L'obiettivo è riconoscere ancora il motore del 2003 in ogni evoluzione.
 - Geometria, proiezione, visibilità e illuminazione si calcolano sulla CPU. La GPU disegna solo triangoli, linee e punti 2D già proiettati e colorati, nell'ordine deciso dalla CPU.
 - Precalcola tutto ciò che è ragionevole, come le tabelle di seni e coseni del 2003.
 - Il formato TXT dei modelli resta compatibile con quello originale.
-- Conserva gli algoritmi originali (`Conversione`, `PoliCull`, `CheckRange`, `PoliNorm`, `VLight`, `VShade`…) e, quando una routine resta la stessa, il suo stile e i suoi commenti. Si conservano la logica e le formule, non i limiti di QBasic e dell’hardware di allora: i calcoli usano la precisione nativa di JavaScript (`double`) senza imitare `SINGLE`, `INTEGER` o la palette VGA, e i colori si arrotondano una volta sola, quando diventano RGB.
+- Conserva gli algoritmi originali (`Conversione`, `PoliCull`, `CheckRange`, `PoliNorm`, `VLight`…) e, quando una routine resta la stessa, il suo stile e i suoi commenti. Si conservano la logica e le formule, non i limiti di QBasic e dell’hardware di allora: i calcoli usano la precisione nativa di JavaScript (`double`) senza imitare `SINGLE`, `INTEGER` o la palette VGA, e i colori si arrotondano una volta sola, quando diventano RGB.
 - Prima di allontanarti dal comportamento originale, spiega perché e chiedi conferma. Esempio: la proiezione ora usa coordinate decimali invece che `INTEGER` per eliminare le fessure tra i triangoli.
 
 ## Struttura

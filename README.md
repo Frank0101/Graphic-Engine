@@ -101,22 +101,27 @@ Su smartphone i comandi touch compaiono sotto la scena, oppure ai suoi lati con 
 
 I tasti da **Z** a **B** sono quelli del motore del 2003.
 
-| Tasto   | Funzione                                                                            |
-| ------- | ----------------------------------------------------------------------------------- |
-| **Z**   | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo         |
-| **X**   | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza       |
-| **C**   | `VSolid` · colori piatti, attivi all’avvio                                          |
-| **V**   | `VLight` · illuminazione per faccia                                                 |
-| **B**   | `VShade` · illuminazione con sfumature basate sulla distanza dei vertici dalla luce |
-| **U/O** | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                       |
+| Tasto   | Funzione                                                                      |
+| ------- | ----------------------------------------------------------------------------- |
+| **Z**   | `VPoint` · vertici: un punto per ogni vertice, nel colore del suo triangolo   |
+| **X**   | `VWrFrm` · wireframe: i lati di tutti i triangoli del modello, in trasparenza |
+| **C**   | `VSolid` · colori piatti, attivi all’avvio                                    |
+| **V**   | `VLight` · illuminazione per faccia                                           |
+| **B**   | `VShade` · illuminazione per vertice, sfumata dentro ogni faccia              |
+| **U/O** | Riduce o aumenta `LPow` di 5, da 0 a 200 (valore iniziale 50)                 |
 
-In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come una torcia: sta dove sei e va dove guardi. Come nel 2003 è ferma rispetto a te, ma allora era il modello a girarle davanti.
+In entrambe le modalità di illuminazione la luce ti segue, in due modi diversi:
 
-Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
+- **V** · la luce va dove guardi, con la stessa direzione per tutto il mondo. Come nel 2003 è ferma rispetto a te, ma allora era il modello a girarle davanti. Ogni faccia ha un colore solo, che cambia quando giri la testa.
+- **B** · la luce sta dove sei, come una lampadina che tieni in mano, e raggiunge ogni punto dalla sua direzione. Le superfici grandi e vicine si sfumano. I colori cambiano quando ti sposti, non quando giri la testa.
 
-Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Un triangolo a due facce prende la luce dal lato che mostra. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` conta anche la distanza da te: entro quaranta metri schiarisce, oltre scurisce sempre più piano, letta da una tabella precalcolata. Una luce ambientale lascia a ogni colore almeno un quarto.
+Nel 2003 `VShade` sfumava le facce in base alla distanza dalla luce. Nei mondi grandi serviva soprattutto a scurire ciò che è lontano, quindi ora conta l’inclinazione dei raggi e non la distanza.
 
-Cielo, sfondi, lampade, finestre accese e fuochi non prendono la luce della torcia e tengono il loro colore. Nel TXT il flag di culling di queste facce aumenta di 4.
+Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. Con `LPow` a zero i colori restano quelli del modello. In `VShade` la rasterizzazione interpola i tre colori del triangolo in 2D.
+
+Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Un triangolo a due facce prende la luce dal lato che mostra. In `VLight` riutilizza i colori per faccia finché non giri la testa o cambi l’intensità.
+
+Cielo, sfondi, lampade, finestre accese e fuochi non prendono questa luce e tengono il loro colore. Nel TXT il flag di culling di queste facce aumenta di 4.
 
 ## Comandi
 
