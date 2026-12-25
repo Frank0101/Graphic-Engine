@@ -1,7 +1,8 @@
 // Compares two models triangle by triangle, ignoring file order and vertex
 // numbering. A triangle matches when its three points (to the millimetre),
-// its colour, its visible side and its double-sided flag are the same. A
-// flat surface split along other diagonals also matches.
+// its colour, its visible side, its double-sided flag and whether the light
+// changes it are the same. A flat surface split along other diagonals also
+// matches.
 import { readModel, showHelp } from "./cli.js";
 import { cross } from "./shell.js";
 import { Engine } from "../docs/engine/engine.js";
@@ -44,7 +45,7 @@ function triangles(file) {
     const key = [
       ...points3,
       ((f.ColorR << 16) | (f.ColorG << 8) | f.ColorB).toString(16),
-      f.Culled === 2 ? "2" : "",
+      (f.Culled === 2 ? "2" : "") + (f.Unlit ? "4" : ""),
     ].join(" | ");
     list.set(key, (list.get(key) ?? 0) + 1);
   }

@@ -12,7 +12,7 @@ Ho cercato di mantenere la filosofia originale del rendering manuale per mostrar
 | ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | Ambiente            | QBasic su DOS                                                            | JavaScript nel browser                                                              |
 | Risoluzione         | Selezionabile da 320 × 200 a 1280 × 1024                                 | 1024 × 768                                                                          |
-| Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato                                                                      |
+| Modelli             | File TXT con vertici, triangoli, colori RGB e flag di culling            | Stesso formato, con un valore in più nel flag per le facce che la luce non cambia   |
 | Navigazione         | Rotazione e traslazione del modello                                      | Telecamera in prima persona                                                         |
 | Proiezione          | Prospettica calcolata sulla CPU                                          | Stessa formula, con numeri in `double` e coordinate 2D decimali                     |
 | Back-face culling   | `PoliCull` sui vertici proiettati                                        | `PoliCull` e controllo dell’orientamento dei frammenti ritagliati                   |
@@ -53,7 +53,7 @@ Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e mo
 
 ### Albaris
 
-[La città della luna d’argento](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 254.687 vertici e 246.810 triangoli. Il BSP conta 484.360 frammenti.
+[La città della luna d’argento](https://frank0101.github.io/Graphic-Engine/?world=albaris) · [ALBARIS.TXT](docs/worlds/ALBARIS.TXT) · 254.683 vertici e 246.808 triangoli. Il BSP conta 485.487 frammenti.
 
 Una città murata di pietra grigio-azzurra attorno a un lago ghiacciato, in una notte d’inverno sotto una luna circondata da un alone azzurro. Un arco ogivale introduce alla piazza della loggia. Sulle rive si distinguono una torre con orologio astronomico e un osservatorio dalla cupola a costoloni. Dalla piazza lastricata, con la colonna votiva, le panchine e il pozzo, un lungo ponte a nove archi acuti attraversa il ghiaccio fino alla basilica, tra due file di cavalieri di pietra sui parapetti. La basilica sorge sulla sua terrazza con la scalinata: due torri con celle campanarie traforate e guglie con i rampanti di pietra, una facciata con portali a ghiere, rosone e gallerie di statue nelle nicchie, due ordini di archi rampanti con pinnacoli e doccioni, una torre sopra la navata e un’abside con le cappelle radiali. A sinistra, su uno scoglio raggiunto da un secondo ponte, sorge un oratorio ottagonale. Attorno al lago le file di case alte e strette, con timpani ripidi o acuti, abbaini, bovindi, balconi e lanterne alle porte, si alternano a case torri con guglie sottili, palazzi con portici, merli e torrette, e piccole cappelle; le finestre accese e le lanterne sono le sole luci calde. La porta a sud ha due torri merlate, una volta a costoloni e una saracinesca; oltre le mura, colline innevate, boschi di abeti e montagne. Per rigenerare il mondo esegui `node tools/worlds/albaris.js`.
 
@@ -115,6 +115,8 @@ In entrambe le modalità di illuminazione (**V** e **B**) la luce ti segue come 
 Le [routine di illuminazione](docs/engine/light.js) calcolano i colori sulla CPU. Come nel BASIC, `LPow` regola quanto si scuriscono le superfici in base al loro orientamento. In `VShade` la distanza dalla luce influisce sul colore anche con `LPow` a zero. La rasterizzazione interpola i tre colori del triangolo in 2D.
 
 Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguardo. Un triangolo a due facce prende la luce dal lato che mostra. Riutilizza i colori per faccia finché non giri la testa o cambi l’intensità. In `VShade` conta anche la distanza da te: entro quaranta metri schiarisce, oltre scurisce sempre più piano, letta da una tabella precalcolata. Una luce ambientale lascia a ogni colore almeno un quarto.
+
+Cielo, sfondi, lampade, finestre accese e fuochi non prendono la luce della torcia e tengono il loro colore. Nel TXT il flag di culling di queste facce aumenta di 4.
 
 ## Comandi
 

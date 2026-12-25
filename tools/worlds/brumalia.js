@@ -4,7 +4,8 @@
 // Coordinates in metres, Y up, the snow of the market at y = 0.
 import { createWorld, tau } from "../model.js";
 
-const { boundary, background, local, poly, save } = createWorld("brumalia");
+const { boundary, unlit, background, local, poly, save } =
+  createWorld("brumalia");
 
 // ── Vectors and chance ──────────────────────────────────────────────
 const add = (a, b) => a.map((v, i) => v + b[i]);
@@ -95,7 +96,7 @@ function face(color, points, hint, glow = false) {
     dot(normalOf(points), hint) < 0
       ? [points[0], ...points.slice(1).reverse()]
       : points;
-  if (glow) poly(color, ...shown);
+  if (glow) unlit(() => poly(color, ...shown));
   else lit(color, ...shown);
 }
 
@@ -217,19 +218,21 @@ const dusk = [
   0x182143, 0x161e3d,
 ];
 const [W, E, S, N, T] = [-230, 230, -228, 232, 232];
-boundary(() => {
-  for (let i = 0; i < 21; i++) {
-    const col = dusk[i] ?? 0x141b37,
-      a = Math.max(24, -20 + 12 * i),
-      b = -8 + 12 * i;
-    if (b <= a) continue;
-    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-  }
-  poly(0x131a35, [W, T, S], [W, T, N], [E, T, N], [E, T, S]);
-});
+boundary(() =>
+  unlit(() => {
+    for (let i = 0; i < 21; i++) {
+      const col = dusk[i] ?? 0x141b37,
+        a = Math.max(24, -20 + 12 * i),
+        b = -8 + 12 * i;
+      if (b <= a) continue;
+      poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+      poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+      poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+      poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+    }
+    poly(0x131a35, [W, T, S], [W, T, N], [E, T, N], [E, T, S]);
+  }),
+);
 background(() => {
   // The moon over the mountains, and the first stars.
   const moon = [70, 138, 226];
@@ -695,7 +698,9 @@ function christmasTree(
 
   // The star stands on the tip, which goes only into its lower notch.
   const starRadius = H * 0.055;
-  star([x, H + starRadius * 0.35, z], starRadius, H * 0.012, 0xffe27a);
+  unlit(() =>
+    star([x, H + starRadius * 0.35, z], starRadius, H * 0.012, 0xffe27a),
+  );
 }
 
 // ── Gnomes ──────────────────────────────────────────────────────────
@@ -768,7 +773,19 @@ function lamp(x, z) {
     false,
     false,
   );
-  box(x - 0.16, x + 0.16, 3.2, 3.62, z - 0.16, z + 0.16, 0xffe6a0, true, false);
+  unlit(() =>
+    box(
+      x - 0.16,
+      x + 0.16,
+      3.2,
+      3.62,
+      z - 0.16,
+      z + 0.16,
+      0xffe6a0,
+      true,
+      false,
+    ),
+  );
   loft([ring(x, 3.58, z, 0.26, 4, tau / 8), [[x, 3.9, z]]], 0x1f2b26);
   const top = [x, 3.45, z];
   hung.add(top);

@@ -40,7 +40,8 @@ if (option !== "--parti") {
     "riferimenti in ordine d'uso": inOrder,
     formati: Object.fromEntries(formats),
     colori: new Set(faces.map(hex)).size,
-    flag: [0, 1, 2].map((k) => faces.filter((f) => f[6] === k).length),
+    flag: [0, 1, 2].map((k) => faces.filter((f) => (f[6] & 3) === k).length),
+    "senza luce": faces.filter((f) => f[6] > 3).length,
   });
   process.exit(0);
 }

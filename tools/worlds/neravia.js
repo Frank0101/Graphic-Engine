@@ -12,7 +12,7 @@ import {
 } from "./data/neravia.js";
 
 const model = createWorld("neravia");
-const { poly, disk, doubleSided, boundary, background, save } = model;
+const { poly, disk, doubleSided, boundary, unlit, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -98,19 +98,21 @@ const dusk = [
   0x4d2b4c, 0x3a2546, 0x29213c, 0x211f38, 0x191c36, 0x141931, 0x11162a,
 ];
 const [W, E, S, N] = [-47.4, 47.4, -14.7, 75.9];
-boundary(() => {
-  for (let i = 0; i < 23; i++) {
-    const col = dusk[i] ?? 0x0b1123,
-      a = Math.max(-0.135, -6.3 + 3.6 * i),
-      b = -2.7 + 3.6 * i;
-    if (b <= a) continue;
-    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-  }
-  poly(0x0b1123, [W, 76.5, S], [W, 76.5, N], [E, 76.5, N], [E, 76.5, S]);
-});
+boundary(() =>
+  unlit(() => {
+    for (let i = 0; i < 23; i++) {
+      const col = dusk[i] ?? 0x0b1123,
+        a = Math.max(-0.135, -6.3 + 3.6 * i),
+        b = -2.7 + 3.6 * i;
+      if (b <= a) continue;
+      poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+      poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+      poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+      poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+    }
+    poly(0x0b1123, [W, 76.5, S], [W, 76.5, N], [E, 76.5, N], [E, 76.5, S]);
+  }),
+);
 background(() => {
   // The eclipse: halos around a dark moon.
   for (const [r, z, col] of [
@@ -251,7 +253,7 @@ function lamp(x, z) {
   square(x, z, 0.2175, 0, 0.54, masonry);
   square(x, z, 0.096, 0.54, 1.56, slate, false, false);
   square(x, z, 0.2475, 1.56, 1.68, bronze);
-  square(x, z, 0.129, 1.68, 2.28, glass, false, false);
+  unlit(() => square(x, z, 0.129, 1.68, 2.28, glass, false, false));
   pyramid(ring(x, z, 0.3 * Math.SQRT2, 2.28, 4), [x, 2.79, z], slate);
   pyramid(ring(x, z, 0.045, 2.79, 4), [x, 3.09, z], gold);
 }
@@ -288,7 +290,7 @@ function arch(col, x, y, z, w, h) {
 
 function window(x, y, z, w, tone, h = 1.95) {
   arch(dark, x, y, z, w, h);
-  arch(tone, x, y + 0.096, z - 0.003, w * 0.74, h - 0.234);
+  unlit(() => arch(tone, x, y + 0.096, z - 0.003, w * 0.74, h - 0.234));
   flatZ(dark, x - 0.0195, x + 0.0195, y, y + 0.81 * h, z - 0.006);
   flatZ(dark, x - w, x + w, y + 0.42 * h, y + 0.42 * h + 0.033, z - 0.006);
 }
@@ -329,7 +331,7 @@ function tower(x, z, h, top, tone, banner) {
     overhang > 1e-9,
   );
   pyramid(ring(x, z, 0.15, roof, 4), [x, roof + 1.5, z], gold);
-  diamond(warm, x, roof + 0.9, z - 0.12, 0.3, 0.6);
+  unlit(() => diamond(warm, x, roof + 0.9, z - 0.12, 0.3, 0.6));
   if (banner) flag(x, z - h - 0.01);
 }
 
@@ -468,18 +470,20 @@ function rose(x, y, z, r) {
     [0.66, 0.006, dark],
   ])
     disk(x, y, z - dz, r * f, col, 24);
-  for (let k = 0; k < 12; k++) {
-    const a = k * 30 * deg,
-      at = (d, s) => [
-        x + r * (d * Math.cos(a) - s * Math.sin(a)),
-        y + r * (d * Math.sin(a) + s * Math.cos(a)),
-        z - 0.008,
-      ];
-    const col = k % 2 ? warm : gold;
-    poly(col, at(0.2, 0), at(0.82, 0), at(0.482, 0.08775));
-    poly(col, at(0.82, 0), at(0.2, 0), at(0.482, -0.08775));
-  }
-  disk(x, y, z - 0.008, r * 0.18, warm, 12);
+  unlit(() => {
+    for (let k = 0; k < 12; k++) {
+      const a = k * 30 * deg,
+        at = (d, s) => [
+          x + r * (d * Math.cos(a) - s * Math.sin(a)),
+          y + r * (d * Math.sin(a) + s * Math.cos(a)),
+          z - 0.008,
+        ];
+      const col = k % 2 ? warm : gold;
+      poly(col, at(0.2, 0), at(0.82, 0), at(0.482, 0.08775));
+      poly(col, at(0.82, 0), at(0.2, 0), at(0.482, -0.08775));
+    }
+    disk(x, y, z - 0.008, r * 0.18, warm, 12);
+  });
 }
 
 // The side walls of the door end inside the towers, under the gable block.
@@ -558,12 +562,14 @@ box(-1.2, 1.2, 57.9, 59.1, 0, 0.165, masonry);
 box(-0.9, 0.9, 58.05, 58.95, 0.165, 0.33, masonry, true, false);
 box(-0.6, 0.6, 58.2, 58.8, 0.33, 0.495, masonry, true, false);
 prism(0, 58.5, 6, 0.45, 0.27, 0.495, 1.395, bronze);
-poly(
-  glass,
-  [-0.33, 1.8, 58.5],
-  [0, 2.49, 58.5],
-  [0.33, 1.8, 58.5],
-  [0, 1.11, 58.5],
+unlit(() =>
+  poly(
+    glass,
+    [-0.33, 1.8, 58.5],
+    [0, 2.49, 58.5],
+    [0.33, 1.8, 58.5],
+    [0, 1.11, 58.5],
+  ),
 );
 
 // ── Pavilion on the cross canal ─────────────────────────────────────
@@ -594,7 +600,7 @@ poly(
   pyramid(ring(x, z, 2.88, 9, 12), [x, 11.1, z], slate, false);
   pyramid(ring(x, z, 0.24, 11.1, 6), [x, 13.5, z], gold);
   disk(x, 3.3, z - 0.3, 1.5, 0x248b94, 24);
-  disk(x, 3.3, z - 0.31, 1.38, glass, 24);
+  unlit(() => disk(x, 3.3, z - 0.31, 1.38, glass, 24));
 }
 
 // ── Sailing boats on the cross canal ────────────────────────────────
@@ -712,8 +718,10 @@ function house(x, z0, h, facade) {
           [u, h - 0.39, z + 0.165],
           [u, h - 0.39, z - 0.165],
         ];
-      if (s > 0) poly(col, a, b, c, d);
-      else poly(col, a, d, c, b);
+      const draw = () =>
+        s > 0 ? poly(col, a, b, c, d) : poly(col, a, d, c, b);
+      if (col === gold) unlit(draw);
+      else draw();
     });
   }
   arch(dark, x, 0, z0 - 0.01, 0.51, 1.74);

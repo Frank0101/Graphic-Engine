@@ -42,6 +42,13 @@ test("Compare detects colour, visible side, double-sided flag and duplicate coun
   assert.match(summary, /solo nell'originale 2 · solo nel nuovo 3/);
 });
 
+test("Compare tells a face the light does not change", (t) => {
+  const { model, run } = command(t, "compare");
+  const original = model(points, [front]);
+  const unlit = model(points, [[0, 1, 2, 255, 0, 0, 4]], "new.txt");
+  assert.match(run(original, unlit), /uguali 0\/1 /);
+});
+
 test("Compare matches a flat surface split along the other diagonal", (t) => {
   const { model, run } = command(t, "compare");
   const square = [

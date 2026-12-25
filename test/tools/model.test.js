@@ -271,6 +271,77 @@ test("The background refuses sheets with the model behind, solids and double-sid
   }
 });
 
+// A room of ground and sky round the eye, 40 m wide and 30 high.
+function world(skyShines = true) {
+  const model = createModel({ eye: [0, 2, 0] });
+  const [a, b, c, d] = [
+    [-20, -20],
+    [20, -20],
+    [20, 20],
+    [-20, 20],
+  ];
+  const at = ([x, z], y) => [x, y, z];
+  model.boundary(() => {
+    model.poly(1, at(a, 0), at(b, 0), at(c, 0), at(d, 0));
+    const sky = () => {
+      model.poly(2, at(a, 30), at(d, 30), at(c, 30), at(b, 30));
+      for (const [p, q] of [
+        [a, b],
+        [b, c],
+        [c, d],
+        [d, a],
+      ])
+        model.poly(3, at(p, 0), at(p, 30), at(q, 30), at(q, 0));
+    };
+    if (skyShines) model.unlit(sky);
+    else sky();
+  });
+  return model;
+}
+
+test("The sky, the background and what shines are written as unlit", (t) => {
+  const model = world();
+  model.background(() => model.panel(0, 5, 19, 2, 2, 4));
+  model.box(0, 0, 10, 1, 1, 1, 5, 5, 5);
+  model.unlit(() => model.box(4, 0, 10, 1, 1, 1, 6, 6, 6));
+  const { file, save } = fixture(t, model);
+  const [, , , , , vertices] = save();
+  const flags = new Map();
+  for (const line of readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .slice(2 + vertices)) {
+    const [, , , , , color, flag] = line.split(",").map(Number);
+    flags.set(color, (flags.get(color) ?? new Set()).add(flag > 3));
+  }
+  assert.deepEqual(
+    [1, 2, 3, 4, 5, 6].map((color) => [...flags.get(color)]),
+    [[false], [true], [true], [true], [false], [true]],
+  );
+});
+
+test("The background tells the sky from the ground", (t) => {
+  const mountain = (m) => {
+    // Leaning back, it has the ground behind its foot.
+    m.poly(4, [-5, 0, 12], [5, 0, 12], [0, 9, 18]);
+  };
+  const reflection = (m) =>
+    m.poly(4, [-1, 0.01, 8], [1, 0.01, 8], [1, 0.01, 9], [-1, 0.01, 9]);
+  const star = (m) => m.panel(0, 10, 21, 1, 1, 4);
+  for (const [draw, skyShines, reason] of [
+    [mountain, true],
+    [mountain, false, "solo terreno o acqua"],
+    [reflection, true, "solo terreno o acqua"],
+    [star, true, "oltre il cielo"],
+  ]) {
+    const model = world(skyShines);
+    model.background(() => draw(model));
+    const { run } = fixture(t, model);
+    if (reason) assert.throws(run, (error) => error.message.includes(reason));
+    else assert.doesNotMatch(run(), /sfondi non validi/);
+  }
+});
+
 test("A panel too far off its wall to be a decoration says how far it is", (t) => {
   const model = createModel();
   model.box(0, 0, 20, 4, 4, 2, 1, 2, 3);

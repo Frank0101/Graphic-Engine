@@ -17,7 +17,13 @@ import {
   solidAngle,
   topology,
 } from "./shell.js";
-import { overlaps, solids, toTriangle, validateWorld } from "./solids.js";
+import {
+  along,
+  overlaps,
+  solids,
+  toTriangle,
+  validateWorld,
+} from "./solids.js";
 
 export const tau = 2 * Math.PI;
 
@@ -56,6 +62,7 @@ export function createModel({ eye, shadePolygon } = {}) {
     // One-sided polygons by their corners, to find those that face each other.
     polygons = new Map(),
     backgroundFaces = new Set(),
+    unlitFaces = new Set(),
     boundaryFaces = new Set(),
     fanEnds = [];
 
@@ -67,6 +74,7 @@ export function createModel({ eye, shadePolygon } = {}) {
   const construction = diagnostics(undefined, undefined, sites && locate);
   let transform = (p) => p,
     culling = 0,
+    isUnlit = false,
     isBackground = false;
 
   // Draw in a frame translated to (x, z) and turned by a around Y.
@@ -87,6 +95,18 @@ export function createModel({ eye, shadePolygon } = {}) {
     culling = 2;
     draw();
     culling = prev;
+  }
+
+  // What shines by itself, as a lamp or the sky: the light leaves its colour as
+  // it is. The background is always so.
+  function unlit(draw) {
+    const prev = isUnlit;
+    isUnlit = true;
+    try {
+      draw();
+    } finally {
+      isUnlit = prev;
+    }
   }
 
   // Distant silhouettes and celestial details intentionally face the playable area.
@@ -229,6 +249,8 @@ export function createModel({ eye, shadePolygon } = {}) {
       for (let i = first; i < faces.length; i++) sites.set(faces[i], drawing);
       drawing = null;
     }
+    if (isUnlit)
+      for (let i = first; i < faces.length; i++) unlitFaces.add(faces[i]);
     if (isBackground) {
       for (let i = first; i < faces.length; i++) backgroundFaces.add(faces[i]);
     } else if (culling !== 2 && faces.length > first) {
@@ -382,7 +404,7 @@ export function createModel({ eye, shadePolygon } = {}) {
       gone = new Set(),
       degenerate = new Set();
 
-    checkBackground(P, scenery, backing, reportPiece);
+    checkBackground(P, scenery, shell, backing, reportPiece);
 
     // The solid holding each face left inside, the world beyond the shell
     // included, named after its face nearest to it.
@@ -686,8 +708,10 @@ export function createModel({ eye, shadePolygon } = {}) {
 
   // The background is made of open sheets, flat or bent, seen from one side.
   // It stands at the edge of the world: behind it there may be only the sky
-  // or more of the background, however far, and nothing goes through it.
-  function checkBackground(P, list, backing, reportPiece) {
+  // or more of the background, however far, and nothing goes through it. The
+  // ground may reach behind the foot of a mountain, but a sheet with nothing
+  // but ground behind it lies there as a decoration.
+  function checkBackground(P, list, shell, backing, reportPiece) {
     const { root, rims } = topology(P, list),
       pieces = new Map();
     list.forEach((f, i) => {
@@ -695,7 +719,22 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (!pieces.has(s)) pieces.set(s, []);
       pieces.get(s).push(f);
     });
-    const corners = (f) => f.slice(0, 3).map((i) => P[i]);
+    const corners = (f) => f.slice(0, 3).map((i) => P[i]),
+      far = shell.map((f) => [corners(f), unlitFaces.has(f)]);
+
+    // Whether the eye would see the sky, the part of the shell that shines,
+    // in the place of point p. Undefined when p lies beyond the shell.
+    const onSky = (p) => {
+      const size = Math.hypot(...p.map((v, k) => v - eye[k])),
+        ahead = p.map((v, k) => (v - eye[k]) / size);
+      let near = Infinity,
+        sky;
+      for (const [t, shines] of far) {
+        const d = along(p, ahead, t);
+        if (d > -flatTolerance && d < near) [near, sky] = [d, shines];
+      }
+      return sky;
+    };
     for (const [s, sheet] of pieces) {
       const refuse = (f, note, other) =>
         reportPiece("sfondi non validi", [corners(f)], note, other);
@@ -703,6 +742,14 @@ export function createModel({ eye, shadePolygon } = {}) {
       if (double) refuse(double, "a due facce");
       else if (!rims.has(s))
         refuse(sheet[0], "volume chiuso di " + sheet.length + " triangoli");
+      else if (eye && far.length && !sheet.some((f) => corners(f).some(onSky)))
+        refuse(
+          sheet[0],
+          onSky(corners(sheet[0])[0]) === undefined
+            ? "sta oltre il cielo, fuori dal mondo"
+            : "dalla partenza ha dietro solo terreno o acqua, non il cielo, " +
+                "cioè la parte di boundary() dichiarata unlit()",
+        );
       else
         for (const f of sheet) {
           const t = corners(f),
@@ -857,6 +904,14 @@ export function createModel({ eye, shadePolygon } = {}) {
     const { Poligoni } = Engine(input, { video() {} }, {}).state();
     faces.forEach((f, i) => {
       if (f[6] !== 2 && f[0] !== Poligoni[i].Punto1) f[6] = 1;
+
+      // Four more for what the light leaves as it is.
+      const drawn = result[i];
+      if (
+        unlitFaces.has(drawn) ||
+        (backgroundFaces.has(drawn) && !boundaryFaces.has(drawn))
+      )
+        f[6] += 4;
     });
     writeFileSync(
       file,
@@ -869,6 +924,7 @@ export function createModel({ eye, shadePolygon } = {}) {
   return {
     local,
     doubleSided,
+    unlit,
     background,
     boundary,
     poly,

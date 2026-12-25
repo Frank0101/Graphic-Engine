@@ -18,7 +18,7 @@ import {
 } from "./data/nuraxi.js";
 
 const model = createWorld("nuraxi");
-const { poly, disk, doubleSided, boundary, background, save } = model;
+const { poly, disk, doubleSided, boundary, unlit, background, save } = model;
 
 // ── Shapes ──────────────────────────────────────────────────────────
 const deg = Math.PI / 180;
@@ -160,23 +160,25 @@ const sky = [
 // mountains before it, which would go through the ruined huts.
 const farther = 3.5;
 const [W, E, S, N] = [-42.6, 42.6, -19.2 - farther, 60.6];
-boundary(() => {
-  sky.forEach((col, i) => {
-    const a = Math.max(0, -6.6 + 3.6 * i),
-      b = -3 + 3.6 * i;
-    if (b <= a) return;
-    tri(col, [E, a, S], [W, a, S], [E, b, S]);
-    tri(col, [W, b, S], [E, b, S], [W, a, S]);
-    tri(col, [W, a, S], [W, a, N], [W, b, N]);
-    tri(col, [W, b, N], [W, b, S], [W, a, S]);
-    tri(col, [W, a, N], [E, a, N], [E, b, N]);
-    tri(col, [E, b, N], [W, b, N], [W, a, N]);
-    tri(col, [E, a, N], [E, a, S], [E, b, N]);
-    tri(col, [E, b, S], [E, b, N], [E, a, S]);
-  });
-  tri(0x10182b, [W, 47.4, S], [W, 47.4, N], [E, 47.4, N]);
-  tri(0x10182b, [E, 47.4, N], [E, 47.4, S], [W, 47.4, S]);
-});
+boundary(() =>
+  unlit(() => {
+    sky.forEach((col, i) => {
+      const a = Math.max(0, -6.6 + 3.6 * i),
+        b = -3 + 3.6 * i;
+      if (b <= a) return;
+      tri(col, [E, a, S], [W, a, S], [E, b, S]);
+      tri(col, [W, b, S], [E, b, S], [W, a, S]);
+      tri(col, [W, a, S], [W, a, N], [W, b, N]);
+      tri(col, [W, b, N], [W, b, S], [W, a, S]);
+      tri(col, [W, a, N], [E, a, N], [E, b, N]);
+      tri(col, [E, b, N], [W, b, N], [W, a, N]);
+      tri(col, [E, a, N], [E, a, S], [E, b, N]);
+      tri(col, [E, b, S], [E, b, N], [E, a, S]);
+    });
+    tri(0x10182b, [W, 47.4, S], [W, 47.4, N], [E, 47.4, N]);
+    tri(0x10182b, [E, 47.4, N], [E, 47.4, S], [W, 47.4, S]);
+  }),
+);
 
 // The sun and the stars face the village.
 background(() => {
@@ -1193,12 +1195,14 @@ for (const [name, x0, x1, y0, y1, z0, z1] of [
 }
 
 // The lamp, a flat plate.
-poly(
-  0xc4d6da,
-  [-0.048, 2.4822, 24.83],
-  [0.048, 2.4822, 24.83],
-  [0.048, 2.6838, 24.83],
-  [-0.048, 2.6838, 24.83],
+unlit(() =>
+  poly(
+    0xc4d6da,
+    [-0.048, 2.4822, 24.83],
+    [0.048, 2.4822, 24.83],
+    [0.048, 2.6838, 24.83],
+    [-0.048, 2.6838, 24.83],
+  ),
 );
 
 // Side and back walls, their outer faces battered.
@@ -1273,30 +1277,32 @@ for (const [a, b, c, col] of braciereRotto.facce)
 // Flames on the braziers, and sparks above them; those of the brazier in
 // the main tower follow it.
 const moved = (x, z) => (Math.abs(x) < 0.9 && z > 31.5 ? z - 33.3 + keep.z : z);
-for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
-  const z = moved(x, z0);
-  const square = around(x + shift, z, 0.15315, base, 4, 225).map(
-    ([u, y, v]) => [u + (v < z ? lean / 2 : -lean / 2), y, v],
-  );
-  square.forEach((p, i) =>
-    tri(flames[colour], p, square[(i + 1) % 4], [x, tip, z]),
-  );
+unlit(() => {
+  for (const [x, z0, base, tip, colour, lean, shift = 0] of fiamme) {
+    const z = moved(x, z0);
+    const square = around(x + shift, z, 0.15315, base, 4, 225).map(
+      ([u, y, v]) => [u + (v < z ? lean / 2 : -lean / 2), y, v],
+    );
+    square.forEach((p, i) =>
+      tri(flames[colour], p, square[(i + 1) % 4], [x, tip, z]),
+    );
 
-  // Its foot, inside the brazier, closes it.
-  cap(flames[colour], [x, base - 3, z], square);
-}
+    // Its foot, inside the brazier, closes it.
+    cap(flames[colour], [x, base - 3, z], square);
+  }
 
-// Sparks, flat: save() leaves out those inside a solid.
-for (const [x, y, z0] of scintille) {
-  const z = moved(x, z0);
-  poly(
-    0xffaf3d,
-    [x, y, z],
-    [x + 0.024, y, z],
-    [x + 0.024, y + 0.051, z],
-    [x, y + 0.051, z],
-  );
-}
+  // Sparks, flat: save() leaves out those inside a solid.
+  for (const [x, y, z0] of scintille) {
+    const z = moved(x, z0);
+    poly(
+      0xffaf3d,
+      [x, y, z],
+      [x + 0.024, y, z],
+      [x + 0.024, y + 0.051, z],
+      [x, y + 0.051, z],
+    );
+  }
+});
 
 // Pedestals in pairs beside the path, 3.6 m apart, bent with it: x moves by
 // slope and bend over the distance from the middle of each pedestal.
@@ -1414,12 +1420,14 @@ function hut(name, x, z, r, top, a0, door) {
   slab(r - 0.3, r + 0.3, -w - 0.408, -w, 0, top - h, false);
   slab(r - 0.3, r + 0.3, w, w + 0.408, 0, top - h, false);
   slab(r - 0.36, r + 0.36, -w - 0.6, w + 0.6, top - h, top - h + 0.48);
-  poly(
-    0xffc467,
-    local(r + 0.37, -0.048, top - h + 0.12),
-    local(r + 0.37, 0.048, top - h + 0.12),
-    local(r + 0.37, 0.048, top - h + 0.36),
-    local(r + 0.37, -0.048, top - h + 0.36),
+  unlit(() =>
+    poly(
+      0xffc467,
+      local(r + 0.37, -0.048, top - h + 0.12),
+      local(r + 0.37, 0.048, top - h + 0.12),
+      local(r + 0.37, 0.048, top - h + 0.36),
+      local(r + 0.37, -0.048, top - h + 0.36),
+    ),
   );
   solid(
     around(x, z, 0.114, 0, 9, d - 20),

@@ -199,6 +199,38 @@ for (const mode of ["VLight", "VShade"])
     assert.deepEqual(render(), base);
   });
 
+for (const mode of ["VLight", "VShade"])
+  test(mode + " leaves an unlit face as it is, however far and turned", () => {
+    const points = [
+      [-5, -5, 200],
+      [0, 5, 200],
+      [5, -5, 260],
+    ];
+    const colors = (flag) =>
+      scene(
+        modelInput(points, [[0, 1, 2, 160, 120, 80, flag]]),
+        mode,
+      ).triangles.map((t) => [...new Set(t.slice(6))]);
+    assert.deepEqual(colors(6), [[(160 << 16) | (120 << 8) | 80]]);
+    assert.notDeepEqual(colors(2), colors(6));
+  });
+
+test("An unlit face is seen from the same side as a lit one", () => {
+  const points = [
+    [-5, -5, 50],
+    [0, 5, 50],
+    [5, -5, 50],
+  ];
+  for (const flag of [0, 1, 2]) {
+    const drawn = [flag, flag + 4].map(
+      (f) => scene(modelInput(points, [[0, 1, 2, 160, 120, 80, f]])).triangles,
+    );
+    assert.deepEqual(drawn[1], drawn[0]);
+  }
+  assert.throws(() => scene(modelInput(points, [[0, 1, 2, 160, 120, 80, 3]])));
+  assert.throws(() => scene(modelInput(points, [[0, 1, 2, 160, 120, 80, 7]])));
+});
+
 test("A double-sided face is lit alike from either side", () => {
   const { engine, triangles, walk } = scene(
     modelInput(

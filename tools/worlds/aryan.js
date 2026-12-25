@@ -1,6 +1,6 @@
 import { createWorld, tau } from "../model.js";
 
-const { boundary, background, box, disk, local, paving, poly, save } =
+const { boundary, unlit, background, box, disk, local, paving, poly, save } =
   createWorld("aryan", {
     shadePolygon: (color, points) => shadeStone(color, points, carvedNormal),
   });
@@ -1107,22 +1107,24 @@ function brazier(x, y, z, poolRadius) {
     8,
     [basalt, bronze, ochre, bronze],
   );
-  for (const [dx, dz, h, c] of [
-    [-0.24, 0.1, 0.51, red],
-    [0.24, -0.06, 0.66, 0xffb966],
-    [0.0, 0.03, 0.81, 0xffde9b],
-  ])
-    oval(
-      x + dx,
-      y + 1.315 + h * 0.53,
-      z + dz,
-      0.105,
-      h * 0.53,
-      0.15,
-      [0xd47c50, c, 0xffe6ad],
-      7,
-      4,
-    );
+  unlit(() => {
+    for (const [dx, dz, h, c] of [
+      [-0.24, 0.1, 0.51, red],
+      [0.24, -0.06, 0.66, 0xffb966],
+      [0.0, 0.03, 0.81, 0xffde9b],
+    ])
+      oval(
+        x + dx,
+        y + 1.315 + h * 0.53,
+        z + dz,
+        0.105,
+        h * 0.53,
+        0.15,
+        [0xd47c50, c, 0xffe6ad],
+        7,
+        4,
+      );
+  });
 }
 
 function gardenFountain(x, z) {
@@ -2751,15 +2753,17 @@ const skyRing = (y) =>
     skyPoint((-i * tau) / skySides, y, 228),
   );
 boundary(() => {
-  for (let i = 0; i + 1 < bands.length; i++) {
-    const a = skyRing(bands[i][0]);
-    const b = skyRing(bands[i + 1][0]);
-    for (let j = 0; j < skySides; j++) {
-      const k = (j + 1) % skySides;
-      poly(bands[i][1], a[j], b[j], b[k], a[k]);
+  unlit(() => {
+    for (let i = 0; i + 1 < bands.length; i++) {
+      const a = skyRing(bands[i][0]);
+      const b = skyRing(bands[i + 1][0]);
+      for (let j = 0; j < skySides; j++) {
+        const k = (j + 1) % skySides;
+        poly(bands[i][1], a[j], b[j], b[k], a[k]);
+      }
     }
-  }
-  poly(0x202c52, ...skyRing(197.5).reverse());
+    poly(0x202c52, ...skyRing(197.5).reverse());
+  });
   poly(0x887b79, ...skyRing(0));
 });
 background(() => {

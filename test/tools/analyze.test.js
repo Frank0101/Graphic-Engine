@@ -12,6 +12,7 @@ test("Analyze counts shared vertices, coordinate precision, colours and culling 
   assert.match(summary, /decimali 1.: 1/);
   assert.match(summary, /colori: 3\b/);
   assert.match(summary, /flag:\s*\[\s*2, 0, 1\s*\]/);
+  assert.match(summary, /senza luce.: 0/);
 });
 
 test("Analyze groups shared vertices and filters components using Y-up bounds", (t) => {

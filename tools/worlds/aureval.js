@@ -8,6 +8,7 @@ const {
   disk,
   doubleSided,
   boundary,
+  unlit,
   background,
   save,
   ...model
@@ -1041,7 +1042,7 @@ boundary(() => {
     [-skyHalf, y, 30 + skyHalf],
   ];
   poly(0x82a6af, ...square(river));
-  poly(0x86abc0, ...square(zenith).reverse());
+  unlit(() => poly(0x86abc0, ...square(zenith).reverse()));
 });
 for (let i = -11; i <= 11; i++) {
   const x = i * 6;
@@ -1119,7 +1120,7 @@ for (const s of [-1, 1]) {
     const end = Math.max(-94, z - 1 + dz);
     box(x, 0, z, 2, 1.2, 2);
     taper(x, 1.2, z, 0.36, 5, 0.19, lead);
-    box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone);
+    unlit(() => box(x, 6.2, z, 1.1, 1.6, 1.1, gold, stone));
     taper(x, 7.8, z, 1, 1.45, 0, lead, 4);
 
     outward(
@@ -1148,21 +1149,23 @@ const bands = [
   [113, 0x9eb7b9],
   [zenith, 0x86abc0],
 ];
-boundary(() => {
-  for (let i = 0; i < 24; i++)
-    local(0, 30, (i * tau) / 24, () => {
-      const w = 300 * Math.tan(Math.PI / 24);
-      for (let j = 1; j < bands.length; j++)
-        panel(
-          0,
-          bands[j - 1][0],
-          150,
-          w,
-          bands[j][0] - bands[j - 1][0],
-          bands[j][1],
-        );
-    });
-});
+boundary(() =>
+  unlit(() => {
+    for (let i = 0; i < 24; i++)
+      local(0, 30, (i * tau) / 24, () => {
+        const w = 300 * Math.tan(Math.PI / 24);
+        for (let j = 1; j < bands.length; j++)
+          panel(
+            0,
+            bands[j - 1][0],
+            150,
+            w,
+            bands[j][0] - bands[j - 1][0],
+            bands[j][1],
+          );
+      });
+  }),
+);
 
 background(() => {
   for (const [i, c] of [

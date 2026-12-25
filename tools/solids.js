@@ -548,17 +548,6 @@ export function solids(P, F, D = [], cover = [], world = []) {
   const blind = (t, n, i) =>
     i === undefined ? covered(t, n, -1, -1) : covered(t, n, i, solid[i]);
 
-  // How far triangle u is from point p in the direction of n, below zero on
-  // the other side, or NaN when it is not met.
-  function along(p, n, u) {
-    const m = normal(u),
-      slope = m && dot(m, n);
-    if (!slope) return NaN;
-    const d = -distance(p, u[0], m) / slope,
-      hit = p.map((v, k) => v + d * n[k]);
-    return toTriangle(hit, u) < epsilon ? d : NaN;
-  }
-
   // The model in blocks of triangles drawn one after the other, which mostly
   // stand close together, each with the box round it.
   const blocks = [];
@@ -1091,6 +1080,17 @@ export function solids(P, F, D = [], cover = [], world = []) {
     laid,
     turned,
   };
+}
+
+// How far triangle u is from point p in the direction of n, below zero on
+// the other side, or NaN when it is not met.
+export function along(p, n, u) {
+  const m = normal(u),
+    slope = m && dot(m, n);
+  if (!slope) return NaN;
+  const d = -distance(p, u[0], m) / slope,
+    hit = p.map((v, k) => v + d * n[k]);
+  return toTriangle(hit, u) < epsilon ? d : NaN;
 }
 
 // The certified shell comes back as triangles, closed round the eye.

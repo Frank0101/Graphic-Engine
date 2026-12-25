@@ -2,8 +2,17 @@
 // An amphitheatre after the Colosseum as it stands today, at dawn. The major
 // axis runs along Z: west, where the visit starts, is -Z and north is -X.
 import { createWorld, tau } from "../model.js";
-const { local, poly, box, disk, doubleSided, boundary, background, save } =
-  createWorld("flavia");
+const {
+  local,
+  poly,
+  box,
+  disk,
+  doubleSided,
+  boundary,
+  unlit,
+  background,
+  save,
+} = createWorld("flavia");
 
 const travertine = 0xd9bf9f,
   pale = 0xefdabb,
@@ -2116,16 +2125,18 @@ function brazier(x, y, z) {
     [0.1, -0.08, 0.15, 0.95, 0xffc765],
     [-0.1, 0.05, 0.12, 0.55, 0xffe9a6],
   ])
-    lathe(
-      x + dx,
-      z + dz,
-      [
-        [r, y + 1.25],
-        [r * 0.8, y + 1.27 + h * 0.35],
-        [0, y + 1.27 + h],
-      ],
-      6,
-      (k, j) => mix(c, 0xff7a3a, j % 2 ? 0.25 : 0),
+    unlit(() =>
+      lathe(
+        x + dx,
+        z + dz,
+        [
+          [r, y + 1.25],
+          [r * 0.8, y + 1.27 + h * 0.35],
+          [0, y + 1.27 + h],
+        ],
+        6,
+        (k, j) => mix(c, 0xff7a3a, j % 2 ? 0.25 : 0),
+      ),
     );
 }
 for (const s of [-1, 1]) {
@@ -2272,7 +2283,7 @@ boundary(() => {
         points.push(skyPoint(i + 1, r1, y1), skyPoint(i, r1, y1));
       else points.push([0, 250, 0]);
       const [x, , z] = points[0];
-      face(mix(a[1], b[1], f), points, [-x, -skyRadius / 2, -z]);
+      unlit(() => face(mix(a[1], b[1], f), points, [-x, -skyRadius / 2, -z]));
     }
   }
 });

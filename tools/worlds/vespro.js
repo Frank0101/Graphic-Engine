@@ -15,7 +15,7 @@ import {
 } from "./data/vespro.js";
 
 const model = createWorld("vespro");
-const { poly, disk, doubleSided, boundary, background, save } = model;
+const { poly, disk, doubleSided, boundary, unlit, background, save } = model;
 
 // Flat details stand off what is behind them by this much for each layer. Two
 // layers stay within 1 cm of the wall, so they need only one side.
@@ -122,17 +122,19 @@ const skyBands = [
   [42.9],
 ];
 const [W, E, S, N] = [-48, 48, -46.5, 23.4];
-boundary(() => {
-  for (let i = 0; i + 1 < skyBands.length; i++) {
-    const [a, col] = skyBands[i],
-      b = skyBands[i + 1][0];
-    poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
-    poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
-    poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
-    poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
-  }
-  poly(0x0d1223, [W, 42.9, S], [W, 42.9, N], [E, 42.9, N], [E, 42.9, S]);
-});
+boundary(() =>
+  unlit(() => {
+    for (let i = 0; i + 1 < skyBands.length; i++) {
+      const [a, col] = skyBands[i],
+        b = skyBands[i + 1][0];
+      poly(col, [W, a, N], [E, a, N], [E, b, N], [W, b, N]);
+      poly(col, [W, a, S], [W, a, N], [W, b, N], [W, b, S]);
+      poly(col, [W, a, S], [W, b, S], [E, b, S], [E, a, S]);
+      poly(col, [E, a, S], [E, b, S], [E, b, N], [E, a, N]);
+    }
+    poly(0x0d1223, [W, 42.9, S], [W, 42.9, N], [E, 42.9, N], [E, 42.9, S]);
+  }),
+);
 
 // The setting sun behind the tree.
 background(() => {
@@ -226,7 +228,9 @@ function tower(x, z, r, h) {
     lean = (apothem * 0.13) / h,
     front = z - apothem + lean * (h - 2.1) - layer;
   for (const s of [-1, 1])
-    lancet(x + s * r * 0.31, h - 2.1, front, r * 0.24, 1.44, gold, lean);
+    unlit(() =>
+      lancet(x + s * r * 0.31, h - 2.1, front, r * 0.24, 1.44, gold, lean),
+    );
   prism(x, z, 6, r, r, h - 2.4, h - 2.1, band);
   for (const s of [-1, 1])
     pyramid(ring(x + s * r, z, r * 0.27, h, 4), [x + s * r, h + 1.2, z], slate);
@@ -349,9 +353,12 @@ function house(x0, z0, h, side, details) {
     [-0.9, gold],
     [0, dark],
     [0.9, gold],
-  ])
-    lancet(x + u, h - 1.5, z0 - layer, 0.342, 1.08, col);
-  lancet(x, h + 0.18, gable - layer, 0.45, 1.05, gold);
+  ]) {
+    const draw = () => lancet(x + u, h - 1.5, z0 - layer, 0.342, 1.08, col);
+    if (col === gold) unlit(draw);
+    else draw();
+  }
+  unlit(() => lancet(x, h + 0.18, gable - layer, 0.45, 1.05, gold));
   for (const u of [x0 + 0.09, x1 - 0.09])
     box(u - 0.0825, u + 0.0825, z0 - 0.135, z0, 0, h + 0.3, slate);
   const wall = side < 0 ? x1 + layer : x0 - layer;
@@ -360,8 +367,7 @@ function house(x0, z0, h, side, details) {
       b = [wall, 2.1, z0 + 1.65 + u + 0.162],
       c = [wall, 3, z0 + 1.65 + u + 0.162],
       d = [wall, 3, z0 + 1.65 + u - 0.162];
-    if (side < 0) poly(gold, a, b, c, d);
-    else poly(gold, a, d, c, b);
+    unlit(() => (side < 0 ? poly(gold, a, b, c, d) : poly(gold, a, d, c, b)));
   }
   if (!details) return;
   const z = z0 - 2 * layer;
@@ -447,13 +453,15 @@ for (let k = 0; k < 5; k++)
     const z = -12.3 + 3.9 * k;
     prism(x, z, 4, 0.18, 0.0864, 0, 1.5, slate, false);
     prism(x, z, 4, 0.3, 0.186, 1.5, 1.83, trim);
-    pyramid(ring(x, z, 0.204, 1.8, 5), [x, 2.61, z], 0xffb735);
+    unlit(() => pyramid(ring(x, z, 0.204, 1.8, 5), [x, 2.61, z], 0xffb735));
 
     // Its base is 1 cm above that of the outer flame.
-    pyramid(
-      ring(x - 0.06, z - 0.084, 0.156, 1.81, 4),
-      [x - 0.06, 2.31, z - 0.084],
-      0xffeb98,
+    unlit(() =>
+      pyramid(
+        ring(x - 0.06, z - 0.084, 0.156, 1.81, 4),
+        [x - 0.06, 2.31, z - 0.084],
+        0xffeb98,
+      ),
     );
   }
 
@@ -467,32 +475,34 @@ const stones = [0x483e4c, 0x524653, 0x564551, 0x65505a];
 
 // ── The luminous tree ───────────────────────────────────────────────
 const bark = [0xffce5b, 0xa34c20, 0xeb872b];
-for (const r of rami) {
-  const [b, t] = [0, 1].map((h) =>
-    [0, 1, 2].map((k) => r.slice(9 * h + 3 * k, 9 * h + 3 * k + 3)),
-  );
-  for (let k = 0; k < 3; k++)
-    poly(bark[k], b[k], b[(k + 1) % 3], t[(k + 1) % 3], t[k]);
+unlit(() => {
+  for (const r of rami) {
+    const [b, t] = [0, 1].map((h) =>
+      [0, 1, 2].map((k) => r.slice(9 * h + 3 * k, 9 * h + 3 * k + 3)),
+    );
+    for (let k = 0; k < 3; k++)
+      poly(bark[k], b[k], b[(k + 1) % 3], t[(k + 1) % 3], t[k]);
 
-  // Both ends closed.
-  poly(bark[0], b[2], b[1], b[0]);
-  poly(bark[0], ...t);
-}
+    // Both ends closed.
+    poly(bark[0], b[2], b[1], b[0]);
+    poly(bark[0], ...t);
+  }
 
-// Leaves and fireflies are flat: save() draws them on both sides, unless
-// something covers one side, and leaves out those inside a crown.
-const leafTones = [0xcf5f20, 0xed8628, gold, 0xffeb98];
-for (const [ax, cx, y, tip, z, tone] of foglie)
-  poly(
-    leafTones[tone],
-    [ax, y + 0.075, z],
-    [(ax + cx) / 2, tip, z - 0.3],
-    [cx, y - 0.075, z],
-  );
+  // Leaves and fireflies are flat: save() draws them on both sides, unless
+  // something covers one side, and leaves out those inside a crown.
+  const leafTones = [0xcf5f20, 0xed8628, gold, 0xffeb98];
+  for (const [ax, cx, y, tip, z, tone] of foglie)
+    poly(
+      leafTones[tone],
+      [ax, y + 0.075, z],
+      [(ax + cx) / 2, tip, z - 0.3],
+      [cx, y - 0.075, z],
+    );
 
-// Fireflies over the street.
-for (const [x, y, z, size] of lucciole)
-  poly(gold, [x, y, z], [x + size, y, z], [x + size / 2, y + size, z]);
+  // Fireflies over the street.
+  for (const [x, y, z, size] of lucciole)
+    poly(gold, [x, y, z], [x + size, y, z], [x + size / 2, y + size, z]);
+});
 
 // ── Vegetation and stones ───────────────────────────────────────────
 for (const [x, z, r, y, h] of cipressi)
@@ -612,7 +622,9 @@ for (const s of [-1, 1]) {
     const lx = s * 2.37;
     walls(back(lx, lz, 0.18, 0, 4), back(lx, lz, 0.09, 1.5, 4), stone);
     walls(back(lx, lz, 0.3, 1.5, 4), back(lx, lz, 0.195, 1.8, 4), [trim]);
-    cone(back(lx, lz, 0.204, 1.8, 5), [lx, 2.61, lz], [0xffb735, 0xffeb98]);
+    unlit(() =>
+      cone(back(lx, lz, 0.204, 1.8, 5), [lx, 2.61, lz], [0xffb735, 0xffeb98]),
+    );
   }
 }
 
@@ -624,19 +636,21 @@ lancet(0, 0, front(2), 2.88, 5.4, 0x753d36);
 lancet(0, 0, front(3), 2.58, 5.1, dark);
 
 // Rose window with eight small stars, right over the tip of the arch.
-disk(0, 7.2, front(1), 0.9, gold, 12);
-disk(0, 7.2, front(2), 0.72, 0x9f3d32, 12);
-for (let k = 0; k < 8; k++) {
-  const a = (90 - 45 * k) * deg;
-  disk(
-    0.48 * Math.cos(a),
-    7.2 + 0.48 * Math.sin(a),
-    front(3),
-    0.159,
-    0xffeb98,
-    5,
-  );
-}
+unlit(() => {
+  disk(0, 7.2, front(1), 0.9, gold, 12);
+  disk(0, 7.2, front(2), 0.72, 0x9f3d32, 12);
+  for (let k = 0; k < 8; k++) {
+    const a = (90 - 45 * k) * deg;
+    disk(
+      0.48 * Math.cos(a),
+      7.2 + 0.48 * Math.sin(a),
+      front(3),
+      0.159,
+      0xffeb98,
+      5,
+    );
+  }
+});
 
 console.log(
   save(

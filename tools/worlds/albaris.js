@@ -72,7 +72,7 @@ const flat = unit([toMoon[0], 0, toMoon[2]]),
   })(),
   moon = add(eye, scale(toMoon, moonAt));
 
-const { boundary, background, poly, save } = createWorld("albaris");
+const { boundary, unlit, background, poly, save } = createWorld("albaris");
 
 // The side a polygon shows, from the order of its points.
 function normalOf(points) {
@@ -91,14 +91,20 @@ function hex([r, g, b]) {
   return (c(r) << 16) | (c(g) << 8) | c(b);
 }
 
+// What is lit from inside: the lanterns and the windows.
+const lamp = 0xffd68e,
+  warms = [0xf2c477, 0xe9ad62, 0xf6d592];
+
 // A polygon turned to show the side that faces along hint. The fan keeps
-// its first point when the polygon is turned.
+// its first point when the polygon is turned. The colours of the lights shine.
 function face(color, points, hint) {
   const shown =
     dot(normalOf(points), hint) < 0
       ? [points[0], ...points.slice(1).reverse()]
       : points;
-  poly(color, ...shown);
+  const draw = () => poly(color, ...shown);
+  if (color === lamp || warms.includes(color)) unlit(draw);
+  else draw();
 }
 
 // ── Solids ──────────────────────────────────────────────────────────
@@ -371,10 +377,12 @@ const dome = [
   [120, 365],
 ];
 
-// How far the sky is from the middle of the lake, along an elevation.
-function skyDistance(el) {
+// How far the sky is from the middle of the lake, along an elevation. It
+// rises from the hills, whose height changes with the direction k: below them
+// there is none.
+function skyDistance(el, k) {
   const d = [Math.cos(el), Math.sin(el)],
-    profile = [[skyR, 0], ...dome, [0, 370]];
+    profile = [[skyR, height(skyR, k)], ...dome, [0, 370]];
   for (let i = 0; i + 1 < profile.length; i++) {
     const [p, q] = [profile[i], profile[i + 1]],
       e = sub(q, p),
@@ -383,24 +391,26 @@ function skyDistance(el) {
       u = (p[0] * d[1] - p[1] * d[0]) / den;
     if (t > 0 && u >= 0 && u <= 1) return t;
   }
-  return 300;
+  return null;
 }
 
-boundary(() => {
-  const rows = (k) => [
-    polar(skyR, k, height(skyR, k)),
-    ...dome.map(([r, y]) => polar(r, k, y)),
-  ];
-  for (let k = 0; k < segments; k++) {
-    const a = rows(k),
-      b = rows(k + 1);
-    for (let j = 0; j + 1 < a.length; j++) {
-      const pts = [a[j], b[j], b[j + 1], a[j + 1]];
-      face(night, pts, sub([C[0], pts[0][1], C[2]], pts[0]));
+boundary(() =>
+  unlit(() => {
+    const rows = (k) => [
+      polar(skyR, k, height(skyR, k)),
+      ...dome.map(([r, y]) => polar(r, k, y)),
+    ];
+    for (let k = 0; k < segments; k++) {
+      const a = rows(k),
+        b = rows(k + 1);
+      for (let j = 0; j + 1 < a.length; j++) {
+        const pts = [a[j], b[j], b[j + 1], a[j + 1]];
+        face(night, pts, sub([C[0], pts[0][1], C[2]], pts[0]));
+      }
+      face(night, [[C[0], 370, C[2]], b.at(-1), a.at(-1)], [0, -1, 0]);
     }
-    face(night, [[C[0], 370, C[2]], b.at(-1), a.at(-1)], [0, -1, 0]);
-  }
-});
+  }),
+);
 
 background(() => {
   // The moon and its seas, upright and facing the eye: the
@@ -472,14 +482,18 @@ background(() => {
         Math.sin(a) * Math.cos(el),
         Math.sin(el),
         Math.cos(a) * Math.cos(el),
-      ];
+      ],
+      k = ((Math.PI - a) * segments) / tau;
     if (dot(dir, toMoon) > 0.86) continue;
-    const c = add([C[0], 0, C[2]], scale(dir, 0.97 * skyDistance(el))),
+    const far = skyDistance(el, k),
       s = 0.5 + 1.3 * random() ** 3,
+      color = pick([0xf2f4ff, 0xd6e0ff, 0xfff4e0, 0xc8d4f0]);
+    if (!far) continue;
+    const c = add([C[0], 0, C[2]], scale(dir, 0.97 * far)),
       right = unit(cross([0, 1, 0], dir)),
       upward = cross(dir, right);
     face(
-      pick([0xf2f4ff, 0xd6e0ff, 0xfff4e0, 0xc8d4f0]),
+      color,
       [
         add(c, scale(right, -s)),
         add(c, scale(upward, -s)),
@@ -639,7 +653,6 @@ const stone = 0x8792ab,
   white = 0xedf1f8,
   glass = 0x26304a,
   iron = 0x2a2f3c,
-  lamp = 0xffd68e,
   wallStone = 0x797887,
   moss = 0x56625a,
   warmStone = 0x928e95,
@@ -2310,7 +2323,6 @@ const facades = [
     0x636e88, 0x706972, 0x606981,
   ],
   slates = [0x48536b, 0x3f4960, 0x515b72, 0x56566a, 0x434d5e],
-  warms = [0xf2c477, 0xe9ad62, 0xf6d592],
   doors = [0x3a2f2c, 0x2f3446, 0x45352b, 0x3d2a2a];
 const placed = [];
 

@@ -52,6 +52,7 @@ const TPoligono = () => ({
   VNormY: 0,
   VNormZ: 0,
   Culled: 0,
+  Unlit: false,
   OutRng: 0,
 
   // What the light makes of the face, and when it was worked out.
@@ -129,7 +130,11 @@ export function Engine(input, Future, walk, far = Far) {
       Poligoni[N].ColorR = whole(input[cursor++], 256);
       Poligoni[N].ColorG = whole(input[cursor++], 256);
       Poligoni[N].ColorB = whole(input[cursor++], 256);
-      Poligoni[N].Culled = whole(input[cursor++], 3);
+
+      // Four more than the culling: the light leaves the face as it is.
+      const flags = whole(input[cursor++], 7);
+      Poligoni[N].Culled = whole(flags & 3, 3);
+      Poligoni[N].Unlit = flags > 3;
     }
 
     // 'Orientamento dei poligoni
@@ -440,7 +445,7 @@ export function Engine(input, Future, walk, far = Far) {
   }
 
   function draw(face, a, b, c) {
-    const lit = light.mode !== "VSolid";
+    const lit = light.mode !== "VSolid" && !face.Unlit;
 
     // The side a double-sided face shows can change with every step.
     if (lit && (face.lightingId !== lightingId || face.Culled === 2)) {
@@ -448,7 +453,7 @@ export function Engine(input, Future, walk, far = Far) {
       face.color = VLight(face, face.variation);
       face.lightingId = lightingId;
     }
-    if (light.mode !== "VShade") {
+    if (!lit || light.mode !== "VShade") {
       const color = lit ? face.color : face.ColRGB;
       Future.TRIFILL(a.X2D, a.Y2D, b.X2D, b.Y2D, c.X2D, c.Y2D, color);
       return;

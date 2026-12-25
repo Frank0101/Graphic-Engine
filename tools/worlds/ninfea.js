@@ -1,6 +1,6 @@
 import { createWorld, tau } from "../model.js";
 
-const { boundary, background, disk, doubleSided, local, poly, save } =
+const { boundary, unlit, background, disk, doubleSided, local, poly, save } =
   createWorld("ninfea");
 const segments = 64;
 const poolZ = 18;
@@ -659,7 +659,7 @@ function sky() {
   }
   poly(0x1e2442, ...ring(88).reverse());
 }
-boundary(sky);
+boundary(() => unlit(sky));
 
 background(() => {
   for (const [radius, z, color] of [
@@ -719,40 +719,44 @@ for (let i = 0; i < 102; i++) {
   if (z < -2) continue;
   const y = 0.13 + fireflies() ** 1.4 * 4.15;
   const r = 0.022 + fireflies() ** 3 * 0.055;
-  oval([x, y, z], [r, r * 0.84, r], [pick(fireflies, motes)], 4, 2, 0.4);
-}
-for (const [x, y, z, r] of [
-  [-2.6, 1.22, 4.1, 0.18],
-  [0.94, 0.88, 5.1, 0.16],
-  [3.2, 1.98, 7, 0.18],
-  [-3.88, 2.88, 8.3, 0.22],
-  [4.9, 3.55, 13, 0.2],
-  [-0.94, 1.6, 12, 0.135],
-  [-5.98, 0.85, 9.9, 0.15],
-  [7.11, 0.68, 11, 0.18],
-]) {
-  poly(
-    0x728e71,
-    [x - r, y, z],
-    [x, y - r * 0.75, z],
-    [x + r, y, z],
-    [x, y + r * 0.75, z],
-  );
-  poly(
-    0xb4bb86,
-    [x - r * 0.5, y, z - 0.006],
-    [x, y - r * 0.38, z - 0.006],
-    [x + r * 0.5, y, z - 0.006],
-    [x, y + r * 0.38, z - 0.006],
-  );
-  poly(
-    0xffedb4,
-    [x - r * 0.22, y, z - 0.012],
-    [x, y - r * 0.18, z - 0.012],
-    [x + r * 0.22, y, z - 0.012],
-    [x, y + r * 0.18, z - 0.012],
+  unlit(() =>
+    oval([x, y, z], [r, r * 0.84, r], [pick(fireflies, motes)], 4, 2, 0.4),
   );
 }
+unlit(() => {
+  for (const [x, y, z, r] of [
+    [-2.6, 1.22, 4.1, 0.18],
+    [0.94, 0.88, 5.1, 0.16],
+    [3.2, 1.98, 7, 0.18],
+    [-3.88, 2.88, 8.3, 0.22],
+    [4.9, 3.55, 13, 0.2],
+    [-0.94, 1.6, 12, 0.135],
+    [-5.98, 0.85, 9.9, 0.15],
+    [7.11, 0.68, 11, 0.18],
+  ]) {
+    poly(
+      0x728e71,
+      [x - r, y, z],
+      [x, y - r * 0.75, z],
+      [x + r, y, z],
+      [x, y + r * 0.75, z],
+    );
+    poly(
+      0xb4bb86,
+      [x - r * 0.5, y, z - 0.006],
+      [x, y - r * 0.38, z - 0.006],
+      [x + r * 0.5, y, z - 0.006],
+      [x, y + r * 0.38, z - 0.006],
+    );
+    poly(
+      0xffedb4,
+      [x - r * 0.22, y, z - 0.012],
+      [x, y - r * 0.18, z - 0.012],
+      [x + r * 0.22, y, z - 0.012],
+      [x, y + r * 0.18, z - 0.012],
+    );
+  }
+});
 
 console.log(
   save(
