@@ -38,7 +38,7 @@ Per creare, ampliare o correggere un mondo segui la skill [new-world](.claude/sk
 
 ## Strumenti
 
-Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in `tools/`, non lasciati in cartelle temporanee. Controlla cosa c'è già prima di scriverne uno nuovo. Per sintassi ed esempi di `analyze`, `compare`, `diagnostics`, `part` e `render` esegui `node tools/<strumento>.js --help`.
+Gli script riutilizzabili per costruire, verificare o misurare vanno salvati in `tools/`, non lasciati in cartelle temporanee. Controlla cosa c'è già prima di scriverne uno nuovo. Per sintassi ed esempi di `analyze`, `compare`, `part` e `render` esegui `node tools/<strumento>.js --help`; per i generatori, `node tools/worlds/<mondo>.js --help`.
 
 ## Verifiche e pubblicazione
 

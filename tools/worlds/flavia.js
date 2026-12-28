@@ -2472,9 +2472,4 @@ for (let k = 0; k < 44; k++) {
   );
 }
 
-console.log(
-  save(
-    process.argv[2] ?? new URL("../../docs/worlds/FLAVIA.TXT", import.meta.url),
-    600,
-  ),
-);
+save(600);

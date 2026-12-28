@@ -23,6 +23,7 @@
 //    the side of n, and how far it is at most;
 //  - backing(t, n): the nearest surface of the model behind triangle t on
 //    the side of n, anywhere over it, and from how far to how far, if any;
+//  - crossings(apart): the solids with much of their volume in another;
 //  - outside(p): point p lies beyond the closed shell of the world;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
@@ -34,13 +35,16 @@ import {
   centroid,
   decimals,
   distance,
+  extent,
   flatTolerance,
   hangingGap,
   laidGap,
   openings,
   point,
   precision,
+  reaches,
   seamGap,
+  sunkShare,
   topology,
   normal,
   dot,
@@ -51,6 +55,10 @@ import {
 
 // Points closer than epsilon lie on a plane.
 const epsilon = 1e-7;
+
+// The volume two solids share is measured along this many vertical lines a
+// side: within a few hundredths, enough to warn but not to remove a piece.
+const columns = 24;
 
 // The air inside the world is never a solid host: the sky comes out as a
 // solid seen from inside, and only what lies beyond it is solid.
@@ -275,16 +283,13 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // shell, whose triangles span hundreds of metres, by cubes of 16 m.
   const worldStart = corners.length + D.length + cover.length;
   const all = [...corners, ...D, ...cover, ...world],
+    boxes = all.map(extent),
     cubes = new Map(),
     worldCubes = new Map();
 
-  function bin(index, t, i, size) {
-    const lo = [0, 1, 2].map((k) =>
-        Math.floor(Math.min(...t.map((p) => p[k])) / size),
-      ),
-      hi = [0, 1, 2].map((k) =>
-        Math.floor(Math.max(...t.map((p) => p[k])) / size),
-      );
+  function bin(index, i, size) {
+    const lo = boxes[i].lo.map((v) => Math.floor(v / size)),
+      hi = boxes[i].hi.map((v) => Math.floor(v / size));
     for (let x = lo[0]; x <= hi[0]; x++)
       for (let y = lo[1]; y <= hi[1]; y++)
         for (let z = lo[2]; z <= hi[2]; z++) {
@@ -293,8 +298,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
           index.get(key).push(i);
         }
   }
-  all.forEach((t, i) =>
-    i < worldStart ? bin(cubes, t, i, 2) : bin(worldCubes, t, i, 16),
+  all.forEach((_, i) =>
+    i < worldStart ? bin(cubes, i, 2) : bin(worldCubes, i, 16),
   );
 
   // The certified shell is a solid seen from inside: its normals point
@@ -332,17 +337,10 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // Visit each potentially relevant surface once, even across cell
   // boundaries: the solids' triangles first, then the shell's.
   function* nearby(points, owner) {
-    const lo = [0, 1, 2].map(
-      (k) => Math.min(...points.map((p) => p[k])) - epsilon,
-    );
-    const hi = [0, 1, 2].map(
-      (k) => Math.max(...points.map((p) => p[k])) + epsilon,
-    );
-    const seen = new Set();
-    const apart = (u) =>
-      lo.some(
-        (v, k) => u.every((p) => p[k] < v) || u.every((p) => p[k] > hi[k]),
-      );
+    const room = extent(points),
+      lo = room.lo.map((v) => v - epsilon),
+      hi = room.hi.map((v) => v + epsilon),
+      seen = new Set();
 
     function* search(index, size, keep) {
       const a = lo.map((v) => Math.floor(v / size)),
@@ -351,9 +349,10 @@ export function solids(P, F, D = [], cover = [], world = []) {
         for (let y = a[1]; y <= b[1]; y++)
           for (let z = a[2]; z <= b[2]; z++)
             for (const j of index.get(x + " " + y + " " + z) ?? []) {
-              if (seen.has(j) || !keep(j)) continue;
+              if (!reaches(boxes[j], lo, hi) || seen.has(j) || !keep(j))
+                continue;
               seen.add(j);
-              if (!apart(all[j])) yield j;
+              yield j;
             }
     }
     if (owner !== exterior)
@@ -553,13 +552,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // stand close together, each with the box round it.
   const blocks = [];
   for (let i = 0; i < corners.length + D.length; i += 32) {
-    const list = all.slice(i, Math.min(i + 32, corners.length + D.length)),
-      points = list.flat();
-    blocks.push({
-      list,
-      lo: [0, 1, 2].map((k) => Math.min(...points.map((p) => p[k]))),
-      hi: [0, 1, 2].map((k) => Math.max(...points.map((p) => p[k]))),
-    });
+    const list = all.slice(i, Math.min(i + 32, corners.length + D.length));
+    blocks.push({ list, ...extent(list.flat()) });
   }
 
   // The nearest surface of the model behind triangle t, on the side of n,
@@ -875,8 +869,81 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // Pieces with an open edge reported by checkEdges.
   const unsupported = new Set();
 
+  // The solids with more than sunkShare of their volume inside another one,
+  // the deepest first: which, in which and how much. Of two that cross, the
+  // smaller has the larger share inside and speaks for both. apart tells the
+  // pairs worth telling.
+  function crossings(apart) {
+    const sizes = new Map(),
+      met = new Set(),
+      found = [];
+    corners.forEach((t, j) => {
+      const s = solid[j];
+      if (bounds.has(s)) sizes.set(s, (sizes.get(s) ?? 0) - det(...t) / 6);
+    });
+    for (const list of hosts.values())
+      for (const a of list)
+        for (const b of list) {
+          if (a >= b || met.has(a + " " + b)) continue;
+          met.add(a + " " + b);
+          const [s, by] = sizes.get(a) <= sizes.get(b) ? [a, b] : [b, a],
+            [p, q] = [bounds.get(s), bounds.get(by)],
+            lo = p.lo.map((v, k) => Math.max(v, q.lo[k])),
+            room = p.hi.map((v, k) =>
+              Math.max(0, Math.min(v, q.hi[k]) - lo[k]),
+            );
+
+          // The boxes alone rule out most pairs.
+          if (room[0] * room[1] * room[2] <= sunkShare * sizes.get(s)) continue;
+          if (flat(s) || flat(by)) continue;
+
+          // Most of the others stop at a glance, with fewer lines.
+          const measured = (lines) =>
+            shared(s, by, lo, room, lines) / sizes.get(s);
+          if (measured(columns / 3) < sunkShare / 2) continue;
+          const share = measured(columns);
+          if (share > sunkShare && apart(s, by)) found.push({ s, by, share });
+        }
+    return found.sort((a, b) => b.share - a.share);
+  }
+
+  // The volume that solids s and by have in common, in the box they share, by
+  // the lengths of vertical lines, so many a side. They stand off the middle
+  // of their squares, where the edges of regular shapes often lie.
+  function shared(s, by, lo, room, lines) {
+    const hi = lo.map((v, k) => v + room[k]),
+      faces = [new Set(), new Set()];
+    for (const key of footprint({ lo, hi }))
+      for (const j of cells.get(key) ?? [])
+        if (solid[j] === s) faces[0].add(j);
+        else if (solid[j] === by) faces[1].add(j);
+    const [dx, dz] = [room[0] / lines, room[2] / lines],
+      [x, z] = [lo[0] + 0.5013 * dx, lo[2] + 0.4987 * dz],
+      [own, others] = faces.map((list) => {
+        const found = new Map();
+        for (const j of list) crossed(corners[j], x, z, dx, dz, lines, found);
+        return found;
+      });
+    let sum = 0;
+    for (const [key, u] of own) {
+      const v = others.get(key);
+      if (!v) continue;
+      for (const list of [u, v]) list.sort((a, b) => a - b);
+      for (let n = 1; n < u.length; n += 2)
+        for (let m = 1; m < v.length; m += 2)
+          sum += Math.max(
+            0,
+            Math.min(u[n], v[m]) - Math.max(u[n - 1], v[m - 1]),
+          );
+    }
+    return sum * dx * dz;
+  }
+
   // Only measure retained geometry. Residual fragments never enter the model.
+  // Returns the almost buried triangles of the solids, with the solid of each
+  // and the one that holds it: they are told together, a pair at a time.
   function checkNear(gone, twoSided, reportPiece) {
+    const buried = [];
     checkSeams(twoSided, gone, reportPiece);
 
     // A piece with openings that no certified solid closes is no solid: it
@@ -973,7 +1040,17 @@ export function solids(P, F, D = [], cover = [], world = []) {
         enclosed([t], own, undefined, misses, s);
         const note = coverage([t], misses, "del triangolo");
         if (note) {
-          reportPiece("quasi sepolti", [t], note, nearest(s, misses));
+          const by = nearest(s, misses);
+          if (bounds.has(own) && !flat(own))
+            buried.push({
+              s: own,
+              by: s,
+              t,
+              note,
+              face: by,
+              left: area(misses),
+            });
+          else reportPiece("quasi sepolti", [t], note, by);
           return;
         }
       }
@@ -990,6 +1067,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     twoSided.forEach((f, i) => {
       if (!gone.has(f)) check(D[i], -1);
     });
+    return buried.sort((a, b) => b.left - a.left);
   }
 
   // Reuse the original edge walks and intact hosts. An edge exposed by
@@ -1065,6 +1143,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
   }
 
   return {
+    crossings,
     checkEdges,
     checkNear,
     normals,
@@ -1189,12 +1268,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
     const key =
       m.map((v) => Math.round(v * 1e3)).join(" ") + "|" + Math.round(d * 1e3);
     if (!planes.has(key)) planes.set(key, []);
-    planes.get(key).push({
-      i,
-      n,
-      lo: [0, 1, 2].map((k) => Math.min(...t.map((p) => p[k]))),
-      hi: [0, 1, 2].map((k) => Math.max(...t.map((p) => p[k]))),
-    });
+    planes.get(key).push({ i, n, ...extent(t) });
   });
 
   // The part of a that b covers, seen from the side a faces.
@@ -1342,6 +1416,31 @@ function sameNode(t, u) {
   return on(t, u) && on(u, t);
 }
 
+// Adds to found where the vertical lines of a grid cross a triangle: lines a
+// side, the first at (x, z), dx and dz apart.
+function crossed([a, b, c], x, z, dx, dz, lines, found) {
+  const d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+  if (Math.abs(d) < 1e-12) return;
+  const range = (k, from, step) => [
+    Math.max(0, Math.ceil((Math.min(a[k], b[k], c[k]) - from) / step)),
+    Math.min(lines - 1, Math.floor((Math.max(a[k], b[k], c[k]) - from) / step)),
+  ];
+  const [i0, i1] = range(0, x, dx),
+    [k0, k1] = range(2, z, dz);
+  for (let i = i0; i <= i1; i++)
+    for (let k = k0; k <= k1; k++) {
+      const p = x + i * dx - a[0],
+        q = z + k * dz - a[2],
+        u = (p * (c[2] - a[2]) - (c[0] - a[0]) * q) / d,
+        v = ((b[0] - a[0]) * q - p * (b[2] - a[2])) / d;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const key = i * lines + k,
+        y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]);
+      if (found.has(key)) found.get(key).push(y);
+      else found.set(key, [y]);
+    }
+}
+
 // A triangle moved by the touch tolerance towards one side.
 function push(t, side) {
   return t.map((p) => p.map((v, k) => v + touchTolerance * side[k]));
@@ -1387,8 +1486,7 @@ function uncovered(misses) {
 
 // Distance from a point to a triangle, through its closest point.
 export function toTriangle(p, [a, b, c]) {
-  const sub = (u, v) => u.map((x, k) => x - v[k]),
-    dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2],
+  const sub = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]],
     to = (q) => Math.hypot(...sub(p, q)),
     along = (u, v, t) => u.map((x, k) => x + t * (v[k] - x));
   const ab = sub(b, a),

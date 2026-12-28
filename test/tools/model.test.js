@@ -427,13 +427,23 @@ test("A rim that cannot be capped says why", (t) => {
 });
 
 test("An opening off its plane by rounding alone still closes", (t) => {
-  assert.doesNotMatch(fixture(t, "rotatedDormer").run(), /AVVISO/);
+  assert.doesNotMatch(
+    fixture(t, "rotatedDormer").run(),
+    /AVVISO (?!pezzi compenetrati)/,
+  );
+});
+
+test("A sunken piece no generator drew is told by its corners alone", (t) => {
+  assert.match(
+    fixture(t, "rotatedDormer").run(),
+    /AVVISO pezzi compenetrati: 1 .* · 36% del volume\)/,
+  );
 });
 
 test("Two solids whose rims run side by side on one line both close", (t) => {
   const log = fixture(t, "rockByHouse").run();
   assert.match(log, /INFO pezzi nascosti: 1 \(.*12 triangoli/);
-  assert.doesNotMatch(log, /AVVISO/);
+  assert.doesNotMatch(log, /AVVISO (?!pezzi compenetrati)/);
   assert.match(
     fixture(t, "stonesByHouse").run(),
     /AVVISO pezzi non chiusi: \d+ \(.*bordi sovrapposti lungo una retta attorno a 0,-3,/,

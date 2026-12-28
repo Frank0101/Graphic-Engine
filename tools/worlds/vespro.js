@@ -652,9 +652,4 @@ unlit(() => {
   }
 });
 
-console.log(
-  save(
-    process.argv[2] ?? new URL("../../docs/worlds/VESPRO.TXT", import.meta.url),
-    570,
-  ),
-);
+save(570);

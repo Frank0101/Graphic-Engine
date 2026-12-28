@@ -1210,10 +1210,5 @@ background(() => {
     }
   }
 });
-console.log(
-  save(
-    process.argv[2] ??
-      new URL("../../docs/worlds/AUREVAL.TXT", import.meta.url),
-    690,
-  ),
-);
+
+save(690);

@@ -1031,10 +1031,4 @@ for (let i = 0; i < 260; i++) {
   });
 }
 
-console.log(
-  save(
-    process.argv[2] ??
-      new URL("../../docs/worlds/BRUMALIA.TXT", import.meta.url),
-    520,
-  ),
-);
+save(520);

@@ -105,3 +105,41 @@ test("Render sets the same view of two models side by side, with what changed", 
   );
   assert.throws(() => run(after, output, 0, 0, 0, 0, 0, "--before"));
 });
+
+test("Render marks a piece in wireframe, and turns the others grey", (t) => {
+  const { model, run, file } = command(t, "render");
+  const input = model(
+    [
+      [-2, -2, 10],
+      [2, -2, 10],
+      [0, 2, 10],
+      [0, -2.5, 12],
+      [8, 3, 12],
+      [0, 3, 12],
+    ],
+    [
+      [0, 1, 2, 9, 0, 0, 2],
+      [3, 4, 5, 0, 0, 9, 2],
+    ],
+  );
+  const output = file("frame.png"),
+    view = [input, output, 0, 0, 0, 0, 0, "VWrFrm", 50];
+  assert.match(run(...view, "--mark", -2, -2, 10), / · evidenziati 1/);
+  const colors = new Set(),
+    pixel = readFrame(output);
+  for (let x = 4; x < 1020; x++) colors.add(pixel(x, 384));
+  assert.deepEqual(
+    [...colors].sort((a, b) => a - b),
+    [0, 0x505868, 0x5aff78],
+  );
+  const both = run(...view, "--mark", -2, -2, 10, "--mark", 8, 3, 12);
+  assert.match(both, / · evidenziati 1 e 1/);
+  const orange = readFrame(output);
+  assert.ok(
+    Array.from({ length: 1000 }, (_, x) => orange(x + 4, 384)).includes(
+      0xffa03c,
+    ),
+  );
+  assert.throws(() => run(...view, "--mark", 1, 1, 1), /Nessun vertice/);
+  assert.throws(() => run(...view, "--mark", 1, 1), /tre coordinate/);
+});

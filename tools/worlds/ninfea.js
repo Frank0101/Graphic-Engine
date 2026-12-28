@@ -758,9 +758,4 @@ unlit(() => {
   }
 });
 
-console.log(
-  save(
-    process.argv[2] ?? new URL("../../docs/worlds/NINFEA.TXT", import.meta.url),
-    520,
-  ),
-);
+save(520);

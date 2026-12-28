@@ -4445,10 +4445,4 @@ function groundAt(r, seg) {
   });
 }
 
-console.log(
-  save(
-    process.argv[2] ??
-      new URL("../../docs/worlds/ALBARIS.TXT", import.meta.url),
-    670,
-  ),
-);
+save(670);

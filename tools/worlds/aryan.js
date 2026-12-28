@@ -2828,9 +2828,4 @@ background(() => {
     disk(moon[0], moon[1], z, r, c, 36);
 });
 
-console.log(
-  save(
-    process.argv[2] ?? new URL("../../docs/worlds/ARYAN.TXT", import.meta.url),
-    520,
-  ),
-);
+save(520);

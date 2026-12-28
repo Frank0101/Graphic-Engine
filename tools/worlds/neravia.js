@@ -751,10 +751,4 @@ function house(x, z0, h, facade) {
   tower(-21 + 8.4 * k, 64.5, 1.35, top, gold),
 );
 
-console.log(
-  save(
-    process.argv[2] ??
-      new URL("../../docs/worlds/NERAVIA.TXT", import.meta.url),
-    520,
-  ),
-);
+save(520);

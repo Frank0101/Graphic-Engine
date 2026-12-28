@@ -1,8 +1,5 @@
-import { mkdtempSync, rmSync, existsSync, realpathSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { decimals, hangingGap, laidGap } from "./shell.js";
+import { showHelp } from "./cli.js";
+import { decimals, hangingGap, laidGap, sunkShare } from "./shell.js";
 
 const options = {};
 
@@ -13,13 +10,13 @@ function format(points) {
     .join(" → ");
 }
 
-// Only the diagnostics command traces each polygon back to the generator.
-export const tracing = () => options.trace === true;
+// Whether a generator line is looked at in detail.
+export const detailed = () => options.line !== undefined && !options.groups;
 
 // Keep diagnostics out of the TXT and bound the output for large scenes.
 // locate, when given, names the generator lines that drew the points.
 export function diagnostics(
-  { bounds, groups, all, only } = options,
+  { bounds, groups, all, only, line } = options,
   initial,
   locate,
 ) {
@@ -43,7 +40,11 @@ export function diagnostics(
     "pezzi non chiusi",
     "decorazioni staccate",
     "sfondi vicini al suolo",
+    "pezzi compenetrati",
   ]);
+
+  // Reported from the most serious on: their groups stay in that order.
+  const sorted = new Set(["pezzi compenetrati"]);
 
   function inBounds([x, , z]) {
     const [x0, x1, z0, z1] = bounds;
@@ -84,12 +85,18 @@ export function diagnostics(
       "piani, senza niente che li copra per intero entro " +
       100 * hangingGap +
       " cm: si vedono da entrambi i lati",
+    "pezzi compenetrati":
+      "con più del " +
+      100 * sunkShare +
+      "% del volume dentro un altro pezzo, dal più immerso: forse nel posto sbagliato, forse voluto",
   };
 
   // What each report counts, named after the count in a group.
   const units = {
     "pezzi nascosti": ["pezzo", "pezzi"],
     "pezzi non chiusi": ["pezzo", "pezzi"],
+    "pezzi compenetrati": ["pezzo", "pezzi"],
+    "quasi sepolti": ["caso", "casi"],
     "decorazioni staccate": ["decorazione", "decorazioni"],
     "sfondi non validi": ["pezzo", "pezzi"],
     "sfondi vicini al suolo": ["pezzo", "pezzi"],
@@ -124,18 +131,20 @@ export function diagnostics(
 
   function record(kind, points, selected, note, other, part) {
     const where = locate?.(points);
+    if (line && !where?.match(/\d+/g)?.includes(line)) selected = false;
 
     // A group named after the generator lines leaves them out of its example.
     const example = (named = where) => {
       const by = name(other, where),
         written = typeof note === "function",
-        says = written ? note(by) : note;
-      return (
+        [says, ...more] = ((written ? note(by) : note) ?? "").split("\n");
+      return [
         format(points) +
-        (says ? " · " + says : "") +
-        (named ? " · " + named : "") +
-        (by && !written ? " · con " + by : "")
-      );
+          (says ? " · " + says : "") +
+          (named ? " · " + named : "") +
+          (by && !written ? " · con " + by : ""),
+        ...more,
+      ].join("\n");
     };
     if (!issues.has(kind))
       issues.set(kind, {
@@ -165,19 +174,27 @@ export function diagnostics(
             })
             .join(",") +
           "]";
+
+      // What the group is ordered by closes the note.
+      const measure = sorted.has(kind) ? note.split(" · ").at(-1) : undefined;
       if (!entry.groups.has(key))
         entry.groups.set(key, {
           count: 0,
           example: example(null),
           points,
           parts: 0,
+          first: measure,
         });
       const group = entry.groups.get(key);
       group.count++;
       if (part) group.parts++;
+
+      // From the first to the last, a sorted group says how far it goes.
+      if (sorted.has(kind) && measure !== group.first) group.last = measure;
       return;
     }
-    if (all || entry.examples.length < 3) entry.examples.push(example());
+    if (all || line || entry.examples.length < 3)
+      entry.examples.push(example());
   }
 
   function finish(stats) {
@@ -188,25 +205,34 @@ export function diagnostics(
 
     // How many of the reports counted are of the part named apart.
     const of = (parts, part) => (parts ? ", di cui " + parts + " " + part : "");
-    for (const [kind, { count, total, examples, groups, part, parts }] of [
-      ...issues,
-    ].sort(([a], [b]) => priority(a) - priority(b))) {
+    for (const [kind, entry] of [...issues].sort(
+      ([a], [b]) => priority(a) - priority(b),
+    )) {
+      const { count, total, examples, groups, part, parts } = entry;
       const level = ["ERRORE", "AVVISO", "INFO"][priority(kind)];
 
       // One category on request; errors always show, since they block.
       if (only && !kind.includes(only) && !errors.has(kind)) continue;
       if (errors.has(kind)) failed = true;
-      const amount = bounds ? count + " in zona su " + total : count;
+      if (line && !count && !errors.has(kind)) continue;
+      const amount =
+        bounds || line
+          ? count + (line ? " alla riga " + line : " in zona") + " su " + total
+          : count;
 
       // With --all and no groups, every example on its own line.
       const sample =
-        examples.length && !all ? " (" + examples.join(" | ") + ")" : "";
+        examples.length && !all && !line
+          ? " (" + examples.join(" | ") + ")"
+          : "";
       const meaning = meanings[kind] ? " · " + meanings[kind] : "";
       lines.push(
         level + " " + kind + ": " + amount + of(parts, part) + meaning + sample,
       );
-      if (all) for (const example of examples) lines.push("  " + example);
-      const ranked = [...groups].sort((a, b) => b[1].count - a[1].count);
+      if (all || line)
+        for (const example of examples) lines.push("  " + example);
+      const ranked = [...groups];
+      if (!sorted.has(kind)) ranked.sort((a, b) => b[1].count - a[1].count);
       const shown = all ? ranked.length : 12;
       for (const [key, group] of ranked.slice(0, shown))
         lines.push(
@@ -216,7 +242,8 @@ export function diagnostics(
             unit(kind, group.points, group.count) +
             of(group.parts, part) +
             "  " +
-            group.example,
+            group.example +
+            (group.last ? ", l'ultimo " + group.last : ""),
         );
       if (ranked.length > shown)
         lines.push("  … altri " + (ranked.length - shown) + " gruppi (--all)");
@@ -235,36 +262,38 @@ export function diagnostics(
   // Construction and save use distinct categories. Share only the bounded
   // construction summaries so repeated saves do not accumulate reports.
   const forSave = () =>
-    diagnostics({ bounds, groups, all, only }, issues, locate);
+    diagnostics({ bounds, groups, all, only, line }, issues, locate);
   const total = (kind) => issues.get(kind)?.total ?? 0;
   return { report, reportPiece, finish, forSave, total };
 }
 
-const help = `node tools/diagnostics.js <mondo> [--groups] [--all] [--only categoria] [--bounds xMin xMax zMin zMax]
-Esegue il generatore una volta su un TXT temporaneo. I filtri valgono anche per le INFO sulle modifiche automatiche.
---groups   Raggruppa ogni categoria per righe del generatore (senza, per cubi di 8 m): i 12 gruppi più numerosi con un esempio ciascuno.
+const help = `node tools/worlds/<mondo>.js [FILE.TXT] [--groups] [--all] [--only categoria] [--line riga] [--bounds xMin xMax zMin zMax]
+Genera il mondo, lo verifica e lo scrive nel file indicato. Senza file lo verifica soltanto. Per aggiornare il mondo pubblicato indica il suo TXT in docs/worlds.
+Le segnalazioni escono su stderr, con tre esempi per categoria. Le opzioni ne scelgono altre, INFO sulle modifiche automatiche comprese:
+--groups   Raggruppa ogni categoria per righe del generatore: i 12 gruppi più numerosi con un esempio ciascuno; i pezzi compenetrati dal più immerso.
 --all      Con --groups mostra tutti i gruppi; senza, tutti gli esempi, uno per riga.
 --only     Mostra solo le categorie che contengono il testo indicato, ad esempio --only "quasi sepolti" o --only collassati. Gli errori restano sempre visibili.
+--line     Mostra solo ciò che è disegnato dalla riga indicata del generatore, con tutti gli esempi. Per i pezzi compenetrati aggiunge il dettaglio: dove sta il pezzo, dove quello in cui entra, di quanto ne esce, il comando che li mostra evidenziati in wireframe e i triangoli quasi sepolti, uno per uno. Li elenca anche per i quasi sepolti, quando un pezzo ne ha più di uno.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
 Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
 I totali e gli errori bloccanti riguardano sempre il mondo intero.
-Esempio: node tools/diagnostics.js aryan --groups --bounds -20 20 40 80`;
+Esempio: node tools/worlds/aryan.js --groups --bounds -20 20 40 80
+         node tools/worlds/vespro.js /tmp/VESPRO.TXT --only "pezzi compenetrati" --line 396`;
 
-async function main([world, ...args]) {
-  if (world === "--help") return console.log(help);
-  if (!world || !/^[a-z0-9_-]+$/i.test(world) || world.startsWith("-"))
-    throw Error(help);
-  const generator = new URL(
-    "./worlds/" + world.toLowerCase() + ".js",
-    import.meta.url,
-  );
-  if (!existsSync(generator)) throw Error("Mondo sconosciuto: " + world);
+// Reads the command line of a generator: the options select the reports, and
+// what is left is the file to write, if any.
+export function readCommand(args = process.argv.slice(2)) {
+  showHelp(help);
+  let file;
+  args = [...args];
   while (args.length) {
     const flag = args.shift();
     if (flag === "--groups" && !options.groups) options.groups = true;
     else if (flag === "--all" && !options.all) options.all = true;
     else if (flag === "--only" && !options.only && args.length)
       options.only = args.shift();
+    else if (flag === "--line" && !options.line && /^\d+$/.test(args[0]))
+      options.line = args.shift();
     else if (flag === "--bounds" && !options.bounds) {
       const values = args.splice(0, 4).map((v) => (v.trim() ? Number(v) : NaN));
       if (
@@ -275,28 +304,8 @@ async function main([world, ...args]) {
       )
         throw Error("Limiti non validi per --bounds\n" + help);
       options.bounds = values;
-    } else throw Error("Opzione sconosciuta o ripetuta: " + flag + "\n" + help);
+    } else if (!flag.startsWith("-") && !file) file = flag;
+    else throw Error("Opzione sconosciuta o ripetuta: " + flag + "\n" + help);
   }
-
-  // Generators read argv[2] and import this same module through model.js.
-  options.trace = true;
-  const dir = mkdtempSync(join(tmpdir(), "graphic-engine-"));
-  const previous = process.argv;
-  try {
-    process.argv = [process.execPath, previous[1], join(dir, "model.txt")];
-    await import(generator);
-  } finally {
-    process.argv = previous;
-    rmSync(dir, { recursive: true, force: true });
-  }
+  return file;
 }
-
-if (
-  process.argv[1] &&
-  existsSync(process.argv[1]) &&
-  import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href
-)
-  main(process.argv.slice(2)).catch((error) => {
-    console.error(error.message);
-    process.exitCode = 1;
-  });

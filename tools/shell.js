@@ -20,6 +20,10 @@ export const laidGap = 0.02;
 // decoration left hanging off its wall. With nothing there it is free.
 export const hangingGap = 0.2;
 
+// A piece with more than this share of its volume inside another one may
+// stand where it was not meant to.
+export const sunkShare = 0.3;
+
 // A lid smaller than the opening it was meant to close leaves a seam all
 // round. A wider strip can be there on purpose.
 export const seamGap = 0.1;
@@ -551,20 +555,39 @@ export function cap(P, edges) {
 
 // The right-hand normal of a triangle, as long as twice its area.
 export function cross([a, b, c]) {
-  const u = b.map((v, k) => v - a[k]),
-    w = c.map((v, k) => v - a[k]);
-  return [
-    u[1] * w[2] - u[2] * w[1],
-    u[2] * w[0] - u[0] * w[2],
-    u[0] * w[1] - u[1] * w[0],
-  ];
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2],
+    wx = c[0] - a[0],
+    wy = c[1] - a[1],
+    wz = c[2] - a[2];
+  return [uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx];
 }
 
 // The unit right-hand normal of a triangle, or null when it is degenerate.
 export function normal(t) {
-  const n = cross(t),
-    l = Math.hypot(...n);
-  return l < 1e-12 ? null : n.map((v) => v / l);
+  const [x, y, z] = cross(t),
+    l = Math.hypot(x, y, z);
+  return l < 1e-12 ? null : [x / l, y / l, z / l];
+}
+
+// The box round some points.
+export function extent(points) {
+  const lo = [Infinity, Infinity, Infinity],
+    hi = [-Infinity, -Infinity, -Infinity];
+  for (const p of points)
+    for (let k = 0; k < 3; k++) {
+      if (p[k] < lo[k]) lo[k] = p[k];
+      if (p[k] > hi[k]) hi[k] = p[k];
+    }
+  return { lo, hi };
+}
+
+// Whether a box comes within reach of the one from lo to hi.
+export function reaches(a, lo, hi, reach = 0) {
+  for (let k = 0; k < 3; k++)
+    if (a.hi[k] < lo[k] - reach || a.lo[k] > hi[k] + reach) return false;
+  return true;
 }
 
 export function dot(a, b) {

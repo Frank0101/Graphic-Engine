@@ -2,19 +2,21 @@
 // metres, Y up. The TXT keeps the 2003 format, with Y down for the engine.
 import { writeFileSync } from "node:fs";
 import { Engine } from "../docs/engine/engine.js";
-import { diagnostics, tracing } from "./diagnostics.js";
+import { detailed, diagnostics, readCommand } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
 import {
   centroid,
   cross,
   decimals,
   det,
+  extent,
   flatTolerance,
   hangingGap,
   laidGap,
   newell,
   normal,
   point,
+  reaches,
   solidAngle,
   topology,
 } from "./shell.js";
@@ -35,14 +37,30 @@ export function createWorld(id, options = {}) {
   // A report that blocks the save reads as one, not inside a stack trace.
   process.once("uncaughtException", (error) => {
     console.error(
-      /^(ERRORE|AVVISO|INFO) /.test(error.message)
+      /^(ERRORE|AVVISO|INFO|Opzione|Limiti) /.test(error.message)
         ? error.message
         : error.stack,
     );
     process.exitCode = 1;
   });
-  const { spawn } = entry;
-  return createModel({ ...options, eye: [spawn.x, -spawn.y, spawn.z] });
+  const { spawn } = entry,
+    file = readCommand(),
+    model = createModel({
+      ...options,
+      eye: [spawn.x, -spawn.y, spawn.z],
+      txt: file,
+      published: "docs/worlds/" + entry.file.replace(/\?.*/, ""),
+    });
+
+  // The file comes from the command line: without one the world is only
+  // checked, and the published one is never written by mistake.
+  function save(zoom) {
+    model.save(file, zoom);
+    console.log(
+      file ? "Scritto " + file : "Solo verifica: nessun file scritto",
+    );
+  }
+  return { ...model, save };
 }
 
 // A distance in words, in metres from one up. One just past laidGap must not
@@ -56,7 +74,9 @@ function measure(d) {
 }
 
 // shadePolygon: optional color adjustment using world coordinates before triangulation.
-export function createModel({ eye, shadePolygon } = {}) {
+// txt: the file being written, for the commands the reports suggest; without
+// one they show the published world, which may be older than the generator.
+export function createModel({ eye, shadePolygon, txt, published } = {}) {
   const vertices = [],
     faces = [],
     ids = new Map(),
@@ -67,12 +87,15 @@ export function createModel({ eye, shadePolygon } = {}) {
     boundaryFaces = new Set(),
     fanEnds = [];
 
-  // In the diagnostics command, each face remembers the generator lines
-  // that drew it, and reports name them.
-  const sites = tracing() ? new Map() : null;
+  // Each face remembers where the generator drew it, and reports name those
+  // lines, read once.
+  const sites = new Map(),
+    lines = new Map(),
+    // The same for a report about a whole volume, by its triangle.
+    titles = new Map();
   let drawing = null,
     located = null;
-  const construction = diagnostics(undefined, undefined, sites && locate);
+  const construction = diagnostics(undefined, undefined, locate);
   let transform = (p) => p,
     culling = 0,
     isUnlit = false,
@@ -142,51 +165,76 @@ export function createModel({ eye, shadePolygon } = {}) {
     return ids.get(key);
   }
 
-  // The lines of the world generator in the stack, innermost first.
+  // Where a polygon is drawn from. The stack is only taken here: writing it
+  // out costs far more, and few are read.
   function callSite() {
     const limit = Error.stackTraceLimit;
     Error.stackTraceLimit = 16;
-    const stack = new Error().stack;
+    const site = new Error();
     Error.stackTraceLimit = limit;
-    const frames = [
-      ...stack.matchAll(
-        /at (?:([\w$.]+) \()?[^\s()]*worlds\/([\w-]+\.js):(\d+)/g,
-      ),
-    ].slice(0, 4);
-    if (!frames.length) return null;
-    const named = ([, name, , line]) =>
-      name && !name.startsWith("Object.") ? line + " " + name : line;
-    return frames[0][2] + ":" + frames.map(named).join(" ← ");
+    return site;
   }
+
+  // The lines of the world generator at a site, innermost first, if any.
+  function linesOf(site) {
+    if (!site) return null;
+    if (!lines.has(site)) {
+      const frames = [
+        ...site.stack.matchAll(
+          /at (?:([\w$.]+) \()?[^\s()]*worlds\/([\w-]+\.js):(\d+)/g,
+        ),
+      ];
+      const written = ([, name, , line]) =>
+        name && !name.startsWith("Object.") ? line + " " + name : line;
+      lines.set(
+        site,
+        frames.length
+          ? { file: frames[0][2], frames: frames.map(written) }
+          : null,
+      );
+    }
+    return lines.get(site);
+  }
+
+  // A site as the reports write it, the four innermost lines at most.
+  const brief = ({ file, frames }) =>
+    file + ":" + frames.slice(0, 4).join(" ← ");
+  const named = (f) => {
+    const found = linesOf(sites.get(f));
+    return found ? brief(found) : undefined;
+  };
 
   // The generator lines of the face with the reported points (Y up), or of
   // the polygon being drawn. An edge names one of the faces along it.
   function locate(points) {
-    if (drawing) return drawing;
+    const site = linesOf(drawing);
+    if (site) return brief(site);
+    if (titles.has(points)) return titles.get(points);
     if (!located) {
       located = new Map();
-      for (const [f, site] of sites) {
-        if (!site) continue;
+      for (const f of sites.keys()) {
         const corners = f.slice(0, 3).sort((a, b) => a - b);
-        located.set(corners.join(" "), site);
+        located.set(corners.join(" "), f);
         for (const [a, b] of [
           [0, 1],
           [1, 2],
           [0, 2],
         ])
           if (!located.has(corners[a] + " " + corners[b]))
-            located.set(corners[a] + " " + corners[b], site);
+            located.set(corners[a] + " " + corners[b], f);
       }
     }
     const id = (p) =>
       ids.get(
         [p[0], -p[1], p[2]].map((n) => +n.toFixed(decimals) || 0).join(","),
       );
-    return located.get(
-      points
-        .map(id)
-        .sort((a, b) => a - b)
-        .join(" "),
+    return named(
+      located.get(
+        points
+          .map(id)
+          .sort((a, b) => a - b)
+          .join(" "),
+      ),
     );
   }
 
@@ -198,7 +246,7 @@ export function createModel({ eye, shadePolygon } = {}) {
 
     // Named first: a report made while drawing must not look among the faces,
     // still incomplete.
-    if (sites) drawing = callSite();
+    drawing = callSite();
 
     // A corner that rounds to the vertex before it, or the last one to the
     // first, is left out: the polygon keeps its shape and its first point.
@@ -246,10 +294,8 @@ export function createModel({ eye, shadePolygon } = {}) {
     }
     if (faces.length > first) fanEnds.push(faces.length);
     else construction.report("poligoni collassati scartati", ...drawn);
-    if (sites) {
-      for (let i = first; i < faces.length; i++) sites.set(faces[i], drawing);
-      drawing = null;
-    }
+    for (let i = first; i < faces.length; i++) sites.set(faces[i], drawing);
+    drawing = null;
     if (isUnlit)
       for (let i = first; i < faces.length; i++) unlitFaces.add(faces[i]);
     if (isBackground) {
@@ -335,7 +381,8 @@ export function createModel({ eye, shadePolygon } = {}) {
     for (let i = 0; i < n; i++) poly(col, [x, y, z], p(i), p(i + 1));
   }
 
-  // Check the model, leave out what is never seen and write the TXT.
+  // Check the model, leave out what is never seen and write the TXT, if a file
+  // is given.
   function save(file, zoom = 520) {
     const checks = construction.forSave();
     if (!faces.length) throw Error("ERRORE modello senza triangoli validi");
@@ -401,6 +448,7 @@ export function createModel({ eye, shadePolygon } = {}) {
         farthest,
         backing,
         blind,
+        crossings,
         outside,
       } = solids(P, F, D, cover, world),
       gone = new Set(),
@@ -413,17 +461,15 @@ export function createModel({ eye, shadePolygon } = {}) {
     // included, named after its face nearest to it.
     const holder = new Map();
     const inside = (f) => () => {
-      const s = holder.get(f),
-        c = centroid(corners(f));
+      const s = holder.get(f);
       if (!members.has(s)) return "oltre l'involucro del mondo";
-      let best = Infinity,
-        by;
-      for (const j of members.get(s)) {
-        const u = corners(F[j]),
-          d = toTriangle(c, u);
-        if (d < best) [best, by] = [d, u];
-      }
-      return by;
+      return corners(
+        closest(
+          members.get(s).map((j) => F[j]),
+          corners(f),
+          corners,
+        ),
+      );
     };
     F.forEach((f, i) => {
       if (!normals[i]) degenerate.add(f);
@@ -634,7 +680,8 @@ export function createModel({ eye, shadePolygon } = {}) {
       }
     });
     checkEdges(gone, attached, { report, reportPiece }, reoriented);
-    checkNear(gone, twoSided, reportPiece);
+    const buried = checkNear(gone, twoSided, reportPiece);
+    checkSunken(F, corners, { members, crossings, buried }, gone, reportPiece);
     for (const f of backgroundFaces) if (!normal(corners(f))) degenerate.add(f);
     checkFans(degenerate, reportPiece, corners);
 
@@ -709,6 +756,262 @@ export function createModel({ eye, shadePolygon } = {}) {
     );
   }
 
+  // The generator lines that all these faces share, outermost last: those of
+  // the shape they make. A function that drew them on several of its lines is
+  // named without one.
+  function siteOf(list) {
+    let shared;
+    for (const f of list) {
+      const frames = linesOf(sites.get(f))?.frames;
+      if (!frames) return;
+      shared ??= frames;
+      const common = [];
+      for (let n = 1; n <= Math.min(shared.length, frames.length); n++) {
+        const [a, b] = [shared.at(-n), frames.at(-n)],
+          [name, other] = [a, b].map((v) => v.replace(/^\d+ ?/, ""));
+        if (a === b) common.unshift(a);
+        else {
+          if (name && name === other) common.unshift(name);
+          break;
+        }
+      }
+      shared = common;
+    }
+
+    // It starts from the innermost function with a name, whatever its line.
+    const first = shared.findIndex((v) => /\D/.test(v));
+    if (first >= 0)
+      shared = [shared[first].replace(/^\d+ /, ""), ...shared.slice(first + 1)];
+    return shared.length
+      ? brief({ ...linesOf(sites.get(list[0])), frames: shared })
+      : undefined;
+  }
+
+  // The face of the list nearest to triangle t.
+  function closest(list, t, corners) {
+    const c = centroid(t);
+    let best = Infinity,
+      by;
+    for (const f of list) {
+      const d = toTriangle(c, corners(f));
+      if (d < best) [best, by] = [d, f];
+    }
+    return by;
+  }
+
+  // A piece sunk in another one still shows: whether it was meant to stand
+  // there, only the generator knows. Pieces of the same object, drawn within
+  // one call, were put together on purpose. The almost buried triangles are
+  // told once for each pair: with the piece sunk there, or by themselves.
+  function checkSunken(
+    F,
+    corners,
+    { members, crossings, buried },
+    gone,
+    reportPiece,
+  ) {
+    const calls = new Map(),
+      pairs = new Map();
+    for (const one of buried) {
+      const key = one.s + " " + one.by;
+      if (!pairs.has(key)) pairs.set(key, []);
+      pairs.get(key).push(one);
+    }
+
+    // Takes the almost buried triangles of s in by out of those to tell.
+    function taken(s, by) {
+      const key = s + " " + by,
+        list = pairs.get(key) ?? [];
+      pairs.delete(key);
+      return list;
+    }
+    const count = (n) => n + (n === 1 ? " triangolo" : " triangoli"),
+      each = (list) =>
+        list
+          .map(
+            ({ t, note }) =>
+              "\n    quasi sepolto " +
+              t.map((p) => p.join(",")).join(" → ") +
+              " · " +
+              [note, locate(t)].filter(Boolean).join(" · "),
+          )
+          .join("");
+
+    // The calls that drew the faces of a piece: each function by the lines
+    // it was called from.
+    function callsOf(s) {
+      if (!calls.has(s)) {
+        const found = new Set(),
+          chains = new Set();
+        for (const i of members.get(s)) {
+          const { frames } = linesOf(sites.get(F[i])) ?? { frames: [] },
+            key = frames.join(" ← ");
+          if (chains.has(key)) continue;
+          chains.add(key);
+          frames.forEach((v, n) => {
+            const name = v.replace(/^\d+ ?/, "");
+            if (name) found.add([name, ...frames.slice(n + 1)].join(" ← "));
+          });
+        }
+        calls.set(s, found);
+      }
+      return calls.get(s);
+    }
+    const facesOf = (s) => members.get(s).map((i) => F[i]),
+      shows = (s) => members.get(s).some((i) => !gone.has(F[i])),
+      apart = (a, b) =>
+        shows(a) &&
+        shows(b) &&
+        ![...callsOf(a)].some((call) => callsOf(b).has(call)),
+      names = new Map();
+
+    // A piece goes by the lines its faces share; one made of several drawn
+    // pieces that touch may have none, and goes by the face asked for.
+    function nameOf(s, face) {
+      if (!names.has(s)) names.set(s, siteOf(facesOf(s)));
+      return names.get(s) ?? named(face());
+    }
+    for (const { s, by, share } of crossings(apart)) {
+      const [faces, host] = [s, by].map(facesOf),
+        t = corners(faces[0]),
+        own = nameOf(s, () => faces[0]),
+        other = nameOf(by, () => closest(host, t, corners));
+      if (own && other)
+        titles.set(t, own + " dentro " + other.replace(/^.*?:/, ""));
+      const near = [...taken(s, by), ...taken(by, s)];
+      reportPiece(
+        "pezzi compenetrati",
+        [t],
+        (near.length
+          ? count(near.length) +
+            (near.length === 1 ? " quasi sepolto · " : " quasi sepolti · ")
+          : "") +
+          Math.round(100 * share) +
+          "% del volume" +
+          (detailed() ? detail(faces, host, corners, gone) + each(near) : ""),
+        undefined,
+        near.length ? "con triangoli quasi sepolti" : undefined,
+      );
+    }
+
+    // The others, each pair by its least covered triangle.
+    for (const list of pairs.values()) {
+      const [{ t, note, face }] = list;
+      reportPiece(
+        "quasi sepolti",
+        [t],
+        list.length === 1
+          ? note
+          : count(list.length) +
+              ", il meno coperto: " +
+              note +
+              (detailed() ? each(list) : ""),
+        face,
+      );
+    }
+  }
+
+  // Where a piece stands, how far it comes out of its host, and the command
+  // that shows them both.
+  function detail(faces, host, corners, gone) {
+    const box = ({ lo, hi }) => "da " + point(lo) + " a " + point(hi),
+      own = extent(faces.flatMap(corners)),
+      other = extent(host.flatMap(corners)),
+      ways = [
+        ["verso x+", "in alto", "verso z+"],
+        ["verso x-", "in basso", "verso z-"],
+      ],
+      sides = [
+        own.hi.map((v, k) => v - other.hi[k]),
+        own.lo.map((v, k) => other.lo[k] - v),
+      ];
+
+    // Upwards, what counts is the surface right there, as the slope of a roof
+    // under its ridge. Not downwards: a solid may be open on the ground.
+    sides[0][1] = Math.max(sides[0][1], overhang(faces, host, corners, 1, 0));
+
+    // Out of a slanted face, and still within the box of the host.
+    if (!sides.flat().some((d) => d > flatTolerance))
+      for (const side of [0, 1])
+        for (const k of [0, 2])
+          sides[side][k] = overhang(faces, host, corners, k, side);
+    const out = [0, 1, 2]
+      .flatMap((k) => sides.map((side, i) => [side[k], ways[i][k]]))
+      .filter(([d]) => d > flatTolerance)
+      .map(([d, way]) => measure(d) + " " + way);
+
+    // A face of each that stays in the TXT.
+    const marks = [faces, host].map(
+      (list) => corners(list.find((f) => !gone.has(f)))[0],
+    );
+    return [
+      "",
+      "ingombro " + box(own),
+      "dentro un pezzo " +
+        box(other) +
+        (out.length ? ", ne esce di " + out.join(", ") : ""),
+      (txt || !published
+        ? "vista: "
+        : "vista del mondo pubblicato (se hai modificato il generatore, indica un file di prova): ") +
+        view(own, marks, sides),
+    ].join("\n    ");
+  }
+
+  // How far the corners of a piece go beyond its host along axis k, towards
+  // the greater values for side 0 and the lesser for side 1: from the last
+  // surface facing that way that a line through the corner meets.
+  function overhang(faces, host, corners, k, side) {
+    const [u, v] = [0, 1, 2].filter((n) => n !== k),
+      way = side ? -1 : 1,
+      list = host.map(corners);
+    let far = 0;
+    for (const p of new Set(faces.flatMap(corners))) {
+      let last = -Infinity;
+      for (const [a, b, c] of list) {
+        const turn = (q, r) =>
+            (q[u] - p[u]) * (r[v] - p[v]) - (q[v] - p[v]) * (r[u] - p[u]),
+          weights = [turn(b, c), turn(c, a), turn(a, b)],
+          area = weights[0] + weights[1] + weights[2];
+
+        // Flat along the line, turned the other way or not on the line.
+        if ((k === 1 ? -area : area) * way >= 0) continue;
+        if (weights.some((w) => w / area < 0)) continue;
+        const at =
+          (weights[0] * a[k] + weights[1] * b[k] + weights[2] * c[k]) / area;
+        last = Math.max(last, way * at);
+      }
+      if (last > -Infinity) far = Math.max(far, way * p[k] - last);
+    }
+    return far;
+  }
+
+  // The command that frames a box in wireframe, with the pieces that have these
+  // corners marked, and little of what stands behind.
+  // It looks from the side where the piece comes out the most.
+  function view({ lo, hi }, marks, [more, less]) {
+    const size = hi.map((v, k) => v - lo[k]),
+      [, k, way, yaw] = [
+        [less[2], 2, -1, 0],
+        [more[2], 2, 1, 3.1416],
+        [less[0], 0, -1, 1.5708],
+        [more[0], 0, 1, -1.5708],
+      ].reduce((a, b) => (b[0] > Math.max(a[0], flatTolerance) ? b : a)),
+      away = Math.max(2, 1.3 * Math.max(size[1], 0.75 * size[2 - k])),
+      eye = lo.map((v, n) => (v + hi[n]) / 2);
+    eye[1] *= -1;
+    eye[k] = (way > 0 ? hi : lo)[k] + way * away;
+    return [
+      "node tools/render.js",
+      txt ?? published ?? "MODEL.TXT",
+      "vista.png",
+      ...eye.map((v) => +v.toFixed(2)),
+      yaw,
+      "0 VWrFrm",
+      +(away + size[k] + 1).toFixed(2),
+      ...marks.map(([x, y, z]) => ["--mark", x, -y || 0, z].join(" ")),
+    ].join(" ");
+  }
+
   // The background is made of open sheets, flat or bent, seen from one side.
   // It stands at the edge of the world: behind it there may be only the sky
   // or more of the background, however far, and nothing goes through it. The
@@ -730,7 +1033,9 @@ export function createModel({ eye, shadePolygon } = {}) {
     const beyond = (t) => [centroid(t), ...t].every(outside);
 
     // How far the ground is at most behind the centre of triangle t and behind
-    // its corners, looked at just inside it: Infinity past hangingGap.
+    // its corners, looked at just inside it: Infinity past hangingGap. The
+    // boxes round the ground leave most of it out at once.
+    const boxes = ground.map(extent);
     const height = (t) => {
       const c = centroid(t),
         n = normal(t) ?? [0, 0, 0],
@@ -738,10 +1043,15 @@ export function createModel({ eye, shadePolygon } = {}) {
       let far = 0;
       for (const p of [c, ...inner]) {
         let near = Infinity;
-        for (const u of ground) {
+        const { lo, hi } = extent([
+          p.map((v, k) => v - 2 * flatTolerance * n[k]),
+          p.map((v, k) => v + 2 * hangingGap * n[k]),
+        ]);
+        ground.forEach((u, i) => {
+          if (!reaches(boxes[i], lo, hi, flatTolerance)) return;
           const d = along(p, n, u);
           if (d > -flatTolerance && d <= hangingGap) near = Math.min(near, d);
-        }
+        });
         far = Math.max(far, near);
         if (far === Infinity) break;
       }
@@ -936,11 +1246,12 @@ export function createModel({ eye, shadePolygon } = {}) {
       )
         f[6] += 4;
     });
-    writeFileSync(
-      file,
-      [header.slice(0, 5), header.slice(5), ...points, ...faces].join("\n") +
-        "\n",
-    );
+    if (file)
+      writeFileSync(
+        file,
+        [header.slice(0, 5), header.slice(5), ...points, ...faces].join("\n") +
+          "\n",
+      );
     return header;
   }
 

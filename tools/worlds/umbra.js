@@ -254,10 +254,4 @@ unlit(() =>
   }),
 );
 
-// Keep the published asset path available to cached releases.
-console.log(
-  save(
-    process.argv[2] ?? new URL("../../docs/worlds/UMBRA.TXT", import.meta.url),
-    560,
-  ),
-);
+save(560);
