@@ -637,7 +637,7 @@ for (const [x, h] of [
   [2.7, 4.5],
   [5.4, 4.5],
 ])
-  for (const s of [-1, 1]) window(s * x, 1.2, 59.54, 0.42, glass, h);
+  for (const s of [-1, 1]) window(s * x, 1.2, 59.544, 0.42, glass, h);
 
 // The small rose stands in front of the windows' frames.
 rose(0, 5.4, 59.542, 0.9);
