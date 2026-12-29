@@ -31,7 +31,7 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 
 Per aggiungere un mondo, crea prima una voce nel [catalogo](docs/app/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito. Il generatore usa `createWorld(id)` e verifica che le superfici di `boundary()` racchiudano la posizione iniziale prima di scrivere il TXT in [docs/worlds](docs/worlds/).
 
-Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js docs/worlds/<MONDO>.TXT`; senza il file lo verifica soltanto. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. Vespro e Neravia inizialmente coincidevano triangolo per triangolo con i modelli di partenza. In seguito abbiamo raccordato il terreno al cielo e aggiunto le sponde ai canali di Neravia. Il generatore di Nuraxi riproduceva all'inizio il modello di partenza triangolo per triangolo; da lì il nuraghe è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
+Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js docs/worlds/<MONDO>.TXT`; senza il file lo verifica soltanto. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. All’inizio li riproducevano triangolo per triangolo; da lì i mondi sono stati corretti e ampliati, e il nuraghe di Nuraxi è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
 
 ### Flavia · Ispirata al Colosseo
 
@@ -89,7 +89,11 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Neravia
 
-[NERAVIA.TXT](docs/worlds/NERAVIA.TXT) contiene **24.638 vertici e 24.358 triangoli**. La suddivisione BSP genera 43.343 triangoli prima del culling e del clipping.
+[La città dell’eclissi](https://frank0101.github.io/Graphic-Engine/?world=neravia) · [NERAVIA.TXT](docs/worlds/NERAVIA.TXT) · 24.788 vertici e 24.480 triangoli.
+
+Una città sull’acqua sotto un’eclissi. Dalla posizione iniziale tieni premuto **W** per seguire il viale tra i due canali, passare sotto l’acquedotto e raggiungere la cattedrale con il rosone. Lungo il canale trasversale si incontrano le barche a vela e un padiglione a colonne.
+
+## Comandi
 
 **WASD** per muoversi, **frecce** per guardarsi intorno, **Shift** per correre ed **Esc** per mettere in pausa o riprendere.
 
@@ -123,7 +127,7 @@ Il motore calcola le normali al caricamento e `RotateNorm` le ruota con lo sguar
 
 Cielo, sfondi, lampade, finestre accese e fuochi non prendono questa luce e tengono il loro colore. Nel TXT il flag di culling di queste facce aumenta di 4.
 
-## Comandi
+## Sviluppo
 
 ```bash
 npm run dev         # Avvia il server locale con Python 3

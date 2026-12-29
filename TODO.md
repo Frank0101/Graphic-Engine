@@ -16,7 +16,7 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 ## save(): chiusura dei volumi
 
 - **Fogli che chiudono un volume.** Una superficie a due facce non conta come chiusura: un pezzo aperto coperto solo da un foglio non diventa un solido, anche quando nessun punto esplorabile ne vede l'interno. Esempi:
-  - le case di Neravia con le falde del tetto a due facce, come erano prima del 15 dicembre (commit `3eddf50`), dove la falda passa sopra il cornicione senza spigoli in comune con i muri;
+  - le case di Neravia con le falde del tetto a due facce, come erano prima del 15 dicembre (commit `3eddf50`), dove la falda passa sopra il cornicione senza spigoli in comune con i muri: il cornicione potrebbe essere una lastra unica che sporge, come sul ponte, e la gronda una falda unica;
   - il sottotetto della navata di Auréval, chiuso dalla volta a due facce, dai riempimenti sopra le campate e dal tetto: riconoscendolo, il dorso della volta e il retro dei riempimenti potrebbero diventare a una faccia;
   - le soffitte di Vespro: i timpani potrebbero diventare a una faccia e le nove lucciole chiuse dentro risulterebbero `pezzi nascosti`.
 
@@ -34,8 +34,7 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 
 ## Mondi e skill
 
-- **Agenti sui mondi.** Far migliorare ogni mondo a un agente con avvisi e INFO di `save()` e raccogliere le difficoltà con messaggi, strumenti e skill. Neravia e Vespro sono serviti da prova: le modifiche degli agenti non sono state applicate e sono da rifare.
-- **Neravia.** La terza barca del canale trasversale (x = 19,2) poggia per circa 5 m sul selciato dell'attraversamento; le colonne del padiglione hanno il centro sul bordo del gradino più alto e sporgono per metà nel vuoto; il cornicione delle case potrebbe essere una lastra unica che sporge, come sul ponte, e la gronda una falda unica a due facce, se i fogli chiuderanno i volumi. Da decidere se rendere visibile la fascia d'oro sul retro dei ponti.
+- **Agenti sui mondi.** Far migliorare ogni mondo a un agente con avvisi e INFO di `save()` e raccogliere le difficoltà con messaggi, strumenti e skill. Neravia è fatta; Vespro è servito da prova, ma le modifiche degli agenti non sono state applicate e sono da rifare.
 - **Vespro.** Cespugli e cipressi stanno dentro case e torri, e alcuni escono dai tetti o da un comignolo. `save()` non segnala il cespuglio in (−5,66; 2,81), che esce di circa 0,9 m dal tetto della casa a (−7,2; 1,05), né il cipresso in (−11,05; 6,41), che attraversa una gronda. Il tronco dell'albero grande (riga 479) parte dentro una casa. Per ognuno decide l'agente se lasciarlo, toglierlo o spostarlo.
 - **Illuminazione statica.** Formalizzare nella skill la luce cotta nei colori: sorgenti, rapporto con i modi VSolid/VLight/VShade del motore, eventuale funzione comune in `model.js`.
 - **Convenzioni dei mondi.** Telecamera e cavità sigillate.
@@ -48,7 +47,7 @@ I punti rimandati a più avanti. Aggiungine uno quando si decide di vederlo dopo
 
 ## Lingua
 
-- **Testi nuovi in inglese.** Restano in italiano solo i testi del 2003: i commenti originali del BASIC in `engine.js` e `light.js` e i nomi originali di routine e variabili. Da portare in inglese: README, AGENTS.md (che oggi prescrive l'italiano per README e demo), la skill `new-world`, questo file, i messaggi degli strumenti (report di `save()` con livelli e categorie, aiuto ed errori dei comandi) e i test che li controllano. Per la demo (interfaccia, sottotitoli dei mondi, errori del motore) è da decidere. Da fare dopo il giro degli agenti su Neravia, che usa i testi attuali, e prima dei giri sugli altri mondi.
+- **Testi nuovi in inglese.** Restano in italiano solo i testi del 2003: i commenti originali del BASIC in `engine.js` e `light.js` e i nomi originali di routine e variabili. Da portare in inglese: README, AGENTS.md (che oggi prescrive l'italiano per README e demo), la skill `new-world`, questo file, i messaggi degli strumenti (report di `save()` con livelli e categorie, aiuto ed errori dei comandi) e i test che li controllano. Per la demo (interfaccia, sottotitoli dei mondi, errori del motore) è da decidere. Da fare prima dei giri degli agenti sugli altri mondi.
 
 ## Routine
 

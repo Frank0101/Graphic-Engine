@@ -264,8 +264,9 @@ for (const z of [1.5, 7.5, 13.5, 18.3, 25.5, 32.1, 39.3, 45.9])
 for (const z of [2.1, 13.5, 33, 46.5, 57.9])
   for (const x of [-5.4, -22.2, 5.4, 22.2])
     if (z < 57.9 || Math.abs(x) > 6) lamp(x, z);
-for (let k = 0; k < 13; k++)
-  for (const x of [-26.4, 26.4]) lamp(x, -1.5 + 4.8 * k);
+
+// The outer rows pass under the bridges, clear of their piers.
+for (let k = 0; k < 13; k++) for (const x of [-26, 26]) lamp(x, -1.5 + 4.8 * k);
 
 // ── Windows ─────────────────────────────────────────────────────────
 // Pointed window of half width w and height h, its frame at depth z facing
@@ -444,9 +445,12 @@ span(0, 2.7, 26.4, 27.6, 6.6);
 for (const x of [-17.4, -12.6, -7.8, 7.8, 12.6, 17.4])
   span(x, 1.95, 26.7, 27.9, 6);
 
-// Bridges over the canals on both sides of the city.
-for (const z of [4.5, 15.9, 27.3, 38.7, 50.1])
-  for (const x of [-23.7, 23.7]) span(x, 2.7, z, z + 1.2, 6.3);
+// Bridges over the canals on both sides of the city. Those at z = 27.3 are
+// narrower: their arches end just inside the towers.
+for (const s of [-1, 1]) {
+  for (const z of [4.5, 15.9, 38.7, 50.1]) span(s * 23.7, 2.7, z, z + 1.2, 6.3);
+  span(s * 24.37, 2.03, 27.3, 28.5, 6.3);
+}
 tower(-4.2, 27.3, 1.2, 8.4, glass, true);
 tower(4.2, 27.3, 1.2, 8.4, glass, true);
 tower(-21, 27.3, 1.35, 9, gold);
@@ -456,7 +460,7 @@ tower(21, 27.3, 1.35, 9, gold);
 for (const s of [-1, 1]) {
   tower(s * 2.7, 57.6, 1.5, 18.9, glass);
   tower(s * 5.1, 50.1, 1.8, 15.9, warm);
-  tower(s * 9.9, 53.7, 1.35, 11.4, gold);
+  tower(s * 9.9, 59.7, 1.35, 11.4, gold);
 }
 
 // ── Cathedral ───────────────────────────────────────────────────────
@@ -574,11 +578,11 @@ unlit(() =>
 
 // ── Pavilion on the cross canal ─────────────────────────────────────
 {
-  // 1 cm off the grid, so that the pier of the bridge hides a whole face of
-  // the column it touches.
-  const x = -18.29,
-    z = 40.5;
-  [3.9, 3.6, 3.3].forEach((r, k) =>
+  // Clear of the bridge and of the houses. The columns stand whole on the
+  // highest step.
+  const x = -15.85,
+    z = 39.4;
+  [4.35, 4.05, 3.75].forEach((r, k) =>
     prism(x, z, 12, r, r, 0.3 * k, 0.3 * (k + 1), masonry),
   );
   for (let k = 0; k < 12; k++) {
@@ -607,14 +611,18 @@ unlit(() =>
 // Hexagonal ring stretched along x.
 const hull = (x, z, rx, rz, y) =>
   ring(0, 0, 1, y, 6).map(([u, , v]) => [x + rx * u, y, z + rz * v]);
-for (const x of [6.6, 12.9, 19.2]) {
-  solid(hull(x, 39, 2.7, 0.6, 0), hull(x, 39, 3.645, 0.81, 0.9), slate);
-  square(x, 39, 0.0825, 0.9, 7.2, bronze);
-  poly(0xe6bc89, [x - 0.12, 6.9, 39], [x - 2.4, 2.1, 39], [x - 0.12, 2.1, 39]);
-  poly(0xaa3042, [x + 0.12, 6.9, 39], [x + 2.4, 2.1, 39], [x + 0.12, 2.1, 39]);
+for (const [x, z] of [
+  [-7, 39],
+  [6.6, 39],
+  [12.9, 41],
+]) {
+  solid(hull(x, z, 2.7, 0.6, 0), hull(x, z, 3.645, 0.81, 0.9), slate);
+  square(x, z, 0.0825, 0.9, 7.2, bronze);
+  poly(0xe6bc89, [x - 0.12, 6.9, z], [x - 2.4, 2.1, z], [x - 0.12, 2.1, z]);
+  poly(0xaa3042, [x + 0.12, 6.9, z], [x + 2.4, 2.1, z], [x + 0.12, 2.1, z]);
 
   // The mast shows through the cloth, behind the emblem.
-  flag(x, 38.92, 2.1, 0x742235);
+  flag(x, z - 0.08, 2.1, 0x742235);
 }
 
 // ── Houses ──────────────────────────────────────────────────────────
