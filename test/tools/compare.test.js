@@ -40,6 +40,12 @@ test("Compare detects colour, visible side, double-sided flag and duplicate coun
   const summary = run(original, changed);
   assert.match(summary, /uguali 1\/3 /);
   assert.match(summary, /solo nell'originale 2 · solo nel nuovo 3/);
+
+  // Y up, although the TXT has it down.
+  assert.match(
+    summary,
+    /\n  -1\.000 0\.000 20\.000 \| .*0\.000 1\.000 20\.000/,
+  );
 });
 
 test("Compare tells a face the light does not change", (t) => {

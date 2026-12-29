@@ -86,9 +86,9 @@ export function diagnostics(
       100 * hangingGap +
       " cm: si vedono da entrambi i lati",
     "pezzi compenetrati":
-      "con più del " +
+      "con almeno il " +
       100 * sunkShare +
-      "% del volume dentro un altro pezzo, dal più immerso: forse nel posto sbagliato, forse voluto",
+      "% del volume dentro altri pezzi, dal più immerso: forse nel posto sbagliato, forse voluto",
   };
 
   // What each report counts, named after the count in a group.
@@ -197,7 +197,8 @@ export function diagnostics(
       entry.examples.push(example());
   }
 
-  function finish(stats) {
+  // draws tells whether a line of the generator draws anything at all.
+  function finish(stats, draws) {
     const lines = [];
     const priority = (kind) =>
       errors.has(kind) ? 0 : warnings.has(kind) ? 1 : 2;
@@ -233,7 +234,10 @@ export function diagnostics(
         for (const example of examples) lines.push("  " + example);
       const ranked = [...groups];
       if (!sorted.has(kind)) ranked.sort((a, b) => b[1].count - a[1].count);
-      const shown = all ? ranked.length : 12;
+
+      // Only the automatic changes are cut short: a warning left out may be a
+      // defect missed.
+      const shown = all || level !== "INFO" ? ranked.length : 12;
       for (const [key, group] of ranked.slice(0, shown))
         lines.push(
           "  " +
@@ -248,6 +252,15 @@ export function diagnostics(
       if (ranked.length > shown)
         lines.push("  … altri " + (ranked.length - shown) + " gruppi (--all)");
     }
+
+    // Silence could also come from the wrong line or category.
+    if ((only || line) && !lines.length)
+      lines.push(
+        "Nessuna segnalazione" +
+          (only ? " in «" + only + "»" : "") +
+          (line ? " alla riga " + line : "") +
+          (line && draws && !draws(line) ? ", che non disegna niente" : ""),
+      );
     lines.push(
       "INFO " +
         Object.entries(stats)
@@ -270,15 +283,22 @@ export function diagnostics(
 const help = `node tools/worlds/<mondo>.js [FILE.TXT] [--groups] [--all] [--only categoria] [--line riga] [--bounds xMin xMax zMin zMax]
 Genera il mondo, lo verifica e lo scrive nel file indicato. Senza file lo verifica soltanto. Per aggiornare il mondo pubblicato indica il suo TXT in docs/worlds.
 Le segnalazioni escono su stderr, con tre esempi per categoria. Le opzioni ne scelgono altre, INFO sulle modifiche automatiche comprese:
---groups   Raggruppa ogni categoria per righe del generatore: i 12 gruppi più numerosi con un esempio ciascuno; i pezzi compenetrati dal più immerso.
---all      Con --groups mostra tutti i gruppi; senza, tutti gli esempi, uno per riga.
+--groups   Raggruppa ogni categoria per righe del generatore, con un esempio per gruppo: dal più numeroso, i pezzi compenetrati dal più immerso. Delle INFO mostra i primi 12 gruppi.
+--all      Con --groups mostra tutti i gruppi anche delle INFO; senza, tutti gli esempi, uno per riga.
 --only     Mostra solo le categorie che contengono il testo indicato, ad esempio --only "quasi sepolti" o --only collassati. Gli errori restano sempre visibili.
---line     Mostra solo ciò che è disegnato dalla riga indicata del generatore, con tutti gli esempi. Per i pezzi compenetrati aggiunge il dettaglio: dove sta il pezzo, dove quello in cui entra, di quanto ne esce, il comando che li mostra evidenziati in wireframe e i triangoli quasi sepolti, uno per uno. Li elenca anche per i quasi sepolti, quando un pezzo ne ha più di uno.
+--line     Mostra solo ciò che è disegnato dalla riga indicata del generatore, con tutti gli esempi, e i pezzi compenetrati che entrano in ciò che disegna. Per i pezzi compenetrati aggiunge il dettaglio: dove sta il pezzo, dove quelli in cui entra, il comando che li mostra evidenziati in wireframe e i triangoli quasi sepolti, uno per uno. Li elenca anche per i quasi sepolti, quando un pezzo ne ha più di uno.
 --bounds   Include spigoli, triangoli e interi pezzi a due facce con tutti i vertici nel rettangolo X/Z (metri, estremi inclusi).
 Ogni esempio indica le righe del generatore che hanno disegnato il poligono (file:riga funzione ← chiamanti) e, dopo «con», quelle del solido o della faccia con cui interagisce.
 I totali e gli errori bloccanti riguardano sempre il mondo intero.
 Esempio: node tools/worlds/aryan.js --groups --bounds -20 20 40 80
-         node tools/worlds/vespro.js /tmp/VESPRO.TXT --only "pezzi compenetrati" --line 396`;
+Esempio inventato, con la risposta:
+         node tools/worlds/mondo.js /tmp/MONDO.TXT --only "pezzi compenetrati" --line 40
+         AVVISO pezzi compenetrati: 1 alla riga 40 su 12 · …
+           1,0,5 → 1.2,0,5 → 1.1,3,5.1 · diviso tra 2 pezzi (25%, 10%) · 35% del volume · mondo.js:lamp ← 40 dentro well ← 30 e well ← 31
+             ingombro da 1,0,5 a 1.2,3,5.2
+             dentro un pezzo da 0,0,4 a 2,0.75,6
+             dentro un pezzo da -0.1,0.75,3.9 a 2.1,1.05,6.1
+             vista: node tools/render.js /tmp/MONDO.TXT vista.png …`;
 
 // Reads the command line of a generator: the options select the reports, and
 // what is left is the file to write, if any.

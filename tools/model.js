@@ -6,6 +6,7 @@ import { detailed, diagnostics, readCommand } from "./diagnostics.js";
 import { worlds } from "../docs/app/worlds.js";
 import {
   centroid,
+  counted,
   cross,
   decimals,
   det,
@@ -16,8 +17,10 @@ import {
   newell,
   normal,
   point,
+  put,
   reaches,
   solidAngle,
+  squared,
   topology,
 } from "./shell.js";
 import {
@@ -196,6 +199,12 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
     return lines.get(site);
   }
 
+  // Whether a line of the generator draws any face.
+  const draws = (line) =>
+    [...sites.values()].some((site) =>
+      linesOf(site)?.frames.some((frame) => frame.split(" ")[0] === line),
+    );
+
   // A site as the reports write it, the four innermost lines at most.
   const brief = ({ file, frames }) =>
     file + ":" + frames.slice(0, 4).join(" ← ");
@@ -302,8 +311,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
       for (let i = first; i < faces.length; i++) backgroundFaces.add(faces[i]);
     } else if (culling !== 2 && faces.length > first) {
       const key = [...indices].sort((a, b) => a - b).join(" ");
-      if (!polygons.has(key)) polygons.set(key, []);
-      polygons.get(key).push({ indices, faces: faces.slice(first) });
+      put(polygons, key, { indices, faces: faces.slice(first) });
     }
   }
 
@@ -322,8 +330,8 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
           "ventagli ripiegati",
           [t],
           "triangolo ripiegato di " +
-            Number(area.toPrecision(3)) +
-            " m² · ventaglio da " +
+            squared(area) +
+            " · ventaglio da " +
             point(points[0]),
         );
     }
@@ -402,11 +410,14 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
     const used = [...new Set(result.flatMap((f) => f.slice(0, 3)))].sort(
       (a, b) => a - b,
     );
-    checks.finish({
-      ...Object.fromEntries(totals.map((kind) => [kind, checks.total(kind)])),
-      vertici: used.length,
-      triangoli: result.length,
-    });
+    checks.finish(
+      {
+        ...Object.fromEntries(totals.map((kind) => [kind, checks.total(kind)])),
+        vertici: used.length,
+        triangoli: result.length,
+      },
+      draws,
+    );
     return write(file, zoom, result, used);
   }
 
@@ -488,7 +499,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
         reportPiece(
           "pezzi nascosti",
           [corners(f)],
-          list.length + " triangoli",
+          counted(list.length),
           inside(f),
         );
       }
@@ -654,8 +665,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
           "sovrapposti",
           [corners(visible[i])],
           "sovrapposizione " +
-            area.toPrecision(3) +
-            " m²" +
+            squared(area) +
             (faces > 1 ? " con " + faces + " facce" : "") +
             " · attorno a " +
             point(centroid(region)) +
@@ -814,8 +824,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
       pairs = new Map();
     for (const one of buried) {
       const key = one.s + " " + one.by;
-      if (!pairs.has(key)) pairs.set(key, []);
-      pairs.get(key).push(one);
+      put(pairs, key, one);
     }
 
     // Takes the almost buried triangles of s in by out of those to tell.
@@ -825,17 +834,16 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
       pairs.delete(key);
       return list;
     }
-    const count = (n) => n + (n === 1 ? " triangolo" : " triangoli"),
-      each = (list) =>
-        list
-          .map(
-            ({ t, note }) =>
-              "\n    quasi sepolto " +
-              t.map((p) => p.join(",")).join(" → ") +
-              " · " +
-              [note, locate(t)].filter(Boolean).join(" · "),
-          )
-          .join("");
+    const each = (list) =>
+      list
+        .map(
+          ({ t, note }) =>
+            "\n    quasi sepolto " +
+            t.map((p) => p.join(",")).join(" → ") +
+            " · " +
+            [note, locate(t)].filter(Boolean).join(" · "),
+        )
+        .join("");
 
     // The calls that drew the faces of a piece: each function by the lines
     // it was called from.
@@ -863,6 +871,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
         shows(a) &&
         shows(b) &&
         ![...callsOf(a)].some((call) => callsOf(b).has(call)),
+      percent = (v) => Math.round(100 * v) + "%",
       names = new Map();
 
     // A piece goes by the lines its faces share; one made of several drawn
@@ -871,24 +880,42 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
       if (!names.has(s)) names.set(s, siteOf(facesOf(s)));
       return names.get(s) ?? named(face());
     }
-    for (const { s, by, share } of crossings(apart)) {
-      const [faces, host] = [s, by].map(facesOf),
+    for (const { s, share, parts } of crossings(apart)) {
+      const faces = facesOf(s),
+        held = parts.map(({ by }) => facesOf(by)),
         t = corners(faces[0]),
         own = nameOf(s, () => faces[0]),
-        other = nameOf(by, () => closest(host, t, corners));
-      if (own && other)
-        titles.set(t, own + " dentro " + other.replace(/^.*?:/, ""));
-      const near = [...taken(s, by), ...taken(by, s)];
+        others = parts.map(({ by }, i) =>
+          nameOf(by, () => closest(held[i], t, corners)),
+        );
+      if (own && others.every(Boolean))
+        titles.set(
+          t,
+          own +
+            " dentro " +
+            [...new Set(others.map((v) => v.replace(/^.*?:/, "")))].join(" e "),
+        );
+      const near = parts.flatMap(({ by }) => [
+        ...taken(s, by),
+        ...taken(by, s),
+      ]);
       reportPiece(
         "pezzi compenetrati",
         [t],
         (near.length
-          ? count(near.length) +
+          ? counted(near.length) +
             (near.length === 1 ? " quasi sepolto · " : " quasi sepolti · ")
           : "") +
-          Math.round(100 * share) +
-          "% del volume" +
-          (detailed() ? detail(faces, host, corners, gone) + each(near) : ""),
+          (parts.length > 1
+            ? "diviso tra " +
+              parts.length +
+              " pezzi (" +
+              parts.map((part) => percent(part.share)).join(", ") +
+              ") · "
+            : "") +
+          percent(share) +
+          " del volume" +
+          (detailed() ? detail(faces, held, corners, gone) + each(near) : ""),
         undefined,
         near.length ? "con triangoli quasi sepolti" : undefined,
       );
@@ -902,7 +929,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
         [t],
         list.length === 1
           ? note
-          : count(list.length) +
+          : counted(list.length) +
               ", il meno coperto: " +
               note +
               (detailed() ? each(list) : ""),
@@ -911,90 +938,40 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
     }
   }
 
-  // Where a piece stands, how far it comes out of its host, and the command
-  // that shows them both.
-  function detail(faces, host, corners, gone) {
+  // Where a piece and its hosts stand, the deepest first, and the command that
+  // shows them all: how it comes out of them is for the eye to judge.
+  function detail(faces, held, corners, gone) {
     const box = ({ lo, hi }) => "da " + point(lo) + " a " + point(hi),
-      own = extent(faces.flatMap(corners)),
-      other = extent(host.flatMap(corners)),
-      ways = [
-        ["verso x+", "in alto", "verso z+"],
-        ["verso x-", "in basso", "verso z-"],
-      ],
-      sides = [
-        own.hi.map((v, k) => v - other.hi[k]),
-        own.lo.map((v, k) => other.lo[k] - v),
-      ];
-
-    // Upwards, what counts is the surface right there, as the slope of a roof
-    // under its ridge. Not downwards: a solid may be open on the ground.
-    sides[0][1] = Math.max(sides[0][1], overhang(faces, host, corners, 1, 0));
-
-    // Out of a slanted face, and still within the box of the host.
-    if (!sides.flat().some((d) => d > flatTolerance))
-      for (const side of [0, 1])
-        for (const k of [0, 2])
-          sides[side][k] = overhang(faces, host, corners, k, side);
-    const out = [0, 1, 2]
-      .flatMap((k) => sides.map((side, i) => [side[k], ways[i][k]]))
-      .filter(([d]) => d > flatTolerance)
-      .map(([d, way]) => measure(d) + " " + way);
+      [own, ...hosts] = [faces, ...held].map((list) =>
+        extent(list.flatMap(corners)),
+      );
 
     // A face of each that stays in the TXT.
-    const marks = [faces, host].map(
+    const marks = [faces, ...held].map(
       (list) => corners(list.find((f) => !gone.has(f)))[0],
     );
     return [
       "",
       "ingombro " + box(own),
-      "dentro un pezzo " +
-        box(other) +
-        (out.length ? ", ne esce di " + out.join(", ") : ""),
+      ...hosts.map((host) => "dentro un pezzo " + box(host)),
       (txt || !published
         ? "vista: "
         : "vista del mondo pubblicato (se hai modificato il generatore, indica un file di prova): ") +
-        view(own, marks, sides),
+        view(own, hosts[0], marks),
     ].join("\n    ");
-  }
-
-  // How far the corners of a piece go beyond its host along axis k, towards
-  // the greater values for side 0 and the lesser for side 1: from the last
-  // surface facing that way that a line through the corner meets.
-  function overhang(faces, host, corners, k, side) {
-    const [u, v] = [0, 1, 2].filter((n) => n !== k),
-      way = side ? -1 : 1,
-      list = host.map(corners);
-    let far = 0;
-    for (const p of new Set(faces.flatMap(corners))) {
-      let last = -Infinity;
-      for (const [a, b, c] of list) {
-        const turn = (q, r) =>
-            (q[u] - p[u]) * (r[v] - p[v]) - (q[v] - p[v]) * (r[u] - p[u]),
-          weights = [turn(b, c), turn(c, a), turn(a, b)],
-          area = weights[0] + weights[1] + weights[2];
-
-        // Flat along the line, turned the other way or not on the line.
-        if ((k === 1 ? -area : area) * way >= 0) continue;
-        if (weights.some((w) => w / area < 0)) continue;
-        const at =
-          (weights[0] * a[k] + weights[1] * b[k] + weights[2] * c[k]) / area;
-        last = Math.max(last, way * at);
-      }
-      if (last > -Infinity) far = Math.max(far, way * p[k] - last);
-    }
-    return far;
   }
 
   // The command that frames a box in wireframe, with the pieces that have these
   // corners marked, and little of what stands behind.
-  // It looks from the side where the piece comes out the most.
-  function view({ lo, hi }, marks, [more, less]) {
+  // It looks from the side where the box stands out the most from its host's,
+  // or from the front.
+  function view({ lo, hi }, host, marks) {
     const size = hi.map((v, k) => v - lo[k]),
       [, k, way, yaw] = [
-        [less[2], 2, -1, 0],
-        [more[2], 2, 1, 3.1416],
-        [less[0], 0, -1, 1.5708],
-        [more[0], 0, 1, -1.5708],
+        [host.lo[2] - lo[2], 2, -1, 0],
+        [hi[2] - host.hi[2], 2, 1, 3.1416],
+        [host.lo[0] - lo[0], 0, -1, 1.5708],
+        [hi[0] - host.hi[0], 0, 1, -1.5708],
       ].reduce((a, b) => (b[0] > Math.max(a[0], flatTolerance) ? b : a)),
       away = Math.max(2, 1.3 * Math.max(size[1], 0.75 * size[2 - k])),
       eye = lo.map((v, n) => (v + hi[n]) / 2);
@@ -1023,8 +1000,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
       pieces = new Map();
     list.forEach((f, i) => {
       const s = root(i);
-      if (!pieces.has(s)) pieces.set(s, []);
-      pieces.get(s).push(f);
+      put(pieces, s, f);
     });
     const corners = (f) => f.slice(0, 3).map((i) => P[i]);
 
@@ -1163,8 +1139,7 @@ export function createModel({ eye, shadePolygon, txt, published } = {}) {
     for (const f of list)
       for (let k = 0; k < 3; k++) {
         const edge = key(f[k], f[(k + 1) % 3]);
-        if (!edges.has(edge)) edges.set(edge, []);
-        edges.get(edge).push(f);
+        put(edges, edge, f);
       }
     while (queue.length) {
       const f = queue.pop();

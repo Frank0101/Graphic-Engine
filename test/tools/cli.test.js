@@ -12,3 +12,16 @@ test("Tool help gives usage and an example without reading or writing models", (
     assert.deepEqual(readdirSync(file(".")), []);
   }
 });
+
+test("A missing model is told in one line", (t) => {
+  for (const name of ["analyze", "compare", "part", "render"]) {
+    const { run } = command(t, name),
+      args = ["manca.txt", "out.png", "0", "0", "0", "0", "0"];
+    assert.throws(
+      () => run(...args),
+      ({ status, stderr }) =>
+        status === 1 && stderr === "File non trovato: manca.txt\n",
+      name,
+    );
+  }
+});

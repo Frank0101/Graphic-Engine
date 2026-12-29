@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 // Print the help of a tool and stop, when it is asked with --help.
 export function showHelp(text) {
@@ -9,6 +9,10 @@ export function showHelp(text) {
 
 // The lines of a TXT, its vertex lines and its faces as numbers.
 export function readModel(file) {
+  if (!file || !existsSync(file)) {
+    console.error(file ? "File non trovato: " + file : "Manca il modello TXT");
+    process.exit(1);
+  }
   const text = readFileSync(file, "utf8").trim(),
     lines = text.split("\n"),
     [nv, nf] = lines[1].split(",").map(Number);

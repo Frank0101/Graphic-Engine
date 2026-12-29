@@ -397,7 +397,8 @@ for (const [x0, z0, h, side, details] of [
 
 // ── Bridge between the two towers at z = -2.7 ───────────────────────
 // Each half of the arch follows an ellipse centred beyond the keystone,
-// in bands 0.6 m tall of alternating colour.
+// in bands 0.6 m tall of alternating colour. The top has collapsed: the gap is
+// meant.
 for (const s of [-1, 1]) {
   const arc = (k, lift) => [
     s * (Math.cos(k * 11.25 * deg) * 3.9 - 0.96),

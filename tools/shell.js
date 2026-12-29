@@ -20,9 +20,21 @@ export const laidGap = 0.02;
 // decoration left hanging off its wall. With nothing there it is free.
 export const hangingGap = 0.2;
 
-// A piece with more than this share of its volume inside another one may
-// stand where it was not meant to.
+// A piece with at least this share of its volume inside another one may stand
+// where it was not meant to.
 export const sunkShare = 0.3;
+
+// Of a piece sunk in several others, those with less of it are not named.
+export const leastPart = 0.01;
+
+// What is left uncovered counts as a small mistake up to this share, and as a
+// choice beyond it.
+export const almostShare = 0.01;
+
+// A triangle inside a solid that shows less than this many square metres, ten
+// square millimetres, counts as all covered: it is less than a pixel from two
+// metres.
+export const leastShown = 0.00001;
 
 // A lid smaller than the opening it was meant to close leaves a seam all
 // round. A wider strip can be there on purpose.
@@ -30,6 +42,20 @@ export const seamGap = 0.1;
 
 // A point as reports write it, to the millimetre.
 export const point = (p) => p.map((v) => +v.toFixed(3)).join(",");
+
+// So many triangles, as reports write them.
+export const counted = (n) => n + (n === 1 ? " triangolo" : " triangoli");
+
+// An area as reports write it, in square centimetres up to a hundred of them.
+export const squared = (v) =>
+  v < 0.01 ? +(1e4 * v).toPrecision(3) + " cm²" : +v.toPrecision(3) + " m²";
+
+// Adds a value to the list of a key.
+export function put(index, key, value) {
+  const list = index.get(key);
+  if (list) list.push(value);
+  else index.set(key, [value]);
+}
 
 // The centre of a polygon, as the mean of its corners.
 export function centroid(points) {
@@ -120,8 +146,7 @@ function alongLines(P, edges) {
       [a, b],
       [b, a],
     ]) {
-      if (!ends.has(v)) ends.set(v, []);
-      ends.get(v).push({ i, w });
+      put(ends, v, { i, w });
     }
   });
   edges.forEach(({ a, b }, i) => {
@@ -152,8 +177,7 @@ function alongLines(P, edges) {
   });
   const groups = new Map();
   edges.forEach((edge, i) => {
-    if (!groups.has(top(i))) groups.set(top(i), []);
-    groups.get(top(i)).push(edge);
+    put(groups, top(i), edge);
   });
   return groups.values();
 }
@@ -188,8 +212,7 @@ export function topology(P, F) {
       const a = f[k],
         b = f[(k + 1) % 3],
         key = a < b ? a + " " + b : b + " " + a;
-      if (!walks.has(key)) walks.set(key, []);
-      walks.get(key).push(i);
+      put(walks, key, i);
     }
   });
 
@@ -339,8 +362,7 @@ export function topology(P, F) {
   const rims = new Map();
   for (const [i, a, b] of free) {
     const s = root(i);
-    if (!rims.has(s)) rims.set(s, []);
-    rims.get(s).push([a, b]);
+    put(rims, s, [a, b]);
   }
   return {
     root,

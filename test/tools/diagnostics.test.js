@@ -71,7 +71,7 @@ test("Errors outside the selected area still block the save", () => {
   assert.throws(() => finish({}), /ERRORE invertiti: 0 in zona su 1/);
 });
 
-test("The twelve largest groups are ranked per category after filtering", (t) => {
+test("The groups of a warning are all ranked, after filtering", (t) => {
   const { report, result } = capture(t, {
     groups: true,
     bounds: [-10, 200, 0, 1],
@@ -83,18 +83,22 @@ test("The twelve largest groups are ranked per category after filtering", (t) =>
   report("allineati", [64, 0, 0], [65, 0, 0], [66, 0, 1]);
   const text = result();
   assert.match(text, /aperti: 17 in zona su 18\n  \[-8,0,0\]  ×3/);
-  assert.equal(text.match(/^  \[/gm).length, 13);
-  assert.match(text, /\n  … altri 3 gruppi \(--all\)\n/);
+  assert.equal(text.match(/^  \[/gm).length, 16);
   assert.match(text, /allineati: 1 in zona su 1\n  \[64,0,0\]  ×1/);
 });
 
-test("With all, every group is listed", (t) => {
-  const { report, result } = capture(t, { groups: true, all: true });
-  for (let i = 0; i < 14; i++)
-    report("aperti", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
-  const text = result();
-  assert.equal(text.match(/^  \[/gm).length, 14);
-  assert.doesNotMatch(text, /altri/);
+test("Only the automatic changes stop at twelve groups, unless all", (t) => {
+  for (const [all, shown] of [
+    [false, 12],
+    [true, 14],
+  ]) {
+    const { report, result } = capture(t, { groups: true, all });
+    for (let i = 0; i < 14; i++)
+      report("interni", [8 * i, 0, 0], [8 * i + 1, 0, 0]);
+    const text = result();
+    assert.equal(text.match(/^  \[/gm).length, shown);
+    assert.equal(/\n  … altri 2 gruppi \(--all\)\n/.test(text), !all);
+  }
 });
 
 test("Without groups, all lists every example on its own line", (t) => {
@@ -326,7 +330,25 @@ post(30.2, 0, 0);
 model.save(file);
 `;
 
-test("A piece is told when over 30% of its volume lies in another", (t) => {
+test("A line or category without reports says so", (t) => {
+  const { run } = sample(t, posts);
+  const told = (...args) => run(...args).stderr.split("\n")[0];
+  assert.equal(told("--line", "15"), "Nessuna segnalazione alla riga 15");
+  assert.equal(
+    told("--line", "9999"),
+    "Nessuna segnalazione alla riga 9999, che non disegna niente",
+  );
+  assert.equal(
+    told("--only", "nascosti", "--line", "11"),
+    "Nessuna segnalazione in «nascosti» alla riga 11",
+  );
+  assert.equal(
+    told("--only", "sepoltti"),
+    "Nessuna segnalazione in «sepoltti»",
+  );
+});
+
+test("A piece is told when at least 30% of its volume lies in another", (t) => {
   const text = sample(t, posts).run(
     "--groups",
     "--only",
@@ -355,19 +377,15 @@ test("One line of the generator tells where its pieces stand", (t) => {
     text,
     /40% del volume · sample\.js:post ← 11 dentro 10\n    ingombro da /,
   );
-  assert.match(
-    text,
-    /\n    dentro un pezzo da -4,0,16 a 4,3,24, ne esce di 3 m in alto\n/,
-  );
+  assert.match(text, /\n    dentro un pezzo da -4,0,16 a 4,3,24\n/);
   assert.match(
     text,
     /\n    vista: node .* VWrFrm [\d.]+ --mark -2\.5 -1 19\.5/,
   );
 });
 
-test("The side where a piece comes out is the side it is seen from", (t) => {
+test("A piece is seen from the side where it stands out", (t) => {
   const text = sample(t, posts).run("--line", "17").stderr;
-  assert.match(text, /ne esce di 20 cm verso x\+\n/);
   assert.match(text, /vista: node .* 37\.2 -2\.5 0 -1\.5708 0 VWrFrm/);
 });
 
@@ -391,22 +409,60 @@ test("Without a file the view says that it shows the published world", (t) => {
   );
 });
 
-// A roof with its ridge six metres high, and a post out of one slope, lower
-// than the ridge.
-const roof = `${opening}const [a, b, c, d, e, f] = [[-4, 0, 16], [4, 0, 16], [4, 0, 24], [-4, 0, 24], [-4, 6, 20], [4, 6, 20]];
-model.poly(1, b, f, e, a);
-model.poly(1, d, e, f, c);
-model.poly(1, e, d, a);
-model.poly(1, c, f, b);
-model.poly(1, d, c, b, a);
-model.box(0, 0, 18, 1, 5, 1, 1, 2, 3);
+// A post through a block and the slab on it, a fifth of it in the first and an
+// eighth in the second; another one through two blocks, of which they share a
+// part, a quarter of it in all.
+const well = `${opening}model.box(0, 0, 20, 4, 1, 4, 4, 5, 6);
+model.box(0, 1, 20, 5, 0.6, 5, 4, 5, 6);
+model.box(0, 0, 20, 1, 5, 1, 1, 2, 3);
+model.box(20, 0, 20, 4, 1, 4, 4, 5, 6);
+model.box(20, 0, 20, 5, 1.25, 3, 4, 5, 6);
+model.box(20, 0, 20, 1, 5, 1, 1, 2, 3);
 model.save(file);
 `;
 
-test("A piece is measured from the slope it comes out of", (t) => {
-  const text = sample(t, roof).run("--line", "9").stderr;
-  assert.match(text, /60% del volume/);
-  assert.match(text, /a 4,6,24, ne esce di 2\.75 m in alto\n/);
+test("A piece in several others is told by what they hold together", (t) => {
+  const { run } = sample(t, well),
+    text = run("--only", "compenetrati").stderr;
+  assert.match(
+    text,
+    /diviso tra 2 pezzi \(20%, 12%\) · 32% del volume · sample\.js:5 dentro 3 e 4/,
+  );
+  assert.doesNotMatch(text, /sample\.js:8/);
+
+  // Each of them is told, and marked.
+  const detail = run("--line", "5").stderr;
+  assert.equal(detail.match(/\n    dentro un pezzo da /g).length, 2);
+  assert.equal(detail.match(/ --mark /g).length, 3);
+});
+
+// A post with over 30% in each of two blocks, which share a part.
+const crossed = `${opening}model.box(0, 0, 20, 4, 2, 4, 4, 5, 6);
+model.box(0, 1, 20, 5, 1.75, 3, 4, 5, 6);
+model.box(0, 0, 20, 1, 5, 1, 1, 2, 3);
+model.save(file);
+`;
+
+test("A piece deep in each of two others is told once", (t) => {
+  const text = sample(t, crossed).run("--only", "compenetrati").stderr;
+  assert.match(
+    text,
+    /diviso tra 2 pezzi \(40%, 35%\) · 55% del volume · sample\.js:5 dentro 3 e 4/,
+  );
+  assert.equal(text.match(/sample\.js:5 /g).length, 1);
+});
+
+// Boxes with exactly three tenths of their depth in a wall, wherever rounding
+// falls.
+const merlons = `${opening}model.box(0, 0, 21.5, 40, 5, 3, 4, 5, 6);
+for (const x of [-9, -5.4, -1.8, 1.8, 5.4, 9])
+  model.box(x, 4, 19.7, 1.2, 0.9, 1.5, 1, 2, 3);
+model.save(file);
+`;
+
+test("Equal pieces right on the threshold are all told", (t) => {
+  const text = sample(t, merlons).run("--only", "compenetrati").stderr;
+  assert.match(text, /compenetrati: 6 · con almeno il 30% /);
 });
 
 // A shelf that comes out of a box by a twentieth of its depth: a triangle of
@@ -424,7 +480,9 @@ test("Almost buried triangles are told with the piece sunk there", (t) => {
   assert.doesNotMatch(text, /AVVISO quasi sepolti/);
 
   // One by one, on the line that drew them.
-  const each = run("--line", "4").stderr.match(/\n    quasi sepolto .*m² .*/g);
+  const each = run("--line", "4").stderr.match(
+    /\n    quasi sepolto .*residuo .*/g,
+  );
   assert.equal(each.length, 4);
   assert.match(each[0], /4\.1,.* → .* · copertura .* · sample\.js:4$/);
 });

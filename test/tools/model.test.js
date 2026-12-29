@@ -507,9 +507,9 @@ test("A flush column loses only its base, leaving both support triangles intact"
   assert.equal(faces.filter((face) => face.every((i) => i < 8)).length, 12);
 });
 
-test("A millimetre of overhang or clearance keeps both triangles", (t) => {
-  for (const name of ["overhang", "gap"])
-    assert.match(fixture(t, name).run(), /interni: 0,/);
+test("A millimetre of clearance keeps both triangles, one of overhang only what shows", (t) => {
+  assert.match(fixture(t, "gap").run(), /interni: 0,/);
+  assert.match(fixture(t, "overhang").run(), /interni: 1,/);
 });
 
 test("A thin overlap reaches geometric containment during save", (t) => {
@@ -529,7 +529,7 @@ test("An overhanging floor or ceiling closes the walls only in the analysis copy
 test("Coplanar faces are drawn in file order: covered ones are left out", (t) => {
   assert.match(
     fixture(t, "overlappingPanels").run(),
-    /AVVISO sovrapposti: 2 \(.*sovrapposizione 1\.50 m² con 2 facce · attorno a 0\.5,2,20 · coperto dall'altro.*0\.500 m²/,
+    /AVVISO sovrapposti: 2 \(.*sovrapposizione 1\.5 m² con 2 facce · attorno a 0\.5,2,20 · coperto dall'altro.*0\.5 m²/,
   );
   assert.doesNotMatch(fixture(t, "adjacentPanels").run(), /sovrapposti/);
   assert.match(fixture(t, "crossingBoxes").run(), /AVVISO sovrapposti/);

@@ -23,7 +23,7 @@
 //    the side of n, and how far it is at most;
 //  - backing(t, n): the nearest surface of the model behind triangle t on
 //    the side of n, anywhere over it, and from how far to how far, if any;
-//  - crossings(apart): the solids with much of their volume in another;
+//  - crossings(apart): the solids with much of their volume in others;
 //  - outside(p): point p lies beyond the closed shell of the world;
 //  - checkEdges, checkNear: report open, laid, inverted and shared edges,
 //    gaps, and what is nearly closed, buried or laid.
@@ -31,20 +31,26 @@
 // triangles that are covered, or overlap with a different colour.
 
 import {
+  almostShare,
   cap,
   centroid,
+  counted,
   decimals,
   distance,
   extent,
   flatTolerance,
   hangingGap,
   laidGap,
+  leastPart,
+  leastShown,
   openings,
   point,
   precision,
+  put,
   reaches,
   seamGap,
   sunkShare,
+  squared,
   topology,
   normal,
   dot,
@@ -53,12 +59,16 @@ import {
   validateShell,
 } from "./shell.js";
 
-// Points closer than epsilon lie on a plane.
+// Points closer than epsilon lie on a plane, and shares closer than it are the
+// same.
 const epsilon = 1e-7;
 
 // The volume two solids share is measured along this many vertical lines a
 // side: within a few hundredths, enough to warn but not to remove a piece.
 const columns = 24;
+
+// The place of a cell in an index: a number is found much sooner than a text.
+const at = (x, z) => x * 2 ** 17 + z;
 
 // The air inside the world is never a solid host: the sky comes out as a
 // solid seen from inside, and only what lies beyond it is solid.
@@ -91,8 +101,8 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // Index only certified material. Temporary caps participate in parity
   // and boundary tests but never become exported faces.
-  // Triangles are binned by cells of 2 m seen from above.
-  const cell = (x, z) => `${Math.floor(x / 2)} ${Math.floor(z / 2)}`;
+  // Triangles are binned by cells of 2 m seen from above, and there by solid.
+  const cell = (x, z) => at(Math.floor(x / 2), Math.floor(z / 2));
   const cells = new Map();
   const bounds = new Map();
 
@@ -100,24 +110,16 @@ export function solids(P, F, D = [], cover = [], world = []) {
     const s = root(i);
     if (!host(s)) return;
     if (!bounds.has(s)) bounds.set(s, { lo: [...t[0]], hi: [...t[0]] });
-    const { lo, hi } = bounds.get(s);
-    for (const p of t)
-      for (let k = 0; k < 3; k++) {
-        lo[k] = Math.min(lo[k], p[k]);
-        hi[k] = Math.max(hi[k], p[k]);
-      }
-    const xs = t.map((p) => p[0]),
-      zs = t.map((p) => p[2]);
-    for (let x = Math.floor(Math.min(...xs) / 2); x <= Math.max(...xs) / 2; x++)
-      for (
-        let z = Math.floor(Math.min(...zs) / 2);
-        z <= Math.max(...zs) / 2;
-        z++
-      ) {
-        const key = `${x} ${z}`;
-        if (!cells.has(key)) cells.set(key, []);
-        cells.get(key).push(i);
-      }
+    const { lo, hi } = bounds.get(s),
+      box = extent(t);
+    for (let k = 0; k < 3; k++) {
+      lo[k] = Math.min(lo[k], box.lo[k]);
+      hi[k] = Math.max(hi[k], box.hi[k]);
+    }
+    for (const key of footprint(box)) {
+      if (!cells.has(key)) cells.set(key, new Map());
+      put(cells.get(key), s, i);
+    }
   }
   corners.forEach(indexFace);
 
@@ -128,14 +130,11 @@ export function solids(P, F, D = [], cover = [], world = []) {
   function* footprint({ lo, hi }) {
     for (let x = Math.floor(lo[0] / 2); x <= Math.floor(hi[0] / 2); x++)
       for (let z = Math.floor(lo[2] / 2); z <= Math.floor(hi[2] / 2); z++)
-        yield x + " " + z;
+        yield at(x, z);
   }
 
   function indexBounds(index, s, box) {
-    for (const key of footprint(box)) {
-      if (!index.has(key)) index.set(key, []);
-      index.get(key).push(s);
-    }
+    for (const key of footprint(box)) put(index, key, s);
   }
 
   function above([x, y, z], [a, b, c]) {
@@ -159,17 +158,27 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // The solids other than own that hold point p, or only the one asked.
   function holders(p, own, only) {
-    const crossings = new Map();
-    for (const j of cells.get(cell(p[0], p[2])) ?? []) {
-      const s = solid[j];
+    const found = cells.get(cell(p[0], p[2])),
+      held = [];
+
+    // Its box alone rules out most solids.
+    const holds = (s) => {
+      const { lo, hi } = bounds.get(s);
       if (
-        s !== own &&
-        (only === undefined || s === only) &&
-        above(p, corners[j])
+        s === own ||
+        p[1] >= hi[1] ||
+        p[0] < lo[0] - epsilon ||
+        p[0] > hi[0] + epsilon ||
+        p[2] < lo[2] - epsilon ||
+        p[2] > hi[2] + epsilon
       )
-        crossings.set(s, (crossings.get(s) ?? 0) + 1);
-    }
-    const held = [...crossings].filter(([, k]) => k % 2).map(([s]) => s);
+        return false;
+      let odd = false;
+      for (const j of found.get(s)) if (above(p, corners[j])) odd = !odd;
+      return odd;
+    };
+    for (const s of only === undefined ? (found?.keys() ?? []) : [only])
+      if (found?.has(s) && holds(s)) held.push(s);
     if (
       own !== exterior &&
       (only === undefined || only === exterior) &&
@@ -186,29 +195,24 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
   // A face of a solid shows only the side away from it, so it may just rest
   // on its host. Any other triangle must be hidden from both sides: an open
-  // decoration laid on a wall may only need turning.
+  // decoration laid on a wall may only need turning. Less than leastShown out
+  // of the host is as good as nothing.
   function container(t, n, own) {
     if (!n) return null;
     const back = n.map((x) => -x),
       sides = host(own) ? [back] : [back, n],
-      centers = sides.map((side) => centroid(push(t, side)));
+      centers = sides.map((side) => centroid(push(t, side))),
+      box = extent(t),
+      size = area([t]);
 
     // Its centre tells most triangles apart before clipping them.
     const hides = (s) =>
       centers.every((p) => holders(p, own, s).length) &&
-      sides.every((side) => !uncoveredBy(t, side, own, s).length);
+      sides.every((side) => area(uncoveredBy(t, side, own, s)) < leastShown);
 
     for (const s of hosts.get(cell(centers[0][0], centers[0][2])) ?? []) {
       if (s === own) continue;
-      const { lo, hi } = bounds.get(s);
-      if (
-        t.some((p) =>
-          p.some(
-            (v, k) => v < lo[k] - touchTolerance || v > hi[k] + touchTolerance,
-          ),
-        )
-      )
-        continue;
+      if (juts(box, bounds.get(s)) ** 2 * size >= leastShown) continue;
       if (hides(s)) return s;
     }
     return sealed && hides(exterior) ? exterior : null;
@@ -218,8 +222,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // plane, turned the same way.
   const members = new Map();
   F.forEach((_, i) => {
-    if (!members.has(root(i))) members.set(root(i), []);
-    members.get(root(i)).push(i);
+    put(members, root(i), i);
   });
 
   // The openings of each piece still to close, or why they cannot be.
@@ -292,15 +295,27 @@ export function solids(P, F, D = [], cover = [], world = []) {
       hi = boxes[i].hi.map((v) => Math.floor(v / size));
     for (let x = lo[0]; x <= hi[0]; x++)
       for (let y = lo[1]; y <= hi[1]; y++)
-        for (let z = lo[2]; z <= hi[2]; z++) {
-          const key = `${x} ${y} ${z}`;
-          if (!index.has(key)) index.set(key, []);
-          index.get(key).push(i);
-        }
+        for (let z = lo[2]; z <= hi[2]; z++) put(index, at(at(x, y), z), i);
   }
   all.forEach((_, i) =>
     i < worldStart ? bin(cubes, i, 2) : bin(worldCubes, i, 16),
   );
+
+  // The same cubes with the triangles of one piece, caps included, made the
+  // first time it is asked for.
+  const pieceCubes = new Map(),
+    caps = new Map();
+  for (let j = F.length; j < corners.length; j++) put(caps, solid[j], j);
+
+  function cubesOf(s) {
+    if (!pieceCubes.has(s)) {
+      const index = new Map();
+      for (const list of [members, caps])
+        for (const j of list.get(s) ?? []) bin(index, j, 2);
+      pieceCubes.set(s, index);
+    }
+    return pieceCubes.get(s);
+  }
 
   // The certified shell is a solid seen from inside: its normals point
   // out of the world, and all that lies beyond it is never seen. It holds
@@ -308,18 +323,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
   const worldNormals = world.map(normal),
     worldCells = new Map();
   world.forEach((t, i) => {
-    const xs = t.map((p) => p[0]),
-      zs = t.map((p) => p[2]);
-    for (let x = Math.floor(Math.min(...xs) / 2); x <= Math.max(...xs) / 2; x++)
-      for (
-        let z = Math.floor(Math.min(...zs) / 2);
-        z <= Math.max(...zs) / 2;
-        z++
-      ) {
-        const key = `${x} ${z}`;
-        if (!worldCells.has(key)) worldCells.set(key, []);
-        worldCells.get(key).push(t);
-      }
+    for (const key of footprint(extent(t))) put(worldCells, key, t);
   });
 
   function outside(p) {
@@ -342,28 +346,22 @@ export function solids(P, F, D = [], cover = [], world = []) {
       hi = room.hi.map((v) => v + epsilon),
       seen = new Set();
 
-    function* search(index, size, keep) {
+    function* search(index, size) {
       const a = lo.map((v) => Math.floor(v / size)),
         b = hi.map((v) => Math.floor(v / size));
       for (let x = a[0]; x <= b[0]; x++)
         for (let y = a[1]; y <= b[1]; y++)
           for (let z = a[2]; z <= b[2]; z++)
-            for (const j of index.get(x + " " + y + " " + z) ?? []) {
-              if (!reaches(boxes[j], lo, hi) || seen.has(j) || !keep(j))
-                continue;
+            for (const j of index.get(at(at(x, y), z)) ?? []) {
+              if (!reaches(boxes[j], lo, hi) || seen.has(j)) continue;
               seen.add(j);
               yield j;
             }
     }
     if (owner !== exterior)
-      yield* search(
-        cubes,
-        2,
-        (j) =>
-          owner === undefined || (j < corners.length && solid[j] === owner),
-      );
+      yield* search(owner === undefined ? cubes : cubesOf(owner), 2);
     if (owner === undefined || owner === exterior)
-      yield* search(worldCubes, 16, () => true);
+      yield* search(worldCubes, 16);
   }
 
   // Split at every possible change of solid membership. Between boundary
@@ -373,8 +371,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
 
     // Subtract only actual coplanar world triangles, never a height band.
     if (world.length && only === undefined)
-      for (const j of nearby(parts.flat())) {
-        if (j < worldStart) continue;
+      for (const j of nearby(parts.flat(), exterior)) {
         const u = all[j],
           m = normal(u);
         if (!m || (direction && dot(direction, m) < 0)) continue;
@@ -672,8 +669,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
     const groups = new Map();
     triangles.forEach((_, i) => {
       if (skip.has(i)) return;
-      if (!groups.has(top(i))) groups.set(top(i), []);
-      groups.get(top(i)).push(i);
+      put(groups, top(i), i);
     });
     return [...groups].map(([g, list]) => {
       const n0 = list.map((i) => normal(triangles[i])).find(Boolean),
@@ -869,14 +865,22 @@ export function solids(P, F, D = [], cover = [], world = []) {
   // Pieces with an open edge reported by checkEdges.
   const unsupported = new Set();
 
-  // The solids with more than sunkShare of their volume inside another one,
-  // the deepest first: which, in which and how much. Of two that cross, the
-  // smaller has the larger share inside and speaks for both. apart tells the
-  // pairs worth telling.
+  // The solids with at least sunkShare of their volume inside another one, or
+  // inside several together, the deepest first: which, how much, and how much
+  // in each. Of two that cross, the smaller has the larger share inside and
+  // speaks for both. apart tells the pairs worth telling.
   function crossings(apart) {
-    const sizes = new Map(),
-      met = new Set(),
+    const sunken = (share) => share >= sunkShare - epsilon,
+      sizes = new Map(),
+      around = new Map(),
+      flats = new Map(),
       found = [];
+
+    // Many pieces meet the same few large ones.
+    function full(s) {
+      if (!flats.has(s)) flats.set(s, flat(s));
+      return !flats.get(s);
+    }
     corners.forEach((t, j) => {
       const s = solid[j];
       if (bounds.has(s)) sizes.set(s, (sizes.get(s) ?? 0) - det(...t) / 6);
@@ -884,59 +888,108 @@ export function solids(P, F, D = [], cover = [], world = []) {
     for (const list of hosts.values())
       for (const a of list)
         for (const b of list) {
-          if (a >= b || met.has(a + " " + b)) continue;
-          met.add(a + " " + b);
-          const [s, by] = sizes.get(a) <= sizes.get(b) ? [a, b] : [b, a],
-            [p, q] = [bounds.get(s), bounds.get(by)],
-            lo = p.lo.map((v, k) => Math.max(v, q.lo[k])),
-            room = p.hi.map((v, k) =>
-              Math.max(0, Math.min(v, q.hi[k]) - lo[k]),
-            );
-
-          // The boxes alone rule out most pairs.
-          if (room[0] * room[1] * room[2] <= sunkShare * sizes.get(s)) continue;
-          if (flat(s) || flat(by)) continue;
-
-          // Most of the others stop at a glance, with fewer lines.
-          const measured = (lines) =>
-            shared(s, by, lo, room, lines) / sizes.get(s);
-          if (measured(columns / 3) < sunkShare / 2) continue;
-          const share = measured(columns);
-          if (share > sunkShare && apart(s, by)) found.push({ s, by, share });
+          if (a >= b) continue;
+          const [s, by] = sizes.get(a) <= sizes.get(b) ? [a, b] : [b, a];
+          if (!around.has(s)) around.set(s, new Set());
+          around.get(s).add(by);
         }
+    for (const [s, others] of around) {
+      const size = sizes.get(s),
+        box = bounds.get(s),
+        measured = (list, room, lines = columns) =>
+          shared(s, list, room, lines).map((v) => v / size),
+        near = [];
+
+      // The boxes alone rule out most pairs.
+      for (const by of others) {
+        const { lo, hi } = bounds.get(by),
+          from = box.lo.map((v, k) => Math.max(v, lo[k])),
+          to = box.hi.map((v, k) => Math.max(from[k], Math.min(v, hi[k]))),
+          most = to.reduce((v, n, k) => v * (n - from[k]), 1 / size);
+        if (most) near.push({ by, most, room: { lo: from, hi: to } });
+      }
+      if (!sunken(near.reduce((sum, { most }) => sum + most, 0)) || !full(s))
+        continue;
+
+      // Most of the others stop at a glance, with fewer lines.
+      const glimpsed = (list, room) =>
+        measured(list, room, columns / 3)[0] >= sunkShare / 2;
+      let parts = near
+          .filter(
+            ({ by, most, room }) =>
+              sunken(most) && full(by) && glimpsed([by], room),
+          )
+          .map(({ by, room }) => ({ by, share: measured([by], room)[0] }))
+          .filter(({ by, share }) => sunken(share) && apart(s, by)),
+        share = Math.max(...parts.map((part) => part.share));
+      if (parts.length > 1)
+        share = Math.max(
+          share,
+          measured(
+            parts.map(({ by }) => by),
+            box,
+          )[0],
+        );
+
+      // Not deep enough in any, it may be in several together. To tell the
+      // pieces apart takes longer than a glance.
+      if (!parts.length) {
+        let list = near.map(({ by }) => by).filter(full);
+        if (list.length < 2 || !glimpsed(list, box)) continue;
+        list = list.filter((by) => apart(s, by));
+        if (list.length < 2) continue;
+        const [all, ...each] = measured(list, box);
+        if (!sunken(all)) continue;
+        share = all;
+        parts = list
+          .map((by, i) => ({ by, share: each[i] }))
+          .filter((part) => part.share >= leastPart);
+      }
+      parts.sort((a, b) => b.share - a.share);
+      found.push({ s, share, parts });
+    }
     return found.sort((a, b) => b.share - a.share);
   }
 
-  // The volume that solids s and by have in common, in the box they share, by
-  // the lengths of vertical lines, so many a side. They stand off the middle
-  // of their squares, where the edges of regular shapes often lie.
-  function shared(s, by, lo, room, lines) {
-    const hi = lo.map((v, k) => v + room[k]),
-      faces = [new Set(), new Set()];
+  // The volume of solid s inside the others within a box, by the lengths of
+  // vertical lines, so many a side: in all of them, where they overlap counted
+  // once, and then in each. The lines stand off the middle of their squares,
+  // where the edges of regular shapes often lie, and off both diagonals of the
+  // box, where its faces are split: the two shares must not add up to one.
+  function shared(s, others, { lo, hi }, lines) {
+    const faces = new Map([s, ...others].map((v) => [v, new Set()]));
     for (const key of footprint({ lo, hi }))
-      for (const j of cells.get(key) ?? [])
-        if (solid[j] === s) faces[0].add(j);
-        else if (solid[j] === by) faces[1].add(j);
-    const [dx, dz] = [room[0] / lines, room[2] / lines],
-      [x, z] = [lo[0] + 0.5013 * dx, lo[2] + 0.4987 * dz],
-      [own, others] = faces.map((list) => {
+      for (const [v, list] of faces)
+        for (const j of cells.get(key)?.get(v) ?? []) list.add(j);
+    const [dx, dz] = [0, 2].map((k) => (hi[k] - lo[k]) / lines),
+      [x, z] = [lo[0] + 0.5013 * dx, lo[2] + 0.4969 * dz],
+      [own, ...rest] = [...faces.values()].map((list) => {
         const found = new Map();
         for (const j of list) crossed(corners[j], x, z, dx, dz, lines, found);
+        for (const heights of found.values()) heights.sort((a, b) => a - b);
         return found;
-      });
-    let sum = 0;
-    for (const [key, u] of own) {
-      const v = others.get(key);
-      if (!v) continue;
-      for (const list of [u, v]) list.sort((a, b) => a - b);
-      for (let n = 1; n < u.length; n += 2)
-        for (let m = 1; m < v.length; m += 2)
-          sum += Math.max(
-            0,
-            Math.min(u[n], v[m]) - Math.max(u[n - 1], v[m - 1]),
-          );
-    }
-    return sum * dx * dz;
+      }),
+      sums = [0, ...others.map(() => 0)];
+    for (const [key, u] of own)
+      for (let n = 1; n < u.length; n += 2) {
+        const spans = [];
+        rest.forEach((found, i) => {
+          const v = found.get(key) ?? [];
+          for (let m = 1; m < v.length; m += 2) {
+            const from = Math.max(u[n - 1], v[m - 1]),
+              to = Math.min(u[n], v[m]);
+            if (to <= from) continue;
+            sums[i + 1] += to - from;
+            spans.push([from, to]);
+          }
+        });
+        let end = -Infinity;
+        for (const [from, to] of spans.sort((a, b) => a[0] - b[0])) {
+          sums[0] += Math.max(0, to - Math.max(from, end));
+          end = Math.max(end, to);
+        }
+      }
+    return sums.map((v) => v * dx * dz);
   }
 
   // Only measure retained geometry. Residual fragments never enter the model.
@@ -960,7 +1013,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         reportPiece(
           "pezzi non chiusi",
           [corners[members.get(s)[0]]],
-          [members.get(s).length + " triangoli", uncapped.get(s)]
+          [counted(members.get(s).length), uncapped.get(s)]
             .filter(Boolean)
             .join(" · "),
           closers(s),
@@ -1084,8 +1137,7 @@ export function solids(P, F, D = [], cover = [], world = []) {
         const a = f[k],
           b = f[(k + 1) % 3];
         const key = a < b ? a + " " + b : b + " " + a;
-        if (!extra.has(key)) extra.set(key, []);
-        extra.get(key).push(f);
+        put(extra, key, f);
       }
     }
 
@@ -1193,8 +1245,11 @@ function trimShell(P, F, eye) {
   let walls = [];
   F.forEach((f, i) => {
     const s = mesh.root(i);
-    if (!pieces.has(s)) pieces.set(s, []);
-    pieces.get(s).push(f.slice(0, 3).map((j) => P[j]));
+    put(
+      pieces,
+      s,
+      f.slice(0, 3).map((j) => P[j]),
+    );
   });
 
   // Whether triangles lie on the plane through a, on the side of its normal.
@@ -1267,8 +1322,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
       d = dot(m, t[0]);
     const key =
       m.map((v) => Math.round(v * 1e3)).join(" ") + "|" + Math.round(d * 1e3);
-    if (!planes.has(key)) planes.set(key, []);
-    planes.get(key).push({ i, n, ...extent(t) });
+    put(planes, key, { i, n, ...extent(t) });
   });
 
   // The part of a that b covers, seen from the side a faces.
@@ -1311,8 +1365,7 @@ export function overlaps(triangles, twoSided, colors, backdrop) {
   const covers = new Map();
   for (const { a, b, exact } of pairs)
     if (exact && (twoSided[b.i] || (!twoSided[a.i] && dot(a.n, b.n) > 0))) {
-      if (!covers.has(a)) covers.set(a, []);
-      covers.get(a).push(b);
+      put(covers, a, b);
     }
 
   // Each hidden triangle with the first one covering it.
@@ -1460,21 +1513,33 @@ function width(part) {
 // tenth of a millimetre: that is rounding, not a part to be seen.
 const negligible = (parts) => parts.every((part) => width(part) < precision);
 
+// How much of its length a box comes out of another by, at most. A triangle in
+// it leaves outside at least that share of its area, squared.
+function juts(a, { lo, hi }) {
+  let share = 0;
+  for (let k = 0; k < 3; k++) {
+    const out = Math.max(lo[k] - a.lo[k], a.hi[k] - hi[k]);
+    if (out > touchTolerance)
+      share = Math.max(share, Math.min(1, out / (a.hi[k] - a.lo[k])));
+  }
+  return share;
+}
+
 // A note on how much of parts, named by what, is covered, when misses
-// leave at most 1%.
+// leave little.
 function coverage(parts, misses, what) {
   if (negligible(misses)) return;
   const residual = area(misses),
     fraction = residual / area(parts);
-  if (fraction > 0.01 + Number.EPSILON) return;
+  if (fraction > almostShare + epsilon) return;
   return (
     "copertura " +
     what +
     " " +
     (100 * (1 - fraction)).toFixed(3) +
     "% · residuo " +
-    Number(residual.toPrecision(4)) +
-    " m² attorno a " +
+    squared(residual) +
+    " attorno a " +
     point(uncovered(misses))
   );
 }

@@ -4,14 +4,14 @@
 // changes it are the same. A flat surface split along other diagonals also
 // matches.
 import { readModel, showHelp } from "./cli.js";
-import { cross } from "./shell.js";
+import { cross, put } from "./shell.js";
 import { Engine } from "../docs/engine/engine.js";
 
 showHelp(`node tools/compare.js ORIGINALE.TXT NUOVO.TXT [esempi]
 Confronta geometria, colori e visibilità ignorando ordine e numerazione.
 Indica anche le corrispondenze entro 1 mm e le superfici piane divise
 con altre diagonali. Mostra fino a 10 esempi per modello, oppure il
-numero richiesto.
+numero richiesto, con Y verso l’alto.
 Esempio: node tools/compare.js docs/worlds/ARYAN.TXT /tmp/aryan.TXT 5`);
 
 function triangles(file) {
@@ -93,8 +93,7 @@ for (const k of onlyB) {
             Math.round(t.p[0][1] * 10) + dy,
             Math.round(t.p[0][2] * 10) + dz,
           ].join() + t.rest;
-        if (!pool.has(c)) pool.set(c, []);
-        pool.get(c).push(t);
+        put(pool, c, t);
       }
 }
 const used = new Set();
@@ -170,11 +169,22 @@ const total = [...A.values()].reduce((s, n) => s + n, 0);
 console.log(
   `uguali ${total - onlyA.length}/${total} (${((100 * (total - onlyA.length)) / total).toFixed(2)}%), di cui ${close} entro 1 mm e ${diagonals} con altre diagonali · solo nell'originale ${onlyA.length} · solo nel nuovo ${onlyB.length}`,
 );
+
+// Y up, as the generators and the other tools write it.
+const upright = (k) =>
+  k
+    .split(" | ")
+    .map((part, i) => {
+      if (i > 2) return part;
+      const [x, y, z] = part.split(" ");
+      return [x, (-y || 0).toFixed(3), z].join(" ");
+    })
+    .join(" | ");
 for (const [title, list] of [
   ["solo nell'originale", onlyA],
   ["solo nel nuovo", onlyB],
 ])
   if (list.length) {
     console.log("\n" + title + ":");
-    for (const k of list.slice(0, +examples)) console.log("  " + k);
+    for (const k of list.slice(0, +examples)) console.log("  " + upright(k));
   }

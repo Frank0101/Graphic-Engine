@@ -127,9 +127,10 @@ test("A nearby support identifies the visible side of a flat piece", () => {
   }
 });
 
-test("Even a small exposed tip keeps the entire triangle, unless it is rounding", () => {
+test("An exposed tip keeps the entire triangle, unless it is under ten square millimetres", () => {
   for (const [y, hidden] of [
     [8.02, false],
+    [8.01, true],
     [8.0001, true],
   ]) {
     const P = [...points, [1, 1, 1], [2, 1, 1], [1, y, 1]];
@@ -348,13 +349,13 @@ test("Only a fully supported concave footprint can hide a chimney base", () => {
 });
 
 test("An almost buried triangle names the face its tip comes through", () => {
-  const P = [...points, [1, 1, 1], [1, 2, 1], [8.02, 1, 1]];
+  const P = [...points, [1, 1, 1], [1, 2, 1], [8.1, 1, 1]];
   let other, note;
   solids(P, [...faces, [4, 5, 6]]).checkNear(new Set(), [], (kind, t, n, o) => {
     if (kind === "quasi sepolti") [note, other] = [n, o];
   });
   assert.deepEqual(other, [P[1], P[3], P[2]]);
-  assert.match(note, / m² attorno a 8\.\d+,1\.\d+,1$/);
+  assert.match(note, /residuo 8\.\d+ cm² attorno a 8\.\d+,1\.\d+,1$/);
 });
 
 test("A tip out of a solid by less than the written precision is no warning", () => {

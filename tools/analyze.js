@@ -2,6 +2,7 @@
 // colours and flags. With --parti it lists the connected parts, in file order,
 // with architectural coordinates (Y up), colours and bounding boxes.
 import { hex, readModel, showHelp } from "./cli.js";
+import { put } from "./shell.js";
 
 showHelp(`node tools/analyze.js MODEL.TXT [--parti [filtro]]
 Mostra formato, vertici, colori e flag del modello.
@@ -56,8 +57,7 @@ for (const f of faces) {
 const parts = new Map();
 faces.forEach((f, i) => {
   const r = find(f[0]);
-  if (!parts.has(r)) parts.set(r, []);
-  parts.get(r).push(i);
+  put(parts, r, i);
 });
 const round = (n) => +n.toFixed(3);
 for (const list of parts.values()) {
