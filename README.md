@@ -31,7 +31,7 @@ Il selettore in alto apre il mondo scelto alla sua posizione iniziale senza rica
 
 Per aggiungere un mondo, crea prima una voce nel [catalogo](docs/app/worlds.js) con un identificatore univoco, nome, sottotitolo, file e posizione iniziale. Gli angoli `yaw` e `pitch` sono in radianti. La prima voce è il mondo predefinito. Il generatore usa `createWorld(id)` e verifica che le superfici di `boundary()` racchiudano la posizione iniziale prima di scrivere il TXT in [docs/worlds](docs/worlds/).
 
-Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js docs/worlds/<MONDO>.TXT`; senza il file lo verifica soltanto. I generatori di Vespro, Neravia e Nuraxi sono stati ricostruiti dai modelli, perché gli script originali erano andati perduti. All’inizio li riproducevano triangolo per triangolo; da lì i mondi sono stati corretti e ampliati, e il nuraghe di Nuraxi è stato rifatto a secco, con pietre irregolari e una tholos nel mastio.
+Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per rigenerarlo esegui `node tools/worlds/<mondo>.js docs/worlds/<MONDO>.TXT`; senza il file lo verifica soltanto.
 
 ### Flavia · Ispirata al Colosseo
 

@@ -1,5 +1,5 @@
 // Run with node tools/worlds/vespro.js [output.TXT]. Coordinates in metres, Y up.
-// The ground lies at y = 0. Rebuilt from VESPRO.TXT: the original script is lost.
+// The ground lies at y = 0.
 import { createWorld } from "../model.js";
 import {
   colline,
@@ -567,9 +567,8 @@ background(() => {
 });
 
 // ── Road out of the village ─────────────────────────────────────────
-// Added by a later routine of the original script: its rings run the other
-// way round, from the back, and its tones repeat around the ring. The right
-// side mirrors the left one.
+// Its rings run the other way round, from the back, and its tones repeat
+// around the ring. The right side mirrors the left one.
 // Ring drawn from the back, the other way round.
 const back = (x, z, r, y, n) =>
   Array.from({ length: n }, (_, k) => {

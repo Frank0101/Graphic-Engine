@@ -1,7 +1,6 @@
 // Run with node tools/worlds/neravia.js [output.TXT]. Coordinates in metres,
-// Y up, the ground at y = 0. Rebuilt from NERAVIA.TXT: the original script
-// is lost. Its shapes are those of Vespro, copied here so that each world
-// can change on its own.
+// Y up, the ground at y = 0. Its shapes are those of Vespro, copied here so
+// that each world can change on its own.
 import { createWorld } from "../model.js";
 import {
   suolo,
