@@ -262,19 +262,25 @@ function lamp(x, z) {
 for (const [x, first, last] of [
   [2.1, 0, 7],
   [5.4, 4, 7],
-  [21.4, 0, 10],
+  [22.74, 0, 10],
   [26, 0, 10],
 ])
   for (let k = first; k <= last; k++)
     for (const s of [-1, 1]) lamp(s * x, 1.74 + 5.88 * k);
 
 // ── Windows ─────────────────────────────────────────────────────────
-// Pointed window of half width w and height h, its frame at depth z facing
-// -Z. The sides rise to 49% of the height, the arch passes through fixed
-// points. Glass and mullions lie 3 and 6 mm in front of the frame,
-// which lies 1 cm in front of the wall.
-function arch(col, x, y, z, w, h) {
-  const at = (u, v) => [x + u * w, y + v * h, z];
+// Places a point u to the right of (x, z) and d in front of it, for a surface
+// facing out.
+const facing =
+  (x, z, [ox, oz]) =>
+  (u, y, d = 0) => [x - oz * u + ox * d, y, z + ox * u + oz * d];
+
+// Pointed window of half width w and height h, its frame at (x, z) facing out,
+// by default towards -Z. The sides rise to 49% of the height, the arch passes
+// through fixed points. Glass and mullions lie 3 and 6 mm in front of the
+// frame, which lies 1 cm in front of the wall.
+function arch(col, place, y, w, h, d = 0) {
+  const at = (u, v) => place(u * w, y + v * h, d);
   poly(col, at(-1, 0), at(1, 0), at(1, 0.49), at(-1, 0.49));
   poly(
     col,
@@ -289,11 +295,20 @@ function arch(col, x, y, z, w, h) {
   );
 }
 
-function window(x, y, z, w, tone, h = 1.95) {
-  arch(dark, x, y, z, w, h);
-  unlit(() => arch(tone, x, y + 0.096, z - 0.003, w * 0.74, h - 0.234));
-  flatZ(dark, x - 0.0195, x + 0.0195, y, y + 0.81 * h, z - 0.006);
-  flatZ(dark, x - w, x + w, y + 0.42 * h, y + 0.42 * h + 0.033, z - 0.006);
+function window(x, y, z, w, tone, h = 1.95, out = [0, -1]) {
+  const at = facing(x, z, out);
+  const bar = (u, y0, y1) =>
+    poly(
+      dark,
+      at(-u, y0, 0.006),
+      at(u, y0, 0.006),
+      at(u, y1, 0.006),
+      at(-u, y1, 0.006),
+    );
+  arch(dark, at, y, w, h);
+  unlit(() => arch(tone, at, y + 0.096, w * 0.74, h - 0.234, 0.003));
+  bar(0.0195, y, y + 0.81 * h);
+  bar(w, y + 0.42 * h, y + 0.42 * h + 0.033);
 }
 
 // Diamond facing -Z.
@@ -301,14 +316,14 @@ const diamond = (col, x, y, z, w, h) =>
   poly(col, [x - w, y, z], [x, y - h, z], [x + w, y, z], [x, y + h, z]);
 
 // ── Towers ──────────────────────────────────────────────────────────
-// Square tower of half side h up to top, with two bronze bands, two
+// Square tower of half side h from base up to top, with two bronze bands, two
 // windows, four turrets and a pyramid roof crowned by a star.
 // The roof closes the walls. Where it is as wide as the upper band, it goes
 // on from its walls; otherwise the wider of the two closes the other.
-function tower(x, z, h, top, tone, banner) {
+function tower(x, z, h, top, tone, banner, base = 0) {
   const eaves = 1.1 * h,
     overhang = eaves - h - 0.15;
-  square(x, z, h, 0, top, stone, false);
+  square(x, z, h, base, top, stone, false);
   square(x, z, h + 0.15, top - 2.7, top - 2.4, bronze);
   square(x, z, h + 0.15, top - 0.3, top, bronze, overhang < -1e-9);
   for (const s of [-1, 1]) {
@@ -445,23 +460,17 @@ span(0, 2.7, 26.4, 27.6, 6.6);
 for (const x of [-17.4, -12.6, -7.8, 7.8, 12.6, 17.4])
   span(x, 1.95, 26.7, 27.9, 6);
 
-// Bridges over the canals on both sides of the city. Those at z = 27.3 are
-// narrower: their arches end just inside the towers.
-for (const s of [-1, 1]) {
-  for (const z of [4.5, 15.9, 38.7, 50.1]) span(s * 23.7, 2.7, z, z + 1.2, 6.3);
-  span(s * 24.37, 2.03, 27.3, 28.5, 6.3);
-}
+// Bridges over the canals on both sides of the city, in one row: the middle
+// ones end just inside the towers.
+for (const s of [-1, 1])
+  for (let k = 0; k < 5; k++) {
+    const z = 4.5 + 11.4 * k;
+    span(s * 24.37, 2.03, z, z + 1.2, 6.3);
+  }
 tower(-4.2, 27.3, 1.2, 8.4, glass, true);
 tower(4.2, 27.3, 1.2, 8.4, glass, true);
 tower(-21, 27.3, 1.35, 9, gold);
 tower(21, 27.3, 1.35, 9, gold);
-
-// The towers on the cathedral square.
-for (const s of [-1, 1]) {
-  tower(s * 2.7, 57.6, 1.5, 18.9, glass);
-  tower(s * 5.1, 50.1, 1.8, 15.9, warm);
-  tower(s * 9.9, 59.7, 1.35, 11.4, gold);
-}
 
 // ── Cathedral ───────────────────────────────────────────────────────
 // Rose window of radius r: rings of tracery and twelve petals, each layer
@@ -495,63 +504,163 @@ for (const s of [-1, 1])
   box(s < 0 ? -3.9 : 1.95, s < 0 ? -1.95 : 3.9, 49.05, 51.15, 0, 10.8, stone);
 box(-3.9, 3.9, 49.05, 51.15, 6, 12, stone);
 
-// Gables and roof are thin.
-doubleSided(() => {
-  poly(0x544858, [-3.9, 12, 49.05], [3.9, 12, 49.05], [0, 16.2, 49.05]);
-  poly(0x544858, [-3.9, 12, 51.15], [0, 16.2, 51.15], [3.9, 12, 51.15]);
-  for (const s of [-1, 1])
-    poly(
-      0x24384c,
-      [s * 3.9, 12, 48.9],
-      [s * 3.9, 12, 51.3],
-      [0, 16.2, 51.3],
-      [0, 16.2, 48.9],
-    );
-});
+// The body behind the façade: a high nave and two low aisles, one closed solid
+// hollow inside. Its roof goes on from the gable of the façade, and its front
+// ends in the towers. Measures of the right half; the left one mirrors it.
+const GABLE = 49.05,
+  FRONT = 51.15,
+  APSE = 59.55,
+  BACK = 60.75,
+  nave = { x: 4.2, eave: 16.2 - (4.2 * 4.2) / 3.9 },
+  aisle = { x: 6.85, eave: 6.6, top: 9.25, inside: 6.55 },
+  arm = { x: 8.6, z: 58.65, ridge: 8.4 };
+for (const s of [-1, 1]) {
+  // Polygons facing outwards, given on the right half.
+  const m = (col, ...points) => {
+    const mirrored = points.map(([x, y, z]) => [s * x, y, z]);
+    poly(col, ...(s < 0 ? mirrored.reverse() : mirrored));
+  };
+  const front = (col, z, ...points) =>
+    m(col, ...points.map(([x, y]) => [x, y, z]));
+  const back = (col, z, ...points) => front(col, z, ...points.toReversed());
+
+  // Strip between two points of the section, from z0 to z1.
+  const strip = (col, [xa, ya], [xb, yb], z0, z1) =>
+    m(col, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1]);
+  const wall = stone[s < 0 ? 3 : 1],
+    top = [0, 16.2],
+    gable = [3.9, 12],
+    eave = [nave.x, nave.eave],
+    joint = [nave.x, aisle.top],
+    rim = [aisle.x, aisle.eave],
+    foot = [aisle.x, 0],
+    crown = [0, 8.1],
+    spring = [2.1, 6],
+    corner = [aisle.inside, 6],
+    floor = [aisle.inside, 0];
+
+  // The gable, its roof leaning out over the façade.
+  front(0x544858, GABLE, [0, 12], gable, top);
+  strip(dark, gable, [0, 12], GABLE, FRONT);
+  doubleSided(() => strip(slate[0], top, gable, 48.9, GABLE));
+  strip(slate[0], top, gable, GABLE, FRONT);
+
+  // The front, inside the towers and behind the gable.
+  front(stone[0], FRONT, crown, spring, [2.1, 12], [0, 12]);
+  front(stone[0], FRONT, spring, [nave.x, 6], eave, gable, [2.1, 12]);
+  front(stone[0], FRONT, [nave.x, 6], corner, rim, joint);
+  front(stone[0], FRONT, floor, foot, rim, corner);
+
+  // Roofs and walls. The roof of the aisle leaves room for that of the arm.
+  const ridge = (arm.z + BACK) / 2,
+    valley = aisle.x + aisle.eave - arm.ridge;
+  strip(slate[0], top, eave, FRONT, BACK);
+  strip(wall, eave, joint, FRONT, BACK);
+  strip(wall, rim, foot, FRONT, arm.z);
+  const lean = slate[s < 0 ? 3 : 1];
+  m(
+    lean,
+    [...joint, FRONT],
+    [...rim, FRONT],
+    [...rim, arm.z],
+    [valley, arm.ridge, ridge],
+    [...joint, ridge],
+  );
+  m(
+    lean,
+    [...joint, ridge],
+    [valley, arm.ridge, ridge],
+    [...rim, BACK],
+    [...joint, BACK],
+  );
+
+  // The arm ends just inside the outer tower.
+  const end = [arm.x, aisle.eave];
+  front(stone[0], arm.z, foot, [arm.x, 0], end, rim);
+  m(
+    slate[0],
+    [...rim, arm.z],
+    [...end, arm.z],
+    [arm.x, arm.ridge, ridge],
+    [valley, arm.ridge, ridge],
+  );
+  m(
+    slate[2],
+    [...end, BACK],
+    [...rim, BACK],
+    [valley, arm.ridge, ridge],
+    [arm.x, arm.ridge, ridge],
+  );
+  m(
+    wall,
+    [arm.x, 0, arm.z],
+    [arm.x, 0, BACK],
+    [...end, BACK],
+    [arm.x, arm.ridge, ridge],
+    [...end, arm.z],
+  );
+
+  // The back.
+  back(stone[2], BACK, [0, 0], [arm.x, 0], end, [0, aisle.eave]);
+  back(stone[2], BACK, [0, aisle.eave], rim, joint, [0, aisle.top]);
+  back(stone[2], BACK, [0, aisle.top], joint, eave, top);
+
+  // Inside: the wall and the ceiling of the aisle, the vault of the nave and
+  // the wall of the apse.
+  strip(stone[s < 0 ? 1 : 3], floor, corner, FRONT, APSE);
+  strip(slate[1], corner, spring, FRONT, APSE);
+  strip(slate[1], spring, crown, FRONT, APSE);
+  front(stone[0], APSE, [0, 0], floor, corner, [0, 6]);
+  front(stone[0], APSE, [0, 6], spring, crown);
+
+  // Windows of the nave, of the aisle on both faces and of the back. The last
+  // one of the aisle would open towards the arm: it shows only inside.
+  for (const z of [53.1, 55.5, 57.9]) {
+    window(s * (nave.x + 0.01), 9.45, z, 0.42, warm, 1.95, [s, 0]);
+    window(s * (aisle.inside - 0.01), 1.2, z, 0.42, glass, 4.5, [-s, 0]);
+    if (z < 57) window(s * (aisle.x + 0.01), 1.2, z, 0.42, glass, 4.5, [s, 0]);
+  }
+  window(s * 5.55, 1.2, BACK + 0.01, 0.42, glass, 4.5, [0, 1]);
+  window(s * 1.8, 7.2, BACK + 0.01, 0.6, warm, 5.1, [0, 1]);
+
+  // Two towers flank the façade, two rise from the roof of the nave and two
+  // close the arms.
+  tower(s * 5.1, 50.1, 1.8, 15.9, warm);
+  tower(s * 2.7, 57.6, 1.5, 18.9, glass, false, nave.eave);
+  tower(s * 9.9, 59.7, 1.35, 11.4, gold);
+}
 rose(0, 9.3, 49.04, 2.4);
 
-// The nave: pillars, transverse ribs, the roof and the apse wall.
-for (const x of [-2.4, -3.9, -5.4, -6.9, 2.4, 3.9, 5.4, 6.9]) {
-  box(x - 0.21, x + 0.21, 52.65, 58.95, 0, 6, bronze);
-  pyramid(ring(x, 55.8, 0.3 * Math.SQRT2, 6, 4), [x, 7.5, 55.8], slate);
-}
-for (const x of [-3.6, -2.4, -1.2, 1.2, 2.4, 3.6])
-  window(x, 1.2, 59.544, 0.42, glass, 5.7);
-box(-7.5, 7.5, 59.55, 60.45, 0, 9.6, stone);
+// The windows of the apse; the outer ones end below the ceiling of the aisles.
+for (const [x, h] of [
+  [1.2, 5.7],
+  [2.7, 4.5],
+  [5.4, 4.5],
+])
+  for (const s of [-1, 1]) window(s * x, 1.2, 59.54, 0.42, glass, h);
 
 // The small rose stands in front of the windows' frames.
 rose(0, 5.4, 59.542, 0.9);
 
-// The last two pairs of pillars would stand inside the towers: only their
-// ribs show.
+// The pillars of the nave with their ribs, and the bronze columns of the
+// aisles, behind the towers.
 [51.9, 54.3, 56.7, 58.8].forEach((z, k) => {
-  if (k < 2)
-    for (const x of [-1.8, 1.8]) {
-      square(x, z, 0.195, 0, 6.3, masonry);
-      square(x, z, 0.255, 1.2, 1.365, bronze);
-      square(x, z, 0.3, 6, 6.24, gold);
-    }
-
-  // Both halves face the same way, as one flat piece.
   for (const s of [-1, 1]) {
+    const x = s * 1.8;
+    square(x, z, 0.195, 0, 6, masonry);
+    square(x, z, 0.255, 1.2, 1.365, bronze);
+    square(x, z, 0.3, 5.76, 6, gold);
+    if (k > 0) prism(s * 4.2, z, 6, 0.3, 0.3, 0, 6, bronze);
+
+    // Both halves of the rib face the same way, as one flat piece.
     const points = [
-      [s * 1.8, 6, z],
+      [x, 6, z],
       [0, 7.8, z],
       [0, 8.1, z],
-      [s * 1.8, 6.3, z],
+      [x, 6.3, z],
     ];
     poly(bronze, ...(s < 0 ? points.reverse() : points));
   }
-});
-doubleSided(() => {
-  for (const s of [-1, 1])
-    poly(
-      0x172337,
-      [s * 2.1, 6, 51.3],
-      [0, 8.1, 51.3],
-      [0, 8.1, 59.7],
-      [s * 2.1, 6, 59.7],
-    );
 });
 for (const x of [-1.38, 1.38]) lamp(x, 53.7);
 
@@ -732,7 +841,7 @@ function house(x, z0, h, facade) {
       else draw();
     });
   }
-  arch(dark, x, 0, z0 - 0.01, 0.51, 1.74);
+  arch(dark, facing(x, z0 - 0.01, [0, -1]), 0, 0.51, 1.74);
   window(x, h + 0.075, z0 - 0.07, 0.216, warm, 1.14);
   square(x + 0.891, z0 + 2.55, 0.225, h + 0.6, h + 2.1, masonry, true, false);
 }
