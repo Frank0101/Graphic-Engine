@@ -4,7 +4,7 @@ export const worlds = [
     id: "neravia",
     name: "Neravia",
     subtitle: "La città dell’eclissi",
-    file: "NERAVIA.TXT?v=21",
+    file: "NERAVIA.TXT?v=22",
     spawn: { x: 0, y: -1.7, z: 10.5, yaw: 0, pitch: 0.2 },
   },
   {

@@ -256,16 +256,17 @@ function lamp(x, z) {
   pyramid(ring(x, z, 0.3 * Math.SQRT2, 2.28, 4), [x, 2.79, z], slate);
   pyramid(ring(x, z, 0.045, 2.79, 4), [x, 3.09, z], gold);
 }
-for (const z of [1.5, 7.5, 13.5, 18.3, 25.5, 32.1, 39.3, 45.9])
-  for (const x of [-2.1, 2.1]) lamp(x, z);
 
-// The last row skips the lamps that would stand inside the nave's pillars.
-for (const z of [2.1, 13.5, 33, 46.5, 57.9])
-  for (const x of [-5.4, -22.2, 5.4, 22.2])
-    if (z < 57.9 || Math.abs(x) > 6) lamp(x, z);
-
-// The outer rows pass under the bridges, clear of their piers.
-for (let k = 0; k < 13; k++) for (const x of [-26, 26]) lamp(x, -1.5 + 4.8 * k);
+// The rows share one step, chosen to stay clear of the bridges and of the
+// canals: along the street, across the squares and down the two side streets.
+for (const [x, first, last] of [
+  [2.1, 0, 7],
+  [5.4, 4, 7],
+  [21.4, 0, 10],
+  [26, 0, 10],
+])
+  for (let k = first; k <= last; k++)
+    for (const s of [-1, 1]) lamp(s * x, 1.74 + 5.88 * k);
 
 // ── Windows ─────────────────────────────────────────────────────────
 // Pointed window of half width w and height h, its frame at depth z facing

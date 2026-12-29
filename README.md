@@ -89,7 +89,7 @@ Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari 
 
 ### Neravia
 
-[La città dell’eclissi](https://frank0101.github.io/Graphic-Engine/?world=neravia) · [NERAVIA.TXT](docs/worlds/NERAVIA.TXT) · 24.788 vertici e 24.480 triangoli.
+[La città dell’eclissi](https://frank0101.github.io/Graphic-Engine/?world=neravia) · [NERAVIA.TXT](docs/worlds/NERAVIA.TXT) · 25.124 vertici e 24.880 triangoli.
 
 Una città sull’acqua sotto un’eclissi. Dalla posizione iniziale tieni premuto **W** per seguire il viale tra i due canali, passare sotto l’acquedotto e raggiungere la cattedrale con il rosone. Lungo il canale trasversale si incontrano le barche a vela e un padiglione a colonne.
 
