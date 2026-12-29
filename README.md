@@ -35,7 +35,7 @@ Ogni mondo è prodotto da un generatore in [tools/worlds](tools/worlds/): per ri
 
 ### Flavia · Ispirata al Colosseo
 
-[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 109.644 vertici e 153.428 triangoli. Il BSP conta 538.396 frammenti.
+[L’anfiteatro dell’alba](https://frank0101.github.io/Graphic-Engine/?world=flavia) · [FLAVIA.TXT](docs/worlds/FLAVIA.TXT) · 109.639 vertici e 153.389 triangoli. Il BSP conta 537.322 frammenti.
 
 Un anfiteatro in rovina all’alba, con il sole che sorge dietro la cavea e i rondoni in volo. Dalla posizione iniziale tieni premuto **W** per seguire la strada di basalto, attraversare la porta occidentale e uscire sul piano di legno dell’arena. Da lì una passerella attraversa i sotterranei scoperti fino alla porta opposta. Le misure seguono il monumento: un’ellisse di 188 × 156 metri, ottanta arcate e quattro ordini alti 48,5 metri. L’anello esterno resta in piedi solo a nord, tra i due speroni di mattoni dei restauri; altrove la facciata è il secondo anello. I corridoi voltati, i muri radiali e le arcate si possono percorrere al piano terra. Accanto sorgono un arco trionfale e, alle spalle della partenza, le colonne di un tempio. Tre gatti si aggirano tra le rovine. Il crollo della cavea e la città all’orizzonte sono interpretazioni di fantasia.
 
@@ -49,7 +49,7 @@ La pianta è una composizione scenografica ispirata a [Persepoli achemenide](htt
 
 ### Brumalia
 
-[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.235 vertici e 62.853 triangoli. Il BSP conta 229.645 frammenti.
+[Il mercatino degli gnomi](https://frank0101.github.io/Graphic-Engine/?world=brumalia) · [BRUMALIA.TXT](docs/worlds/BRUMALIA.TXT) · 40.229 vertici e 62.818 triangoli. Il BSP conta 228.826 frammenti.
 
 Un mercatino di Natale al crepuscolo, tra colline innevate, boschi di abeti e montagne lontane. Oltre la porta con la ghirlanda, un viale di casette di legno con le botteghe illuminate e le luci sotto la gronda porta alla piazza, con la pista di pattinaggio e il grande albero addobbato, da cui partono i fili di luci verso i lampioni. Gli gnomi accolgono i visitatori alla porta, passeggiano tra le casette, pattinano sul ghiaccio e fanno la guardia ai regali sotto l’albero.
 
@@ -61,7 +61,7 @@ Una città murata di pietra grigio-azzurra attorno a un lago ghiacciato, in una 
 
 ### Ninfea
 
-[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/worlds/NINFEA.TXT) · 24.070 vertici e 31.794 triangoli.
+[Lo stagno delle lucciole](https://frank0101.github.io/Graphic-Engine/?world=ninfea) · [NINFEA.TXT](docs/worlds/NINFEA.TXT) · 23.999 vertici e 31.525 triangoli.
 
 Una radura al chiaro di luna, con ninfee in fiore, rane e lucciole tra le liane. Segui le rive dello stagno per scoprire le felci, i funghi e le rane sulle pietre. Il chiarore lunare e i riflessi sull’acqua sono modellati con triangoli colorati.
 
@@ -79,13 +79,13 @@ Dalla posizione iniziale tieni premuto **W** per attraversare il portale central
 
 ### Nuraxi
 
-[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 41.972 vertici e 69.712 triangoli.
+[Il nuraghe delle ceneri](https://frank0101.github.io/Graphic-Engine/?world=nuraxi) · [NURAXI.TXT](docs/worlds/NURAXI.TXT) · 41.971 vertici e 69.704 triangoli.
 
 Un villaggio fantastico ispirato a Su Nuraxi di Barumini. Tra capanne circolari e ruderi in pietra, una strada illuminata dai bracieri conduce al mastio attraverso il bastione a quattro torri. Le torri, slanciate e a profilo curvo come le tholos che racchiudono, e i muri sono a secco, con massi irregolari grandi alla base e più piccoli salendo. Oltre il cancello si apre il cortile del bastione; da lì una porta architravata, con il finestrino di scarico, entra nel mastio, dove la camera è chiusa da una tholos.
 
 ### Vespro
 
-[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.353 vertici e 11.250 triangoli, di cui 613 a due facce.
+[Il borgo dell’albero luminoso](https://frank0101.github.io/Graphic-Engine/?world=vespro) · [VESPRO.TXT](docs/worlds/VESPRO.TXT) · 12.353 vertici e 11.244 triangoli, di cui 613 a due facce.
 
 ### Neravia
 
